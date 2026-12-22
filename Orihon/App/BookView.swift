@@ -10,7 +10,7 @@ struct BookView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 HStack(alignment: .top, spacing: 20) {
-                    Cover(book: book).frame(width: 128)
+                    Cover(book: book).frame(width: 128).ribbon(library.place(in: book).map { $0.isStarted && !$0.isFinished } ?? false)
                     VStack(alignment: .leading, spacing: 6) {
                         Text(book.title).font(.book(26, .title)).lineLimit(5).minimumScaleFactor(0.7)
                         if let subtitle = book.subtitle { Text(subtitle).font(.book(16)).foregroundStyle(Color.quiet).lineLimit(3) }
@@ -23,7 +23,7 @@ struct BookView: View {
                         if book.isReadable { ReadButton(book: book) { read(book) } } else { Text("PDFs can’t be opened here yet").foregroundStyle(Color.quiet) }
                         if let state { Text(state).font(.app(14, .subheadline)).foregroundStyle(Color.quiet).monospacedDigit() }
                     }
-                    if library.downloads[book.id] == .failed { Text("The book couldn’t be fetched").font(.app(14, .subheadline)).foregroundStyle(.red) }
+                    if library.downloads[book.id] == .failed { Text("The book couldn’t be fetched").font(.app(14, .subheadline)).fontWeight(.medium) }
                 }
                 if let about = book.about {
                     VStack(alignment: .leading, spacing: 8) {

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The app itself is white, light grey and near-black, so the covers and the books are the only colour in it.
+/// The app itself is white, light grey and near-black. Red is the ribbon in the icon and means one thing: this is how far you have read.
 /// Schibsted Grotesk is the app's own voice; Literata is for books: their titles and their text.
 extension Font {
     static func app(_ size: CGFloat, _ style: Font.TextStyle = .body) -> Font { .custom("SchibstedGrotesk-Regular", size: size, relativeTo: style) }
@@ -13,6 +13,7 @@ extension Color {
     static let track = Color(light: 0xE4E4E4, dark: 0x333333)
     static let ink = Color(light: 0x141414, dark: 0xF2F2F2)
     static let quiet = Color(light: 0x6B6B6B, dark: 0xA0A0A0)
+    static let ribbon = Color(light: 0xD8080C, dark: 0xE5191D)
 
     init(light: UInt32, dark: UInt32) {
         self.init(uiColor: UIColor { UIColor(hex: $0.userInterfaceStyle == .dark ? dark : light) })
@@ -23,6 +24,31 @@ extension Color {
 extension UIColor {
     nonisolated convenience init(hex: UInt32) {
         self.init(red: CGFloat(hex >> 16 & 0xFF) / 255, green: CGFloat(hex >> 8 & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+    }
+}
+
+/// The end of the ribbon in the icon: a soft bend and a slanted cut.
+struct Ribbon: Shape {
+    func path(in rect: CGRect) -> Path {
+        let (w, h) = (rect.width, rect.height)
+        func at(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: rect.minX + x * w, y: rect.minY + y * h) }
+        return Path { path in
+            path.move(to: at(0, 0))
+            path.addLine(to: at(0.72, 0))
+            path.addCurve(to: at(1, 0.9), control1: at(0.86, 0.36), control2: at(0.7, 0.6))
+            path.addLine(to: at(0.34, 1))
+            path.addCurve(to: at(0, 0), control1: at(0, 0.68), control2: at(0.18, 0.36))
+            path.closeSubpath()
+        }
+    }
+}
+
+extension View {
+    /// Lets the ribbon hang out below the cover of a book that is being read.
+    func ribbon(_ isShown: Bool) -> some View {
+        background(alignment: .bottomTrailing) {
+            if isShown { Ribbon().fill(Color.ribbon).frame(width: 11, height: 26).padding(.trailing, 16).offset(y: 15).accessibilityHidden(true) }
+        }
     }
 }
 

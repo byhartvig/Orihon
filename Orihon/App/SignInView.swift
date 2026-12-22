@@ -25,7 +25,7 @@ struct SignInView: View {
                 SecureField("Password", text: $password)
                     .textContentType(.password).focused($focus, equals: .password).submitLabel(.go).modifier(FieldLook())
                 if let problem {
-                    Text(problem).font(.app(15, .subheadline)).foregroundStyle(.red).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4)
+                    Text(problem).font(.app(15, .subheadline)).fontWeight(.medium).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4)
                 }
                 Button(action: signIn) {
                     ZStack {

@@ -253,6 +253,7 @@ struct ReaderView: View {
             jump { page.seek(to) }
             sliding = nil
         }
+        .tint(.ribbon)
         .accessibilityLabel("Place in the book")
         .accessibilityValue("Page \(shownPage) of \(page.position?.pages ?? 1)")
     }
@@ -335,7 +336,8 @@ private struct ContentsView: View {
                     Button { choose(line.chapter) } label: {
                         HStack {
                             Text(line.chapter.label.isEmpty ? String(localized: "Untitled") : line.chapter.label).font(.book(16)).fontWeight(line.chapter.id == current ? .bold : .regular)
-                            Spacer(minLength: 0)
+                            Spacer(minLength: 12)
+                            if line.chapter.id == current { Ribbon().fill(Color.ribbon).frame(width: 9, height: 21) }
                         }
                         .padding(.leading, CGFloat(min(line.depth, 3)) * 18).contentShape(.rect)
                     }

@@ -15,7 +15,7 @@ struct ShelfView: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 28) {
+            LazyVStack(alignment: .leading, spacing: 34) {
                 if search.isEmpty, let current = library.current { CurrentBook(book: current, open: { selected = current.id }, read: { read(current) }) }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 100, maximum: 150), spacing: 18, alignment: .top)], spacing: 24) {
                     ForEach(books) { book in
@@ -114,7 +114,7 @@ private struct CurrentBook: View {
 
     var body: some View {
         HStack(spacing: 16) {
-            Button(action: open) { Cover(book: book).frame(width: 84) }.buttonStyle(.plain).accessibilityLabel(book.title)
+            Button(action: open) { Cover(book: book).frame(width: 84).ribbon(true) }.buttonStyle(.plain).accessibilityLabel(book.title)
             VStack(alignment: .leading, spacing: 4) {
                 Text(book.title).font(.book(20, .title3)).lineLimit(2)
                 Text(book.author).font(.app(14, .subheadline)).foregroundStyle(Color.quiet).lineLimit(1)
