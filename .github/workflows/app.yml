@@ -1,0 +1,21 @@
+name: App
+on:
+  push:
+    branches: [main, "claude/**"]
+    paths-ignore: ["**.md", ".github/workflows/probe.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: app-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project Orihon.xcodeproj -scheme Orihon -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | grep -E "error:|warning:|\*\* " | sort -u

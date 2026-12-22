@@ -1,0 +1,74 @@
+[
+ {
+  "id": "alice",
+  "title": "Alice’s Adventures in Wonderland",
+  "author": "Lewis Carroll",
+  "description": "<p>Everyone’s familiar with Lewis Carroll’s famous children’s classic and the huge influence it’s had on modern culture. The Mad Hatter, the Duchess, the Cheshire Cat, the White Rabbit, the Caterpillar—all of these strange and familiar creatures appear in Alice, and the nonsensical style, memorable poems, and colorful set pieces are just as influential.</p><p>The book was originally written as gift to Alice Liddel, the daughter of one of Carroll’s friends. Carroll had told the story to Alice during a rainy-day boat trip up a river. It stuck in his mind, and a few years later the completed manuscript was published in 1865. More than 150 years later, it’s just as popular as it ever was.</p>"
+ },
+ {
+  "id": "frankenstein",
+  "title": "Frankenstein",
+  "author": "Mary Shelley",
+  "description": "<p>Mary Shelley (then Godwin) and Percy Bysshe Shelley were visiting their friend Lord Byron in Geneva one rainy summer. With the weather against them, they decided to spend their time writing ghost stories for each other. Frankenstein is Mary Shelley’s submission to their contest, later published anonymously in 1818.</p><p>Victor Frankenstein, a strange but brilliant scientist, discovers a method of imparting life to inanimate matter. The Monster is thus born: a hideous, 8-foot-tall creature of muscle, speed, and intellect. Frankenstein’s rejection of his appalling creation sends it into a spiral of despair, and Frankenstein’s life is never the same.</p><p>Considered by many to be the first science fiction novel, Frankenstein is a powerful narrative that explores complex themes of belonging, morality, and the consequences of the power over life and death. This edition is based on Shelley’s revised 1831 edition.</p>"
+ },
+ {
+  "id": "hunger",
+  "title": "Hunger",
+  "author": "Knut Hamsun",
+  "description": "<p>Hunger recounts the physical and mental decline of an aspiring writer struggling to establish himself in late nineteenth-century Christiania. Initially hungry and weeks behind on his rent, the unnamed protagonist becomes increasingly destitute and, as his starvation progresses, increasingly irrational. He tries, often failing, to pawn as many of his remaining possessions as he can spare, down to his coat buttons and old blanket. When the protagonist leaves the cramped lodgings he cannot afford, he sleeps on benches and streets at night; during the day he tries desperately both to acquire any amount of money and to maintain a front of respectability. At the same time, he attempts to compose journalistic and literary works to sell and becomes infatuated with a woman he feels compelled to harass on the street, for whom he coins the nonsense name “Ylajali.”</p><p>The book has been received as a proto-modernist portrait of urban alienation; it is also a study of a particular character, based on that of Hamsun himself, whose own experiences of severe hunger, financial hardship and literary ambition supplied the raw material for the work. Like the unnamed protagonist, Hamsun’s disheveled and emaciated appearance shocked the editor to whom he delivered the first part of his manuscript, impelling the latter to immediately give the author five kroner, just as the editor in Hunger sends money to the protagonist. Various other autobiographical details have been identified in the book, including one of Hamsun’s places of residence in Oslo, leading biographer Robert Ferguson to label Hunger “Hamsun’s self-portrait in fiction.”</p><p>Often described as plotless, Hunger was Hamsun’s first published novel, which as he wrote to Danish literary critic Georg Brandes “must not be regarded as a novel.” To Hamsun, traditionally “novelistic” structures were incompatible with his own fascination, namely “the endless motion of [his] own mind.” Instead, as he wrote to his friend Erik Frydenlund, he viewed the book as “a series of analyses.” These analyses predominantly concern the protagonist’s psychology: the emotions and fantasies of his turbulent inner life are recorded in detail, periods of manic creativity giving way to violent, and at times self-punishing, despair. When through various strokes of luck he comes into small amounts of money, he tends to squander it immediately out of spite, pride or inappropriate generosity, only to be racked once again with shame over what he regards as the disgrace of his poverty. In this Hunger stands as a timeless description of the distinctive instability, irrationality, and desperation that accompany extreme starvation; Hamsun’s further aim, expressed to Georg Brandes, was to depict “the strange and peculiar life of the mind, the mysteries of the nerves in a starving body.”</p>"
+ },
+ {
+  "id": "dracula",
+  "title": "Dracula",
+  "author": "Bram Stoker",
+  "description": "<p>Dracula is one of the most famous horror novels, responsible not just for introducing the eponymous Count Dracula, but for laying the foundations for many of the common tropes we see in modern horror fiction.</p><p>Count Dracula isn’t the first vampire to have graced the pages of Western literature—that honor belongs to Lord Ruthven in “The Vampire,” a short story by John William Polidori—but Dracula is the vampire on which the modern vampire trope is based.</p><p>Dracula wasn’t as famous in its day as it is today; readers of the time seemed to enjoy it as nothing more than a good story, and Stoker died nearly penniless. But its long-lasting influence is undeniable, and for all its age Dracula remains a gripping, fast-paced, and enjoyable read.</p>"
+ },
+ {
+  "id": "pride",
+  "title": "Pride and Prejudice",
+  "author": "Jane Austen",
+  "description": "<p>Pride and Prejudice may today be one of Jane Austen’s most enduring novels, having been widely adapted to stage, screen, and other media since its publication in 1813. The novel tells the tale of five unmarried sisters and how their lives change when a wealthy eligible bachelor moves in to their neighborhood.</p>"
+ },
+ {
+  "id": "moby",
+  "title": "Moby Dick",
+  "author": "Herman Melville",
+  "description": "<p>“Call me Ishmael” says Moby Dick’s protagonist, and with this famous first line launches one of the acclaimed great American novels. Part adventure story, part quest for vengeance, part biological textbook, and part whaling manual, Moby Dick was first published in 1851. The story follows Ishmael as he abandons his humdrum life on shore for an adventure on the waves. Finding the whaler Pequod at harbor in Nantucket, he signs up for a three-year term without meeting the captain of the ship, a mysterious figure called Ahab. It’s only well into the voyage that Ahab’s thirst for vengeance against the eponymous white whale Moby Dick—and the consequences—become clear.</p><p>The novel is semi-autobiographical: Herman Melville had had his own experience of whaling, having spent a year and a half aboard a whaling ship and further years traveling the world in the early 1840s. Melville used the knowledge gained from his experiences and wide reading on the subject to furnish Moby Dick with an almost encyclopedic quality. The literary style varies widely, veering from soliloquies and staged scenes to dream sequences to comprehensive lists of ships’ provisions, but everything serves to further detail the world that’s being painted.</p><p>Presented here is the New York edition, which was published later than the London edition and reverted numerous changes the original publishers had made, as well as including the initially omitted epilogue.</p>"
+ },
+ {
+  "id": "gatsby",
+  "title": "The Great Gatsby",
+  "author": "F. Scott Fitzgerald",
+  "description": "<p>The Great Gatsby is a novel that needs no introduction for a certain generation of American readers. Long taught as required reading in American schools, critics have consistently held it up alongside Moby Dick, Huck Finn, and To Kill a Mockingbird as perhaps the quintessential Great American Novel.</p><p>Nick Carraway is a young Midwestern man freshly arrived in New York to make his fortune. He rents a shabby apartment in Long Island next door to a sumptuous mansion: the home of the mysterious and wealthy Jay Gatsby. Carraway spends time catching up with his distant cousin Daisy and her industry-baron husband Tom before being invited to one of Gatsby’s wildly lavish weekend parties. There he meets Jordan, a flapper and a golf star, and an intricate web of romances and betrayals begins to unfold.</p><p>The novel is a colorful study of America’s Jazz Age—a term said to be coined by Fitzgerald himself—complete with wealthy socialites living in hedonistic abandon, libertine flappers, jazz bands, roaring roadsters, and greasy speakeasies populated with shady grifters. Contrasted against the glamorous lives of wealthy socialites is the entrenched lower class, who live in gray, dingy squalor among smoldering ash-heaps. Fitzgerald uses the setting to examine the American Dream: the idea that anyone in America can achieve success through hard work and dedication. Gatsby has spent his life reaching for his dream. Some say he’s already achieved it. But has he? Is the dream even real for the hard-working poor that Gatsby and Tom race past in their glittering cars on the way to the decadent city?</p>"
+ },
+ {
+  "id": "dalloway",
+  "title": "Mrs. Dalloway",
+  "author": "Virginia Woolf",
+  "description": "<p>Probably Virginia Woolf’s best-known novel, Mrs. Dalloway, originally published in 1925, is a glorious, ground-breaking text. On the surface, it follows Clarissa Dalloway, an Englishwoman in her fifties, minute by minute through the June day on which she is having a party. At a deeper level, however, the novel demonstrates, through an effortless stream of consciousness, the connections formed in human interaction—whether these interactions are fleeting, or persist through decades.</p><p>This is a novel to read and cherish, if only to marvel at Woolf’s linguistic acrobatics. Words and phrases swoop and soar like swallows. Woolf’s sentences are magnificent: sinuous, whirling, impeccably detailed. As narrative perspective shifts from character to character—sometimes within a single sentence—readers come to understand the oh-so-permeable barrier between self and other. Through Clarissa we meet Septimus Warren Smith, his wife Rezia, and a cast of dozens more, all connected by the “leaden circles” of Big Ben marking the passage of every hour, by the pavements of Bloomsbury that lead everywhere and nowhere. Modernist London has never been portrayed more sublimely: replete with birdsong and flowers, resplendent in sunshine, youthful yet eternal—and even in the aftermath of war and pandemic, resilient.</p><p>Mrs. Dalloway is Woolf’s attempt to express that which may be inexpressible. It offers a close examination of how difficult it is, even when our hearts are brimming, to say what we really feel; and it examines the damage we inflict through our reticence with words, our withholding of love. It is a novel of the soul, and a work of immense beauty.</p>"
+ },
+ {
+  "id": "jekyll",
+  "title": "The Strange Case of Dr. Jekyll and Mr. Hyde",
+  "author": "Robert Louis Stevenson",
+  "description": "<p>The Strange Case of Dr. Jekyll and Mr. Hyde is the classic novella of split personality. Stevenson wrote it in just a few days while sick and bedridden, and famously burned the first draft after his wife suggested it should be written as an allegory and not as a story. He re-wrote it in three to six days, and after a few weeks of editing and revision he published what would become one of his most famous and best-selling works.</p><p>The story follows a London lawyer as he investigates the relationship between a brilliant scientist and a misshapen misanthrope. As the link between the two becomes clearer, Jekyll and Hyde develops into an allegory on the nature of good and evil.</p>"
+ },
+ {
+  "id": "time",
+  "title": "The Time Machine",
+  "author": "H. G. Wells",
+  "description": "<p>The Time Machine is the novel that gave us the concept of—and even the word for—a “time machine.” While it’s not Wells’ first story involving time travel, it is the one that most fully fleshes out the concept of a device that can send a person backwards and forwards in time with complete precision. Time machines have since become a staple of the science fiction and fantasy genres, making The Time Machine one of the most deeply influential science fiction novels of the era.</p>"
+ },
+ {
+  "id": "walden",
+  "title": "Walden",
+  "author": "Henry David Thoreau",
+  "description": "<p>Walden is one of the more famous transcendentalist tracts in modern American literature. First published in 1854, Walden is an account of Thoreau’s famous experiment in solitude: spending over two years alone in a cabin near the wilderness.</p><p>Walden is broken into sections that meditate on single themes: economy, reading, sounds, solitude, visitors, and so on. The style is complex, weaving back and forth between simple, home-spun prose and complex allegory, metaphor, and allusion. This makes Walden an interesting read because while it may seem accessible on the surface, it’s a book that requires deep and repeated reading to fully appreciate its many complexities.</p>"
+ },
+ {
+  "id": "dorian",
+  "title": "The Picture of Dorian Gray",
+  "author": "Oscar Wilde",
+  "description": "<p>The Picture of Dorian Gray was first published as a serial in Lippencott’s Monthly Magazine, and the publishers thought it would so offend readers that they removed nearly 500 words without Wilde’s approval. Wilde soon expanded it and republished it as a novel, including a short preface justifying his art. Even though his contemporaries considered it so offensive that some argued for his prosecution, Dorian Gray today survives as a classic philosophical novel that explores themes of aestheticism and double lives. Couched in Wilde’s trademark cutting wit, Dorian Gray is still being adapted today, with Dorian and his moldering portrait remaining cultural touchstones.</p>"
+ }
+]

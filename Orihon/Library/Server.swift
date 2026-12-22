@@ -1,0 +1,181 @@
+import Foundation
+
+nonisolated enum ServerError: Error, Equatable {
+    case wrongLogin
+    case signedOut
+    case notAServer
+    case status(Int)
+}
+
+nonisolated struct Tokens: Codable, Sendable {
+    var access: String
+    var refresh: String
+}
+
+/// Speaks Audiobookshelf's API, which Bogreol follows.
+actor Server {
+    let address: URL
+    private var tokens: Tokens
+    private var refreshing: Task<Tokens, Error>?
+
+    private static let session: URLSession = {
+        let configuration = URLSessionConfiguration.default
+        configuration.httpShouldSetCookies = false
+        configuration.httpCookieStorage = nil
+        configuration.timeoutIntervalForRequest = 20
+        return URLSession(configuration: configuration)
+    }()
+
+    init(address: URL, tokens: Tokens) {
+        self.address = address
+        self.tokens = tokens
+    }
+
+    private struct Login: Decodable {
+        struct User: Decodable {
+            var username: String
+            var accessToken: String
+            var refreshToken: String
+        }
+        var user: User
+    }
+
+    /// "books.example.com" is enough. Plain http is only for servers on the same network; iOS stops the rest.
+    static func address(from text: String) -> URL? {
+        var text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !text.contains("://") { text = "https://" + text }
+        while text.hasSuffix("/") { text.removeLast() }
+        guard let url = URL(string: text), url.host() != nil, ["http", "https"].contains(url.scheme) else { return nil }
+        return url
+    }
+
+    static func signIn(address: URL, username: String, password: String) async throws -> (server: Server, username: String, tokens: Tokens) {
+        var request = URLRequest(url: address.appending(path: "login"))
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "content-type")
+        request.setValue("true", forHTTPHeaderField: "x-return-tokens")
+        request.httpBody = try JSONEncoder().encode(["username": username, "password": password])
+        let (data, response) = try await session.data(for: request)
+        switch (response as? HTTPURLResponse)?.statusCode ?? 0 {
+        case 200: break
+        case 401: throw ServerError.wrongLogin
+        case 429: throw ServerError.status(429)
+        default: throw ServerError.notAServer
+        }
+        guard let user = try? JSONDecoder().decode(Login.self, from: data).user else { throw ServerError.notAServer }
+        let tokens = Tokens(access: user.accessToken, refresh: user.refreshToken)
+        return (Server(address: address, tokens: tokens), user.username, tokens)
+    }
+
+    // MARK: Calls
+
+    func progress() async throws -> [MediaProgress] {
+        struct User: Decodable { var mediaProgress: [MediaProgress] }
+        return try await decode(User.self, from: request("api/me")).mediaProgress
+    }
+
+    func books() async throws -> [Book] {
+        struct Libraries: Decodable {
+            struct Library: Decodable { var id: String; var mediaType: String }
+            var libraries: [Library]
+        }
+        struct Items: Decodable { var results: [Item] }
+        var books: [Book] = []
+        for library in try await decode(Libraries.self, from: request("api/libraries")).libraries where library.mediaType == "book" {
+            let items = try await decode(Items.self, from: request("api/libraries/\(library.id)/items", query: [URLQueryItem(name: "limit", value: "0"), URLQueryItem(name: "minified", value: "1")]))
+            books += items.results.compactMap(\.book)
+        }
+        return books
+    }
+
+    func save(_ place: Place, of book: String) async throws {
+        struct Body: Encodable { var ebookLocation: String?; var ebookProgress: Double; var isFinished: Bool; var lastUpdate: Double }
+        var request = request("api/me/progress/\(book)")
+        request.httpMethod = "PATCH"
+        request.setValue("application/json", forHTTPHeaderField: "content-type")
+        request.httpBody = try JSONEncoder().encode(Body(ebookLocation: place.place, ebookProgress: place.fraction, isFinished: place.isFinished, lastUpdate: place.updatedAt))
+        _ = try await data(for: request)
+    }
+
+    func cover(of book: String) async throws -> Data {
+        try await data(for: request("api/items/\(book)/cover", query: [URLQueryItem(name: "width", value: "600")]))
+    }
+
+    /// The file is the caller's to move or delete.
+    func download(_ book: String) async throws -> URL {
+        try await authorized(for: request("api/items/\(book)/ebook")) {
+            let (file, response) = try await Self.session.download(for: $0)
+            // The system deletes its own copy as soon as this returns.
+            let kept = URL.temporaryDirectory.appending(path: UUID().uuidString)
+            try FileManager.default.moveItem(at: file, to: kept)
+            return (kept, response)
+        }.0
+    }
+
+    func signOut() async {
+        var request = request("logout")
+        request.httpMethod = "POST"
+        request.setValue(tokens.refresh, forHTTPHeaderField: "x-refresh-token")
+        _ = try? await Self.session.data(for: request)
+    }
+
+    // MARK: Plumbing
+
+    private func request(_ path: String, query: [URLQueryItem] = []) -> URLRequest {
+        let url = address.appending(path: path)
+        return URLRequest(url: query.isEmpty ? url : url.appending(queryItems: query))
+    }
+
+    private func decode<T: Decodable>(_ type: T.Type, from request: URLRequest) async throws -> T {
+        try JSONDecoder().decode(type, from: await data(for: request))
+    }
+
+    private func data(for request: URLRequest) async throws -> Data {
+        try await authorized(for: request) { try await Self.session.data(for: $0) }.0
+    }
+
+    /// Sends a request with the login, renewing it once if it has run out.
+    private func authorized<T: Sendable>(for request: URLRequest, _ send: @Sendable (URLRequest) async throws -> (T, URLResponse)) async throws -> (T, URLResponse) {
+        var request = request
+        for attempt in 0...1 {
+            let used = tokens.access
+            request.setValue("Bearer \(used)", forHTTPHeaderField: "authorization")
+            let answer = try await send(request)
+            let status = (answer.1 as? HTTPURLResponse)?.statusCode ?? 0
+            if status == 401, attempt == 0 {
+                try await renew(used)
+                continue
+            }
+            if status == 401 { throw ServerError.signedOut }
+            guard (200..<300).contains(status) else { throw ServerError.status(status) }
+            return answer
+        }
+        throw ServerError.signedOut
+    }
+
+    /// Several calls may fail at once; only the first one renews, and the others wait for it.
+    private func renew(_ used: String) async throws {
+        guard tokens.access == used else { return }
+        if let refreshing {
+            _ = try await refreshing.value
+            return
+        }
+        var request = request("auth/refresh")
+        request.httpMethod = "POST"
+        request.setValue(tokens.refresh, forHTTPHeaderField: "x-refresh-token")
+        let task = Task { [request] in
+            let (data, response) = try await Self.session.data(for: request)
+            switch (response as? HTTPURLResponse)?.statusCode ?? 0 {
+            case 200: break
+            case 401: throw ServerError.signedOut
+            case let status: throw ServerError.status(status)
+            }
+            let user = try JSONDecoder().decode(Login.self, from: data).user
+            return Tokens(access: user.accessToken, refresh: user.refreshToken)
+        }
+        refreshing = task
+        defer { refreshing = nil }
+        tokens = try await task.value
+        Keychain.save(tokens)
+    }
+}

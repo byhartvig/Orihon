@@ -8,34 +8,12 @@ permissions:
 jobs:
   probe:
     runs-on: xcode-27
-    timeout-minutes: 12
+    timeout-minutes: 8
     steps:
-      - name: Hinge tools
-        run: |
-          DEV=$(xcode-select -p)
-          xcrun devicectl help 2>&1 | head -60
-          xcrun devicectl help device 2>&1 | head -80
+      - run: |
+          for c in simulate orientation settings capture appResize; do echo "=== $c"; xcrun devicectl help device $c 2>&1 | sed -n '/^SUBCOMMANDS/,$p'; done
+          for s in $(xcrun devicectl help device simulate 2>&1 | sed -n '/^SUBCOMMANDS/,$p' | awk '/^  [a-z]/{print $1}'); do echo "=== simulate $s"; xcrun devicectl help device simulate $s 2>&1 | sed -n '/^USAGE/,/^OUTPUT/p;/^OPTIONS/,$p' | head -50; done
+          for s in $(xcrun devicectl help device orientation 2>&1 | sed -n '/^SUBCOMMANDS/,$p' | awk '/^  [a-z]/{print $1}'); do echo "=== orientation $s"; xcrun devicectl help device orientation $s 2>&1 | sed -n '/^USAGE/,/^OUTPUT/p;/^OPTIONS/,$p' | head -40; done
+          xcrun simctl boot "iPhone Duo" || true
+          perl -e 'alarm 200; exec @ARGV' xcrun simctl bootstatus booted | tail -1
           xcrun devicectl list devices 2>&1 | head
-          ls "$DEV/Applications" "$DEV/../Applications" 2>/dev/null
-          P=$(find "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPhone Duo.simdevicetype" -name capabilities.plist)
-          plutil -convert xml1 -o - "$P" | awk '/primary-1/,0' | grep -iE -A3 "width|height|hinge|fold|pose|safe|orientation|power" | head -60
-          for f in "$DEV"/Library/PrivateFrameworks/*.framework/Versions/A/* /Library/Developer/PrivateFrameworks/CoreSimulator.framework/Versions/A/CoreSimulator /Library/Developer/PrivateFrameworks/CoreSimulator.framework/Versions/A/Resources/bin/simctl "$DEV"/usr/bin/devicectl; do
-            [ -f "$f" ] && n=$(strings - "$f" 2>/dev/null | grep -iE "hinge|foldstate|deviceposture" | sort -u | head -25) && [ -n "$n" ] && echo "== $f" && echo "$n"; done || true
-      - name: Automation headers
-        if: always()
-        run: |
-          D=$(xcode-select -p)/Platforms/iPhoneSimulator.platform/Developer/Library
-          cat "$D/Frameworks/XCUIAutomation.framework/Headers/XCUIDevice.h" | sed -n '20,200p'
-          strings - "$D/Frameworks/XCUIAutomation.framework/XCUIAutomation" | grep -iE "hinge|posture|foldab" | sort -u | head -40
-          strings - "$D/PrivateFrameworks/"*.framework/* 2>/dev/null | grep -iE "hinge" | sort -u | head -40
-          S=$(xcrun --sdk iphonesimulator --show-sdk-path)/System/Library/Frameworks/UIKit.framework/Headers
-          grep -v "^//" $S/UIHinge.h $S/UIViewReservedRegion.h | cut -d: -f2- | head -120
-      - name: Displays
-        if: always()
-        run: |
-          xcrun simctl boot "iPhone Duo" 2>&1 || xcrun simctl boot 02705C03-0C87-48E3-9E18-DA670F27CAE9
-          xcrun simctl bootstatus booted | tail -2
-          xcrun simctl io booted enumerate | head -120
-          xcrun simctl io booted screenConfig --display=2 power on; xcrun simctl io booted screenConfig --display=1 power off; sleep 3
-          xcrun simctl io booted enumerate | grep -iE "screen|power|size|state" | head -60
-          xcrun simctl spawn booted notifyutil -h 2>&1 | head -5

@@ -1,0 +1,4 @@
+/* The app draws the page's colour behind this view, so it reaches the edges of the screen and never flashes white. */
+html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; -webkit-text-size-adjust: none; -webkit-tap-highlight-color: transparent; }
+#book { position: fixed; inset: var(--top, 0) var(--right, 0) var(--bottom, 0) var(--left, 0); }
+foliate-view { display: block; width: 100%; height: 100%; }
