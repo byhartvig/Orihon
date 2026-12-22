@@ -3,7 +3,7 @@ import Security
 
 /// Keeps the login. It is readable after the first unlock, so a place can be saved while the phone locks.
 nonisolated enum Keychain {
-    private static let query: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: "orihon", kSecAttrAccount: "tokens"]
+    private static var query: [CFString: Any] { [kSecClass: kSecClassGenericPassword, kSecAttrService: "orihon", kSecAttrAccount: "tokens"] }
 
     static func save(_ tokens: Tokens) {
         guard let data = try? JSONEncoder().encode(tokens) else { return }

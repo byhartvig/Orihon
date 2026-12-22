@@ -10,5 +10,6 @@ case $1 in
     ;;
   pose)
     echo "not known yet: $2"
+    exit 1
     ;;
 esac

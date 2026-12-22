@@ -23,10 +23,11 @@ jobs:
       - name: How to fold
         if: "!cancelled()"
         run: |
-          for c in simulate orientation settings; do
-            echo "=== $c"; xcrun devicectl help device $c 2>&1 | sed -n '/^SUBCOMMANDS/,$p'
-            for s in $(xcrun devicectl help device $c 2>&1 | sed -n '/^SUBCOMMANDS/,$p' | awk '/^  [a-z]/{print $1}'); do echo "=== $c $s"; xcrun devicectl help device $c $s 2>&1 | sed -n '/^USAGE/,/^OUTPUT/p;/^OPTIONS/,$p' | head -40; done
-          done
+          D=$(xcode-select -p); xcodebuild -version
+          F=$D/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks
+          grep -rniE "hinge|posture|fold" $F/XCUIAutomation.framework $F/XCTest.framework --include=*.h --include=*.swiftinterface | grep -vi folder | cut -c1-300 | head -40
+          xcrun simctl help 2>&1 | grep -iE "hinge|pose|posture|fold|ui " || true
+          ls $D/Applications /Applications/Xcode*.app/Contents/Applications 2>/dev/null | sort -u
       - name: iPhone Duo
         run: tests/run.sh "iPhone Duo" 27.1
       # iOS 27.0 is from before the fold existed, so this also shows that the app does without it.

@@ -11,7 +11,7 @@ final class ReadingTests: XCTestCase {
         app.launchArguments = ["-AppleLanguages", "(da)", "-AppleLocale", "da_DK"]
         canFold = ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"] == "iPhone Duo"
         _ = try await call("test/up")
-        if canFold { try await pose("closed") }
+        if canFold { canFold = (try? await pose("closed")) != nil }
     }
 
     func testReading() async throws {
@@ -191,7 +191,8 @@ final class ReadingTests: XCTestCase {
     }
 
     private func pose(_ name: String) async throws {
-        _ = try await call("test/host/pose/\(name)")
+        let (_, response) = try await URLSession.shared.data(from: server.appending(path: "test/host/pose/\(name)"))
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
         try await Task.sleep(for: .seconds(2))
     }
 
