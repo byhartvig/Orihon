@@ -27,19 +27,14 @@ extension UIColor {
     }
 }
 
-/// The end of the ribbon in the icon: a soft bend and a slanted cut.
-struct Ribbon: Shape {
-    func path(in rect: CGRect) -> Path {
-        let (w, h) = (rect.width, rect.height)
-        func at(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: rect.minX + x * w, y: rect.minY + y * h) }
-        return Path { path in
-            path.move(to: at(0, 0))
-            path.addLine(to: at(0.72, 0))
-            path.addCurve(to: at(1, 0.9), control1: at(0.86, 0.36), control2: at(0.7, 0.6))
-            path.addLine(to: at(0.34, 1))
-            path.addCurve(to: at(0, 0), control1: at(0, 0.68), control2: at(0.18, 0.36))
-            path.closeSubpath()
-        }
+/// The ribbon, cut out of the icon.
+struct Ribbon: View {
+    let height: CGFloat
+
+    var body: some View {
+        Image(.ribbon).resizable().scaledToFit().frame(height: height)
+            .shadow(color: .black.opacity(0.22), radius: 1.5, x: -0.5, y: 1)
+            .accessibilityHidden(true)
     }
 }
 
@@ -47,7 +42,7 @@ extension View {
     /// Lets the ribbon hang out below the cover of a book that is being read.
     func ribbon(_ isShown: Bool) -> some View {
         background(alignment: .bottomTrailing) {
-            if isShown { Ribbon().fill(Color.ribbon).frame(width: 11, height: 26).padding(.trailing, 16).offset(y: 15).accessibilityHidden(true) }
+            if isShown { Ribbon(height: 46).padding(.trailing, 10).offset(y: 31) }
         }
     }
 }

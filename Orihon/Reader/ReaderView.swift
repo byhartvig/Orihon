@@ -337,7 +337,7 @@ private struct ContentsView: View {
                         HStack {
                             Text(line.chapter.label.isEmpty ? String(localized: "Untitled") : line.chapter.label).font(.book(16)).fontWeight(line.chapter.id == current ? .bold : .regular)
                             Spacer(minLength: 12)
-                            if line.chapter.id == current { Ribbon().fill(Color.ribbon).frame(width: 9, height: 21) }
+                            if line.chapter.id == current { Ribbon(height: 32).padding(.vertical, -5) }
                         }
                         .padding(.leading, CGFloat(min(line.depth, 3)) * 18).contentShape(.rect)
                     }

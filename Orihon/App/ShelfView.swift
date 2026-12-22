@@ -15,7 +15,7 @@ struct ShelfView: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 34) {
+            LazyVStack(alignment: .leading, spacing: 48) {
                 if search.isEmpty, let current = library.current { CurrentBook(book: current, open: { selected = current.id }, read: { read(current) }) }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 100, maximum: 150), spacing: 18, alignment: .top)], spacing: 24) {
                     ForEach(books) { book in

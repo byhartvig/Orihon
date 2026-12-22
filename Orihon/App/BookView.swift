@@ -10,7 +10,7 @@ struct BookView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 HStack(alignment: .top, spacing: 20) {
-                    Cover(book: book).frame(width: 128).ribbon(library.place(in: book).map { $0.isStarted && !$0.isFinished } ?? false)
+                    Cover(book: book).frame(width: 128).ribbon(isStarted).padding(.bottom, isStarted ? 20 : 0)
                     VStack(alignment: .leading, spacing: 6) {
                         Text(book.title).font(.book(26, .title)).lineLimit(5).minimumScaleFactor(0.7)
                         if let subtitle = book.subtitle { Text(subtitle).font(.book(16)).foregroundStyle(Color.quiet).lineLimit(3) }
@@ -40,6 +40,8 @@ struct BookView: View {
         .toolbar { ToolbarItem(placement: .topBarTrailing) { menu } }
         .navigationBarTitleDisplayMode(.inline)
     }
+
+    private var isStarted: Bool { library.place(in: book)?.isStarted == true }
 
     private var state: String? {
         guard let place = library.place(in: book) else { return nil }
