@@ -1,20 +1,20 @@
 import XCTest
 
 /// Goes through the app against `tests/server.py`, on whichever simulator it is started on. On an iPhone Duo it is folded along the way.
-final class ReadingTests: XCTestCase {
-    private let app = XCUIApplication()
+nonisolated final class ReadingTests: XCTestCase {
+    @MainActor private lazy var app = XCUIApplication()
     private let server = URL(string: "http://localhost:8377")!
-    private var canFold = false
+    @MainActor private var canFold = false
 
-    override func setUp() async throws {
+    @MainActor override func setUp() async throws {
         continueAfterFailure = false
         app.launchArguments = ["-AppleLanguages", "(da)", "-AppleLocale", "da_DK"]
-        canFold = ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"] == "iPhone Duo"
+        canFold = XCUIDevice.shared.hinge != nil
         _ = try await call("test/up")
-        if canFold { canFold = (try? await pose("closed")) != nil }
+        if canFold { try await pose(.closed) }
     }
 
-    func testReading() async throws {
+    @MainActor func testReading() async throws {
         app.launch()
 
         // Signing in, with a wrong password first.
@@ -39,13 +39,13 @@ final class ReadingTests: XCTestCase {
         XCTAssert(app.staticTexts["Constable"].waitForExistence(timeout: 5))
         try await picture("03-bogside")
         if canFold {
-            try await pose("open")
+            try await pose(.open)
             XCTAssert(dracula.waitForExistence(timeout: 5), "The shelf is on the left page")
             XCTAssert(app.staticTexts["Constable"].exists, "The same book is still on the right page")
             try await picture("04-bogreol-åben")
-            try await pose("half")
+            try await pose(.half)
             try await picture("05-bogreol-halvt-foldet")
-            try await pose("closed")
+            try await pose(.closed)
         }
         app.navigationBars.buttons.firstMatch.tap()
 
@@ -58,13 +58,13 @@ final class ReadingTests: XCTestCase {
         try await picture("06-læser")
         let before = try await place("alice")
         if canFold {
-            try await pose("open")
+            try await pose(.open)
             try await picture("07-læser-åben")
-            try await pose("half")
+            try await pose(.half)
             try await picture("08-læser-halvt-foldet")
-            try await pose("table")
+            try await pose(.table)
             try await picture("09-læser-på-bordet")
-            try await pose("closed")
+            try await pose(.closed)
             try await picture("10-læser-lukket-igen")
             try await Task.sleep(for: .seconds(2))
             let after = try await place("alice")
@@ -90,10 +90,10 @@ final class ReadingTests: XCTestCase {
         try await Task.sleep(for: .seconds(3))
         XCTAssertEqual(ribbon.value as? String, "1")
         if canFold {
-            try await pose("open")
+            try await pose(.open)
             XCTAssertEqual(ribbon.value as? String, "1", "The bookmark stays with its words when the phone is opened")
             try await picture("10c-bogmærke-åben")
-            try await pose("closed")
+            try await pose(.closed)
         }
 
         // The controls, the contents and the way back.
@@ -161,7 +161,7 @@ final class ReadingTests: XCTestCase {
 
     // MARK: Helpers
 
-    private func type(_ text: String, in field: XCUIElement) {
+    @MainActor private func type(_ text: String, in field: XCUIElement) {
         field.tap()
         if let old = field.value as? String, field.elementType == .secureTextField, !old.isEmpty, old != field.placeholderValue {
             field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count))
@@ -170,33 +170,44 @@ final class ReadingTests: XCTestCase {
     }
 
     /// Presses the page itself: near its right side is forward, in the middle is the controls.
-    private func tap(_ x: Double) {
+    @MainActor private func tap(_ x: Double) {
         app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.45)).tap()
     }
 
-    private func pull(_ ribbon: XCUIElement, _ distance: Double) {
+    @MainActor private func pull(_ ribbon: XCUIElement, _ distance: Double) {
         let end = ribbon.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
         end.press(forDuration: 0.05, thenDragTo: end.withOffset(CGVector(dx: -6, dy: distance)), withVelocity: .slow, thenHoldForDuration: 0.1)
     }
 
-    private func call(_ path: String) async throws -> Data {
+    @MainActor private func call(_ path: String) async throws -> Data {
         let (data, response) = try await URLSession.shared.data(from: server.appending(path: path))
         XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 200, "\(path): \(String(decoding: data, as: UTF8.self))")
         return data
     }
 
-    private func place(_ book: String) async throws -> String {
+    @MainActor private func place(_ book: String) async throws -> String {
         let all = try JSONSerialization.jsonObject(with: await call("test/progress")) as? [String: [String: Any]]
         return all?[book]?["ebookLocation"] as? String ?? ""
     }
 
-    private func pose(_ name: String) async throws {
-        let (_, response) = try await URLSession.shared.data(from: server.appending(path: "test/host/pose/\(name)"))
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
-        try await Task.sleep(for: .seconds(2))
+    private enum Pose { case closed, open, half, table }
+
+    /// Open is held sideways, as a book. On a table the phone is half folded too, but turned, so the fold lies across.
+    @MainActor private func pose(_ pose: Pose) async throws {
+        let hinge = try XCTUnwrap(XCUIDevice.shared.hinge)
+        XCUIDevice.shared.orientation = pose == .open || pose == .half ? .landscapeLeft : .portrait
+        hinge.angle = switch pose {
+        case .closed: 0
+        case .open: .pi
+        case .half, .table: .pi * 0.6
+        }
+        try await Task.sleep(for: .seconds(3))
+        print("Pose \(pose): \(hinge.angle), \(XCUIDevice.shared.orientation.rawValue), \(app.frame)")
     }
 
-    private func picture(_ name: String) async throws {
-        _ = try await call("test/host/picture/\(name)")
+    @MainActor private func picture(_ name: String) async throws {
+        var request = URLRequest(url: server.appending(path: "test/picture/\(name).png"))
+        request.httpMethod = "POST"
+        _ = try await URLSession.shared.upload(for: request, from: XCUIScreen.main.screenshot().pngRepresentation)
     }
 }

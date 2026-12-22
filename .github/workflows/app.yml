@@ -14,25 +14,22 @@ jobs:
   test:
     runs-on: xcode-27
     timeout-minutes: 45
+    env:
+      # The first Xcode that can fold the phone in a test.
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
     steps:
       - uses: actions/checkout@v4
       - name: Build
+        id: build
         run: |
           set -o pipefail
           xcodebuild build-for-testing -project Orihon.xcodeproj -scheme Orihon -destination "generic/platform=iOS Simulator" -derivedDataPath build ARCHS=arm64 2>&1 | tee build.log | grep -E "error:|warning:|\*\* " | sort -u
-      - name: How to fold
-        if: "!cancelled()"
-        run: |
-          D=$(xcode-select -p); xcodebuild -version
-          F=$D/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks
-          grep -rniE "hinge|posture|fold" $F/XCUIAutomation.framework $F/XCTest.framework --include=*.h --include=*.swiftinterface | grep -vi folder | cut -c1-300 | head -40
-          xcrun simctl help 2>&1 | grep -iE "hinge|pose|posture|fold|ui " || true
-          ls $D/Applications /Applications/Xcode*.app/Contents/Applications 2>/dev/null | sort -u
       - name: iPhone Duo
-        run: tests/run.sh "iPhone Duo" 27.1
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: tests/run.sh "iPhone Duo" 27.2
       # iOS 27.0 is from before the fold existed, so this also shows that the app does without it.
       - name: iPhone 17
-        if: "!cancelled()"
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: tests/run.sh "iPhone 17" 27.0
       - uses: actions/upload-artifact@v4
         if: always()

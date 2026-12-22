@@ -2,9 +2,9 @@
 
 python3 tests/server.py [port]   (username "reader", password "correct horse")
 """
-import json, pathlib, subprocess, sys, time
+import json, os, pathlib, sys, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 HERE = pathlib.Path(__file__).parent / "books"
 DAY = 86_400_000
@@ -52,18 +52,19 @@ class Handler(BaseHTTPRequestHandler):
 
     def handle_call(self):
         path = urlsplit(self.path).path
+        if path.startswith("/test/picture/"):
+            folder = pathlib.Path(os.environ.get("PICTURES", "pictures"))
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / pathlib.PurePath(unquote(path)).name).write_bytes(self.rfile.read(int(self.headers["content-length"])))
+            return self.answer({})
         body = self.body()
         parts = path.strip("/").split("/")
-        # What only the tests use: the state here, playing dead, and commands for the computer that runs the simulator.
+        # What only the tests use: the state here and playing dead.
         if path == "/test/progress":
             return self.answer(progress)
         if path in ("/test/down", "/test/up"):
             Handler.down = path == "/test/down"
             return self.answer({})
-        if path.startswith("/test/host/"):
-            done = subprocess.run([str(HERE.parent / "host.sh"), *parts[2:]], capture_output=True, text=True, timeout=60)
-            print(parts[2:], done.returncode, done.stdout, done.stderr, flush=True)
-            return self.answer((done.stdout + done.stderr).encode(), 200 if done.returncode == 0 else 500, "text/plain")
         if self.down:
             return self.answer(b"Service Unavailable", 503, "text/plain")
         if path == "/login":
