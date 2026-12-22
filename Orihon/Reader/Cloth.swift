@@ -150,8 +150,10 @@ struct Cloth {
     private mutating func feed(_ h: Double) {
         if let held {
             let wanted = max(isMarked ? long : tip, simd_length(held - Point(x, 0, 0)) * 1.01)
-            speed = (wanted - out) * 40
-            out += speed * h
+            // Out at once, or the cloth would have to stretch; back in a little slower, so it hangs slack.
+            let next = wanted > out ? wanted : out + (wanted - out) * 40 * h
+            speed = min(1500, (next - out) / h)
+            out = next
         } else if out < target {
             // It falls by its own weight, and gives a small jerk when there is no more of it.
             speed += 1900 * h
