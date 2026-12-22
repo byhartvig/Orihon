@@ -8,27 +8,34 @@ permissions:
 jobs:
   probe:
     runs-on: xcode-27
-    timeout-minutes: 15
+    timeout-minutes: 12
     steps:
-      - name: Tools
+      - name: Hinge tools
         run: |
-          xcodebuild -version
-          xcrun simctl list devices available | grep -iE "^--|duo"
-          xcrun simctl help 2>&1
-          xcrun simctl help ui 2>&1
-          xcrun simctl help io 2>&1 | head -80
-          xcrun --find devicectl; ls "$(xcode-select -p)/usr/bin" | grep -iE "sim|device|hub"
-      - name: Device type
+          DEV=$(xcode-select -p)
+          xcrun devicectl help 2>&1 | head -60
+          xcrun devicectl help device 2>&1 | head -80
+          xcrun devicectl list devices 2>&1 | head
+          ls "$DEV/Applications" "$DEV/../Applications" 2>/dev/null
+          P=$(find "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPhone Duo.simdevicetype" -name capabilities.plist)
+          plutil -convert xml1 -o - "$P" | awk '/primary-1/,0' | grep -iE -A3 "width|height|hinge|fold|pose|safe|orientation|power" | head -60
+          for f in "$DEV"/Library/PrivateFrameworks/*.framework/Versions/A/* /Library/Developer/PrivateFrameworks/CoreSimulator.framework/Versions/A/CoreSimulator /Library/Developer/PrivateFrameworks/CoreSimulator.framework/Versions/A/Resources/bin/simctl "$DEV"/usr/bin/devicectl; do
+            [ -f "$f" ] && n=$(strings - "$f" 2>/dev/null | grep -iE "hinge|foldstate|deviceposture" | sort -u | head -25) && [ -n "$n" ] && echo "== $f" && echo "$n"; done || true
+      - name: Automation headers
+        if: always()
         run: |
-          P=$(find /Library/Developer /Applications/Xcode.app/Contents -type d -name "*Duo*.simdevicetype" 2>/dev/null | head -1); echo "$P"
-          find "$P" -type f | head -40
-          for f in "$P"/Contents/Resources/{profile,capabilities}.plist; do echo "== $f"; plutil -convert xml1 -o - "$f" | head -300; done
-      - name: Fold API
+          D=$(xcode-select -p)/Platforms/iPhoneSimulator.platform/Developer/Library
+          cat "$D/Frameworks/XCUIAutomation.framework/Headers/XCUIDevice.h" | sed -n '20,200p'
+          strings - "$D/Frameworks/XCUIAutomation.framework/XCUIAutomation" | grep -iE "hinge|posture|foldab" | sort -u | head -40
+          strings - "$D/PrivateFrameworks/"*.framework/* 2>/dev/null | grep -iE "hinge" | sort -u | head -40
+          S=$(xcrun --sdk iphonesimulator --show-sdk-path)/System/Library/Frameworks/UIKit.framework/Headers
+          grep -v "^//" $S/UIHinge.h $S/UIViewReservedRegion.h | cut -d: -f2- | head -120
+      - name: Displays
+        if: always()
         run: |
-          SDK=$(xcrun --sdk iphonesimulator --show-sdk-path); cd "$SDK/System/Library/Frameworks"
-          grep -rnE -A12 "ReservedRegion|reservedRegions" SwiftUI*.framework/Modules --include='arm64-apple-ios-simulator.swiftinterface' | cut -c1-260 | head -200
-          grep -rnE -A8 "HingeC|onHinge|struct Hinge|ArrangementView" SwiftUI*.framework/Modules --include='arm64-apple-ios-simulator.swiftinterface' | cut -c1-260 | head -200
-          grep -rlE "ReservedRegion|Hinge" UIKit*.framework XCTest* 2>/dev/null | head
-          D=$(xcode-select -p)/Platforms/iPhoneSimulator.platform/Developer
-          grep -rlniE "hinge|fold|pose" "$D/Library/Frameworks" --include='*.h' --include='*.swiftinterface' | head
-          grep -rniE "hinge|foldState|pose\b|posture" "$D/Library/Frameworks" --include='*.h' --include='*.swiftinterface' | cut -c1-300 | head -40
+          xcrun simctl boot "iPhone Duo" 2>&1 || xcrun simctl boot 02705C03-0C87-48E3-9E18-DA670F27CAE9
+          xcrun simctl bootstatus booted | tail -2
+          xcrun simctl io booted enumerate | head -120
+          xcrun simctl io booted screenConfig --display=2 power on; xcrun simctl io booted screenConfig --display=1 power off; sleep 3
+          xcrun simctl io booted enumerate | grep -iE "screen|power|size|state" | head -60
+          xcrun simctl spawn booted notifyutil -h 2>&1 | head -5
