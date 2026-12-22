@@ -20,7 +20,7 @@ struct Chapter: Decodable, Identifiable, Hashable {
 }
 
 /// The web view that lays out a book, and what it says about where the reader is.
-/// Everything comes from the app itself: the pages in the `reader` folder and the book's file.
+/// Everything comes from the app itself: the pages in the `web` folder and the book's file.
 @Observable
 final class ReaderPage: NSObject {
     struct Position: Decodable, Equatable {
@@ -175,7 +175,7 @@ private final class Messages: NSObject, WKScriptMessageHandler {
 /// Answers the web view's requests with files from the app, and with the book.
 final class ReaderFiles: NSObject, WKURLSchemeHandler {
     static let scheme = "orihon"
-    static let start = URL(string: "\(scheme)://app/reader/index.html")!
+    static let start = URL(string: "\(scheme)://app/web/index.html")!
 
     /// A book is a stranger's web page. It is shown from blob: addresses, which inherit this, so `script-src` must never
     /// allow more than 'self': that is what stops scripts in books. Nothing can be fetched from the internet either.
@@ -202,7 +202,7 @@ final class ReaderFiles: NSObject, WKURLSchemeHandler {
         guard !path.contains("..") else { return nil }
         if path == "/book.epub" { return book }
         if path.hasPrefix("/fonts/") { return Bundle.main.url(forResource: String(path.dropFirst(7)), withExtension: nil) }
-        return path.hasPrefix("/reader/") ? Bundle.main.bundleURL.appending(path: path) : nil
+        return path.hasPrefix("/web/") ? Bundle.main.bundleURL.appending(path: path) : nil
     }
 }
 

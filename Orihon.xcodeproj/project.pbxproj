@@ -12,8 +12,8 @@
 		A00000000000000000000021 = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (A00000000000000000000024); path = Orihon; sourceTree = "<group>";};
 		A00000000000000000000022 = {isa = PBXFileSystemSynchronizedRootGroup; path = OrihonUITests; sourceTree = "<group>";};
 		/* The reader's web pages find each other by path, so the folder is copied as it is. */
-		A00000000000000000000023 = {isa = PBXFileReference; lastKnownFileType = folder; name = reader; path = Orihon/reader; sourceTree = "<group>";};
-		A00000000000000000000024 = {isa = PBXFileSystemSynchronizedBuildFileExceptionSet; membershipExceptions = (Info.plist, reader); target = A00000000000000000000011;};
+		A00000000000000000000023 = {isa = PBXFileReference; lastKnownFileType = folder; path = web; sourceTree = "<group>";};
+		A00000000000000000000024 = {isa = PBXFileSystemSynchronizedBuildFileExceptionSet; membershipExceptions = (Info.plist); target = A00000000000000000000011;};
 		A00000000000000000000025 = {isa = PBXBuildFile; fileRef = A00000000000000000000023;};
 		A00000000000000000000031 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Orihon.app; sourceTree = BUILT_PRODUCTS_DIR;};
 		A00000000000000000000032 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = OrihonUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR;};
