@@ -111,6 +111,26 @@
         }
       }
     },
+    "Bookmark": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bogmærke"
+          }
+        }
+      }
+    },
+    "Bookmarks": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bogmærker"
+          }
+        }
+      }
+    },
     "Books are removed from this phone. Some places in them haven’t reached the server yet and may be lost.": {
       "localizations": {
         "da": {
@@ -147,6 +167,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Annuller"
+          }
+        }
+      }
+    },
+    "Chapters": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kapitler"
           }
         }
       }
@@ -611,6 +641,16 @@
         }
       }
     },
+    "Show": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vis"
+          }
+        }
+      }
+    },
     "Show all": {
       "localizations": {
         "da": {
@@ -907,6 +947,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Forkert brugernavn eller adgangskode"
+          }
+        }
+      }
+    },
+    "Your bookmarks are only on this phone and are deleted.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dine bogmærker findes kun på denne telefon og bliver slettet."
           }
         }
       }

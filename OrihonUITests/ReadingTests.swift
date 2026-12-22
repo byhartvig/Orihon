@@ -75,6 +75,27 @@ final class ReadingTests: XCTestCase {
         let turned = try await place("alice")
         XCTAssert(turned.hasPrefix("epubcfi("), "The place is saved on the server: \(turned)")
 
+        // The ribbon: pulled down it marks the page, and only that one.
+        let ribbon = app.descendants(matching: .any)["Bogmærke"].firstMatch
+        XCTAssert(ribbon.waitForExistence(timeout: 5))
+        try await picture("10a-bånd")
+        pull(ribbon, 90)
+        try await Task.sleep(for: .seconds(2))
+        XCTAssertEqual(ribbon.value as? String, "1")
+        try await picture("10b-bogmærke")
+        tap(0.92)
+        try await Task.sleep(for: .seconds(2))
+        XCTAssertEqual(ribbon.value as? String, "0")
+        tap(0.08)
+        try await Task.sleep(for: .seconds(3))
+        XCTAssertEqual(ribbon.value as? String, "1")
+        if canFold {
+            try await pose("open")
+            XCTAssertEqual(ribbon.value as? String, "1", "The bookmark stays with its words when the phone is opened")
+            try await picture("10c-bogmærke-åben")
+            try await pose("closed")
+        }
+
         // The controls, the contents and the way back.
         tap(0.5)
         XCTAssert(app.buttons["Indhold"].waitForExistence(timeout: 5))
@@ -96,6 +117,11 @@ final class ReadingTests: XCTestCase {
         for _ in 0..<4 where !chapter.exists { app.swipeDown() }
         XCTAssert(chapter.waitForExistence(timeout: 5))
         try await picture("13-indhold")
+        app.buttons["Bogmærker"].tap()
+        try await Task.sleep(for: .seconds(1))
+        try await picture("13b-bogmærker")
+        app.buttons["Kapitler"].tap()
+        XCTAssert(chapter.waitForExistence(timeout: 5))
         chapter.tap()
         try await Task.sleep(for: .seconds(2))
 
@@ -146,6 +172,11 @@ final class ReadingTests: XCTestCase {
     /// Presses the page itself: near its right side is forward, in the middle is the controls.
     private func tap(_ x: Double) {
         app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.45)).tap()
+    }
+
+    private func pull(_ ribbon: XCUIElement, _ distance: Double) {
+        let end = ribbon.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+        end.press(forDuration: 0.05, thenDragTo: end.withOffset(CGVector(dx: -6, dy: distance)), withVelocity: .slow, thenHoldForDuration: 0.1)
     }
 
     private func call(_ path: String) async throws -> Data {

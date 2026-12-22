@@ -70,7 +70,8 @@ struct ShelfView: View {
             Button("Sign out", role: .destructive) { Task { await library.signOut() } }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text(library.unsentCount > 0 ? "Books are removed from this phone. Some places in them haven’t reached the server yet and may be lost." : "Books are removed from this phone. They stay on the server.")
+            let books = library.unsentCount > 0 ? String(localized: "Books are removed from this phone. Some places in them haven’t reached the server yet and may be lost.") : String(localized: "Books are removed from this phone. They stay on the server.")
+            Text(verbatim: library.hasBookmarks ? "\(books) \(String(localized: "Your bookmarks are only on this phone and are deleted."))" : books)
         }
     }
 

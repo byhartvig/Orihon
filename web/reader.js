@@ -3,7 +3,7 @@
  * here is sent back with `post`. See ReaderPage.swift for the other end.
  */
 import { makeBook } from "./foliate/view.js";
-import { collapse } from "./foliate/epubcfi.js";
+import { collapse, compare } from "./foliate/epubcfi.js";
 
 const mount = document.getElementById("book");
 const post = (type, body = {}) => window.webkit.messageHandlers.reader.postMessage({ type, ...body });
@@ -57,14 +57,65 @@ function presses(doc) {
   });
 }
 
+/**
+ * The first word on the page, as one point rather than a range: that is what Audiobookshelf's apps save.
+ * A page that begins inside a paragraph is said to begin at the space before its first word, but the space
+ * is on the page before, and so that page would be opened.
+ */
+function firstPlace({ cfi, range, section }) {
+  const { startContainer: node, startOffset: from } = range ?? {};
+  if (node?.nodeType !== Node.TEXT_NODE) return collapse(cfi);
+  const spaces = node.data.slice(from).search(/\S/);
+  if (spaces < 1) return collapse(cfi);
+  const start = range.cloneRange();
+  start.setStart(node, from + spaces);
+  start.collapse(true);
+  return view.getCFI(section.current, start);
+}
+
+/** The bookmarks in this book, as places. The app is told which of them are on the pages one can see. */
+let bookmarks = [];
+function marked() {
+  if (!view?.lastLocation) return;
+  post("marked", { places: bookmarks.filter((place) => {
+    try {
+      return isHere(place);
+    } catch {
+      return false;
+    }
+  }) });
+}
+
+function isHere(place) {
+  const { cfi, section } = view.lastLocation, first = collapse(cfi);
+  const { index, anchor } = view.resolveNavigation(place) ?? {};
+  if (index !== section?.current) return false;
+  const doc = view.isFixedLayout ? null : renderer.getContents()[0]?.doc;
+  const across = doc && !renderer.scrolled && doc.defaultView.getComputedStyle(doc.body);
+  if (!across || across.direction === "rtl" || across.writingMode !== "horizontal-tb") {
+    return compare(place, first) >= 0 && (view.isFixedLayout || compare(place, collapse(cfi, true)) < 0);
+  }
+  // The page foliate would turn to. What it calls the end of a page may be a line break that belongs to the next.
+  const at = anchor(doc);
+  let rects = at.getClientRects();
+  if (at.collapsed && at.startContainer.nodeType === Node.TEXT_NODE) {
+    const range = at.cloneRange();
+    range.setEnd(at.startContainer, Math.min(at.startOffset + 1, at.startContainer.length));
+    rects = range.getClientRects();
+  }
+  const rect = [...rects].find((r) => r.width > 0 && r.height > 0) ?? rects[0] ?? at.startContainer.getBoundingClientRect?.();
+  return !!rect && Math.floor(rect.left / renderer.size) + 1 === renderer.page;
+}
+
 function moved({ detail: { reason } }) {
-  const { cfi, fraction, tocItem, section, location: pages, time } = view.lastLocation;
+  const { fraction, tocItem, section, location: pages, time, range } = view.lastLocation;
   post("moved", {
-    // One point rather than a range: that is what Audiobookshelf's apps save.
-    location: collapse(cfi),
+    location: firstPlace(view.lastLocation),
     fraction: Math.min(1, fraction || 0),
     chapter: tocItem?.label?.trim() ?? "",
     chapterId: String(tocItem?.id ?? ""),
+    // The first words on the page, to know a bookmark by.
+    text: (range?.toString() ?? "").slice(0, 400).replace(/\s+/g, " ").trim().slice(0, 140),
     page: Math.min((pages?.current ?? 0) + 1, pages?.total ?? 1),
     pages: pages?.total ?? 1,
     minutesInChapter: Math.round(time?.section ?? 0),
@@ -73,12 +124,14 @@ function moved({ detail: { reason } }) {
     // True when only the layout changed, as when the phone is folded: the reader is still at the same place.
     byLayout: reason === "anchor",
   });
+  marked();
 }
 
 window.reader = {
   /** `frame`: see `frame` below. `look`: see `styles`. */
-  async open({ frame, look, location: place, fraction }) {
+  async open({ frame, look, location: place, fraction, bookmarks: places }) {
     try {
+      bookmarks = places ?? [];
       this.frame(frame);
       const file = await fetch("/book.epub");
       if (!file.ok) throw new Error(`book.epub ${file.status}`);
@@ -136,6 +189,10 @@ window.reader = {
     if ((renderer.getAttribute("flow") ?? "paginated") !== flow) renderer.setAttribute("flow", flow);
     renderer.toggleAttribute("animated", look.turning === "slide" && !matchMedia("(prefers-reduced-motion: reduce)").matches);
     renderer.setStyles(styles(look));
+  },
+  mark(places) {
+    bookmarks = places;
+    marked();
   },
   turn,
   go: (target) => view.goTo(target),

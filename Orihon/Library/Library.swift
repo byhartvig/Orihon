@@ -17,6 +17,8 @@ final class Library {
         var unsent: Set<String> = []
         /// How many pages a book has, counted when it is opened.
         var pages: [String: Int] = [:]
+        /// Only on this phone: the server has nowhere to keep them.
+        var bookmarks: [String: [Bookmark]] = [:]
     }
 
     private var saved: Saved?
@@ -49,10 +51,12 @@ final class Library {
     var username: String { saved?.username ?? "" }
     var books: [Book] { saved?.books ?? [] }
     var unsentCount: Int { saved?.unsent.count ?? 0 }
+    var hasBookmarks: Bool { saved?.bookmarks.values.contains { !$0.isEmpty } ?? false }
 
     func book(_ id: String?) -> Book? { books.first { $0.id == id } }
     func place(in book: Book) -> Place? { saved?.places[book.id] }
     func pages(in book: Book) -> Int? { saved?.pages[book.id] }
+    func bookmarks(in book: Book) -> [Bookmark] { saved?.bookmarks[book.id] ?? [] }
 
     /// The book read last, if it isn't finished.
     var current: Book? {
@@ -128,6 +132,17 @@ final class Library {
     func setPages(_ pages: Int, in book: Book) {
         guard saved?.pages[book.id] != pages else { return }
         saved?.pages[book.id] = pages
+        write()
+    }
+
+    func add(_ bookmark: Bookmark, in book: Book) {
+        let others = bookmarks(in: book).filter { $0.id != bookmark.id }
+        saved?.bookmarks[book.id] = (others + [bookmark]).sorted { $0.fraction < $1.fraction }
+        write()
+    }
+
+    func removeBookmarks(_ ids: [String], in book: Book) {
+        saved?.bookmarks[book.id]?.removeAll { ids.contains($0.id) }
         write()
     }
 

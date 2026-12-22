@@ -28,6 +28,8 @@ final class ReaderPage: NSObject {
         var fraction: Double
         var chapter: String
         var chapterId: String
+        /// The first words on the page.
+        var text: String
         var page: Int
         var pages: Int
         var minutesInChapter: Int
@@ -38,6 +40,8 @@ final class ReaderPage: NSObject {
 
     private(set) var position: Position?
     private(set) var contents: [Chapter] = []
+    /// The bookmarks on the pages one can see now.
+    private(set) var marked: [String] = []
     private(set) var isOpen = false
     /// The book decides its own pages, so size and typeface can't be changed.
     private(set) var isFixed = false
@@ -53,6 +57,7 @@ final class ReaderPage: NSObject {
     @ObservationIgnored private var frame: PageFrame?
     @ObservationIgnored private var look: [String: Any] = [:]
     @ObservationIgnored private var start: Place?
+    @ObservationIgnored private var bookmarks: [String] = []
     @ObservationIgnored private var isReady = false
 
     init(book: URL) {
@@ -78,10 +83,11 @@ final class ReaderPage: NSObject {
 
     // MARK: What the app asks for
 
-    func open(at place: Place?, frame: PageFrame, look: PageLook, scheme: ColorScheme) {
+    func open(at place: Place?, bookmarks: [String], frame: PageFrame, look: PageLook, scheme: ColorScheme) {
         guard start == nil else { return }
         start = place ?? Place(place: nil, fraction: 0, isFinished: false, updatedAt: 0)
         self.frame = frame
+        self.bookmarks = bookmarks
         self.look = look.values(scheme)
         webView.load(URLRequest(url: ReaderFiles.start))
     }
@@ -95,6 +101,13 @@ final class ReaderPage: NSObject {
     func setLook(_ look: PageLook, _ scheme: ColorScheme) {
         self.look = look.values(scheme)
         if isOpen { run("reader.look(value)", self.look) }
+    }
+
+    /// `marked` is what will be on this page, so the ribbon needn't wait for the answer.
+    func setBookmarks(_ bookmarks: [String], marked: [String]) {
+        self.bookmarks = bookmarks
+        self.marked = marked
+        if isOpen { run("reader.mark(value)", bookmarks) }
     }
 
     func turn(_ way: String) { run("reader.turn(value)", way) }
@@ -120,7 +133,7 @@ final class ReaderPage: NSObject {
         case "ready":
             guard let start, let frame else { return }
             isReady = true
-            run("reader.open(value)", ["frame": Self.values(of: frame), "look": look, "location": start.place ?? "", "fraction": start.fraction])
+            run("reader.open(value)", ["frame": Self.values(of: frame), "look": look, "location": start.place ?? "", "fraction": start.fraction, "bookmarks": bookmarks])
         case "opened":
             struct Opened: Decodable { var contents: [Chapter]; var fixed: Bool }
             guard let opened = value(Opened.self) else { return }
@@ -131,6 +144,9 @@ final class ReaderPage: NSObject {
             guard let position = value(Position.self) else { return }
             self.position = position
             if isOpen { onMove(position) }
+        case "marked":
+            let places = body["places"] as? [String] ?? []
+            if marked != places { marked = places }
         case "middle": onMiddle()
         case "turned": onTurn()
         case "jumped": onJump()

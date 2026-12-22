@@ -44,12 +44,13 @@ struct ReaderView: View {
                 } else if showsControls {
                     controls(space).transition(.opacity)
                 }
+                if page.isOpen { ribbon(space) }
                 if !page.isOpen { waiting.frame(width: space.size.width, height: space.size.height) }
             }
             .frame(width: space.size.width, height: space.size.height, alignment: .top)
             .offset(x: -space.safe.leading, y: -space.safe.top)
             .onChange(of: pageFrame(space), initial: true) { _, frame in
-                page.open(at: library.place(in: book), frame: frame, look: look, scheme: system)
+                page.open(at: library.place(in: book), bookmarks: library.bookmarks(in: book).map(\.id), frame: frame, look: look, scheme: system)
                 page.setFrame(frame)
             }
         }
@@ -57,6 +58,8 @@ struct ReaderView: View {
         .tint(ink)
         .environment(\.colorScheme, print.isDark ? .dark : .light)
         .statusBarHidden(!showsControls)
+        // The ribbon is pulled from the edge where iOS has its own things to pull down.
+        .defersSystemGestures(on: .top)
         .persistentSystemOverlays(showsControls ? .automatic : .hidden)
         .onChange(of: look) { page.setLook(look, system) }
         .onChange(of: system) { page.setLook(look, system) }
@@ -64,10 +67,13 @@ struct ReaderView: View {
         .onDisappear(perform: save)
         .onAppear(perform: listen)
         .sheet(isPresented: $showsContents) {
-            ContentsView(chapters: page.contents, current: page.position?.chapterId) { chapter in
+            ContentsView(chapters: page.contents, current: page.position?.chapterId, bookmarks: library.bookmarks(in: book), pages: page.position?.pages ?? 1) { target in
                 showsContents = false
                 showsControls = false
-                jump { page.go(to: chapter.target) }
+                jump { page.go(to: target) }
+            } remove: { ids in
+                library.removeBookmarks(ids, in: book)
+                page.setBookmarks(library.bookmarks(in: book).map(\.id), marked: page.marked.filter { !ids.contains($0) })
             }
         }
     }
@@ -129,6 +135,30 @@ struct ReaderView: View {
             .padding(.bottom, max(space.safe.bottom, 12) - 10)
             .frame(width: space.size.width, height: space.size.height, alignment: .bottom)
         }
+    }
+
+    /// Between the two pages of an open book, as a ribbon does. Otherwise in the margin, so it never covers the text.
+    private func ribbon(_ space: Space) -> some View {
+        let frame = pageFrame(space), margin = frame.gap / 100 * space.size.width
+        let isBetween = frame.columns == 2 && space.bookFold == nil
+        let x = isBetween ? space.size.width / 2 : space.size.width - frame.right - margin / 2
+        return BookmarkRibbon(
+            isMarked: !page.marked.isEmpty, isAway: showsControls && !isBetween && space.tableFold == nil,
+            tip: max(30, space.safe.top - 8), long: space.safe.top + 80, width: min(14, margin / 2),
+            fraction: page.position?.fraction ?? 0, change: setBookmark
+        )
+        .position(x: x, y: BookmarkRibbon.size.height / 2)
+        .frame(width: space.size.width, height: space.size.height)
+    }
+
+    private func setBookmark(_ isMarked: Bool) {
+        if isMarked {
+            guard let position = page.position else { return }
+            library.add(Bookmark(location: position.location, fraction: position.fraction, chapter: position.chapter, text: position.text), in: book)
+        } else {
+            library.removeBookmarks(page.marked, in: book)
+        }
+        page.setBookmarks(library.bookmarks(in: book).map(\.id), marked: isMarked ? [page.position?.location ?? ""] : [])
     }
 
     // MARK: Controls
@@ -202,7 +232,7 @@ struct ReaderView: View {
 
     private var tools: some View {
         HStack(spacing: 12) {
-            if !page.contents.isEmpty { round("Contents", "list.bullet") { showsContents = true } }
+            if !page.contents.isEmpty || !library.bookmarks(in: book).isEmpty { round("Contents", "list.bullet") { showsContents = true } }
             if !page.isFixed {
                 round("Appearance", "textformat.size") { showsLook = true }
                     .popover(isPresented: $showsLook) {
@@ -321,7 +351,12 @@ struct ReaderView: View {
 private struct ContentsView: View {
     let chapters: [Chapter]
     let current: String?
-    let choose: (Chapter) -> Void
+    let bookmarks: [Bookmark]
+    let pages: Int
+    /// Goes to a chapter's or a bookmark's place.
+    let choose: (String) -> Void
+    let remove: ([String]) -> Void
+    @State private var showsBookmarks = false
 
     private struct Line: Identifiable { let id: Int; let chapter: Chapter; let depth: Int }
     private var lines: [Line] {
@@ -331,25 +366,57 @@ private struct ContentsView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollViewReader { list in
-                List(lines) { line in
-                    Button { choose(line.chapter) } label: {
-                        HStack {
-                            Text(line.chapter.label.isEmpty ? String(localized: "Untitled") : line.chapter.label).font(.book(16)).fontWeight(line.chapter.id == current ? .bold : .regular)
-                            Spacer(minLength: 12)
-                            if line.chapter.id == current { Ribbon(height: 32).padding(.vertical, -5) }
-                        }
-                        .padding(.leading, CGFloat(min(line.depth, 3)) * 18).contentShape(.rect)
+            Group { if showsBookmarks || chapters.isEmpty { marks } else { all } }
+                .safeAreaInset(edge: .top) {
+                    if !bookmarks.isEmpty, !chapters.isEmpty {
+                        Choice(label: "Show", selection: $showsBookmarks, options: [(false, "Chapters"), (true, "Bookmarks")]).padding(.horizontal, 20).padding(.bottom, 8)
                     }
-                    .buttonStyle(.plain).disabled(line.chapter.target.isEmpty)
-                    .accessibilityAddTraits(line.chapter.id == current ? .isSelected : [])
-                    .listRowSeparator(.hidden).listRowBackground(Color.clear)
                 }
-                .listStyle(.plain)
-                .onAppear { if let line = lines.first(where: { $0.chapter.id == current }) { list.scrollTo(line.id, anchor: .center) } }
-            }
-            .navigationTitle("Contents").navigationBarTitleDisplayMode(.inline)
+                .onChange(of: bookmarks.isEmpty) { if bookmarks.isEmpty { showsBookmarks = false } }
+                .navigationTitle("Contents").navigationBarTitleDisplayMode(.inline)
         }
         .presentationDetents([.medium, .large])
+    }
+
+    private var marks: some View {
+        List {
+            ForEach(bookmarks) { bookmark in
+                Button { choose(bookmark.location) } label: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(bookmark.text.isEmpty ? bookmark.chapter : bookmark.text).font(.book(16)).lineLimit(2)
+                        HStack(spacing: 12) {
+                            Text(bookmark.chapter).lineLimit(1)
+                            Spacer(minLength: 0)
+                            Text(verbatim: "\(min(pages, Int(bookmark.fraction * Double(pages)) + 1))").monospacedDigit()
+                        }
+                        .font(.app(13, .footnote)).foregroundStyle(Color.quiet)
+                    }
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain).listRowSeparator(.hidden).listRowBackground(Color.clear)
+            }
+            .onDelete { remove($0.map { bookmarks[$0].id }) }
+        }
+        .listStyle(.plain)
+    }
+
+    private var all: some View {
+        ScrollViewReader { list in
+            List(lines) { line in
+                Button { choose(line.chapter.target) } label: {
+                    HStack {
+                        Text(line.chapter.label.isEmpty ? String(localized: "Untitled") : line.chapter.label).font(.book(16)).fontWeight(line.chapter.id == current ? .bold : .regular)
+                        Spacer(minLength: 12)
+                        if line.chapter.id == current { Ribbon(height: 32).padding(.vertical, -5) }
+                    }
+                    .padding(.leading, CGFloat(min(line.depth, 3)) * 18).contentShape(.rect)
+                }
+                .buttonStyle(.plain).disabled(line.chapter.target.isEmpty)
+                .accessibilityAddTraits(line.chapter.id == current ? .isSelected : [])
+                .listRowSeparator(.hidden).listRowBackground(Color.clear)
+            }
+            .listStyle(.plain)
+            .onAppear { if let line = lines.first(where: { $0.chapter.id == current }) { list.scrollTo(line.id, anchor: .center) } }
+        }
     }
 }

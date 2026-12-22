@@ -33,6 +33,16 @@ nonisolated struct Place: Codable, Hashable, Sendable {
     var isStarted: Bool { !isFinished && fraction > 0 }
 }
 
+/// A page the ribbon was pulled down on. It is known by its first words, since page numbers change with the size of the text.
+struct Bookmark: Codable, Identifiable, Equatable {
+    var location: String
+    var fraction: Double
+    var chapter: String
+    var text: String
+
+    var id: String { location }
+}
+
 /// A library item as an Audiobookshelf server sends it.
 nonisolated struct Item: Decodable, Sendable {
     struct Media: Decodable, Sendable {
