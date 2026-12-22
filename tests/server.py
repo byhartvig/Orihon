@@ -2,7 +2,7 @@
 
 python3 tests/server.py [port]   (username "reader", password "correct horse")
 """
-import json, pathlib, sys, time
+import json, pathlib, subprocess, sys, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
@@ -34,6 +34,7 @@ def item(i, book):
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+    down = False
 
     def answer(self, body, status=200, kind="application/json"):
         data = body if isinstance(body, bytes) else json.dumps(body).encode()
@@ -53,8 +54,18 @@ class Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         body = self.body()
         parts = path.strip("/").split("/")
-        if path == "/progress-seen-by-the-test":
+        # What only the tests use: the state here, playing dead, and commands for the computer that runs the simulator.
+        if path == "/test/progress":
             return self.answer(progress)
+        if path in ("/test/down", "/test/up"):
+            Handler.down = path == "/test/down"
+            return self.answer({})
+        if path.startswith("/test/host/"):
+            done = subprocess.run([str(HERE.parent / "host.sh"), *parts[2:]], capture_output=True, text=True, timeout=60)
+            print(parts[2:], done.returncode, done.stdout, done.stderr, flush=True)
+            return self.answer((done.stdout + done.stderr).encode(), 200 if done.returncode == 0 else 500, "text/plain")
+        if self.down:
+            return self.answer(b"Service Unavailable", 503, "text/plain")
         if path == "/login":
             right = body.get("username") == "reader" and body.get("password") == "correct horse"
             return self.answer(self.user(1), 200) if right else self.answer(b"Unauthorized", 401, "text/plain")

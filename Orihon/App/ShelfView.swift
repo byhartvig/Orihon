@@ -97,7 +97,7 @@ private struct ShelfBook: View {
             Text(book.author).font(.app(12, .caption)).foregroundStyle(Color.quiet).lineLimit(1)
         }
         .padding(8)
-        .background(Color.surface.opacity(isShown ? 1 : 0), in: .rect(cornerRadius: 14, style: .continuous))
+        .background(Color.surface.opacity(isShown ? 1 : 0), in: .rect(cornerRadius: 18, style: .continuous))
         .padding(-8)
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
@@ -142,11 +142,10 @@ struct ReadButton: View {
         Button(action: read) {
             ZStack {
                 Text(place?.isFinished == true ? "Read again" : place?.isStarted == true ? "Continue" : "Read").opacity(isFetching ? 0 : 1)
-                if isFetching { ProgressView().tint(.white) }
+                if isFetching { ProgressView().tint(.page) }
             }
-            .font(.app(16)).fontWeight(.semibold).padding(.horizontal, 8).frame(height: 24)
         }
-        .buttonStyle(.glassProminent)
+        .buttonStyle(InkButton())
         .disabled(isFetching)
     }
 }

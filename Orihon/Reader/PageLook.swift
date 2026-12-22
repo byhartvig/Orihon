@@ -1,0 +1,170 @@
+import SwiftUI
+
+/// What a book is printed on: a colour, the colour of the text, and perhaps the feel of the paper.
+enum Paper: String, Codable, CaseIterable {
+    case auto, white, paper, fog, linen, sand, slate, night
+
+    struct Print { var background: UInt32; var text: UInt32; var texture: String?; var isDark = false }
+
+    func print(_ system: ColorScheme) -> Print {
+        switch self {
+        case .auto: system == .dark ? Self.night.print(system) : Self.white.print(system)
+        case .white: Print(background: 0xFFFFFF, text: 0x1A1A1A)
+        case .paper: Print(background: 0xF6F5F2, text: 0x242424, texture: "Grain")
+        case .fog: Print(background: 0xE8E8E8, text: 0x1F1F1F)
+        case .linen: Print(background: 0xEFEEEB, text: 0x262626, texture: "Linen")
+        case .sand: Print(background: 0xF3EADB, text: 0x2E2A25, texture: "Grain")
+        case .slate: Print(background: 0x2A2A2A, text: 0xDADADA, texture: "Grain", isDark: true)
+        case .night: Print(background: 0x000000, text: 0xC4C4C4, isDark: true)
+        }
+    }
+
+    var name: LocalizedStringKey {
+        switch self {
+        case .auto: "Automatic"
+        case .white: "White"
+        case .paper: "Paper"
+        case .fog: "Fog"
+        case .linen: "Linen"
+        case .sand: "Sand"
+        case .slate: "Slate"
+        case .night: "Night"
+        }
+    }
+}
+
+/// The typefaces are in the app or on every iPhone, so nothing is fetched.
+enum Typeface: String, Codable, CaseIterable {
+    case book, literata, newYork, palatino, charter, grotesk, system, atkinson
+
+    var name: String {
+        switch self {
+        case .book: String(localized: "The book’s")
+        case .literata: "Literata"
+        case .newYork: "New York"
+        case .palatino: "Palatino"
+        case .charter: "Charter"
+        case .grotesk: "Grotesk"
+        case .system: "San Francisco"
+        case .atkinson: "Atkinson"
+        }
+    }
+
+    /// Nil leaves it to the book.
+    var css: String? {
+        switch self {
+        case .book: nil
+        case .literata: "\"Literata\", serif"
+        case .newYork: "ui-serif, serif"
+        case .palatino: "Palatino, serif"
+        case .charter: "Charter, serif"
+        case .grotesk: "\"Schibsted Grotesk\", sans-serif"
+        case .system: "-apple-system, sans-serif"
+        case .atkinson: "\"Atkinson\", sans-serif"
+        }
+    }
+
+    func font(_ size: CGFloat) -> Font {
+        switch self {
+        case .book, .literata: .custom("Literata-Regular", fixedSize: size)
+        case .newYork: .system(size: size, design: .serif)
+        case .palatino: .custom("Palatino-Roman", fixedSize: size)
+        case .charter: .custom("Charter-Roman", fixedSize: size)
+        case .grotesk: .custom("SchibstedGrotesk-Regular", fixedSize: size)
+        case .system: .system(size: size)
+        case .atkinson: .custom("AtkinsonHyperlegibleNext-Regular", fixedSize: size)
+        }
+    }
+}
+
+/// How the pages of a book look. The same for all books.
+struct PageLook: Equatable {
+    enum Spacing: String, Codable { case book, tight, normal, airy }
+    enum Margins: String, Codable { case narrow, normal, wide }
+    enum Edges: String, Codable { case book, straight, loose }
+    enum Turning: String, Codable { case slide, instant, scroll }
+    /// What the foot of the page tells.
+    enum Foot: String, Codable, CaseIterable { case page, percent, chapter, book, nothing }
+
+    static let sizes = 70...250
+
+    var size = 100
+    var typeface = Typeface.book
+    var paper = Paper.auto
+    var isBold = false
+    var spacing = Spacing.book
+    var margins = Margins.normal
+    var edges = Edges.book
+    var turning = Turning.slide
+    var foot = Foot.page
+
+    /// What reader.js needs. Its names are the ones in `look` there.
+    func values(_ system: ColorScheme) -> [String: Any] {
+        let print = paper.print(system)
+        return [
+            "size": size, "font": typeface.css ?? "", "bold": isBold, "text": String(format: "#%06x", print.text), "dark": print.isDark,
+            "line": ["tight": 1.35, "normal": 1.6, "airy": 1.9][spacing.rawValue] ?? 0,
+            "align": ["straight": "justify", "loose": "start"][edges.rawValue] ?? "", "turning": turning.rawValue,
+        ]
+    }
+}
+
+/// A look put together to be good from the start. Choosing one keeps how pages are turned and what the foot tells.
+struct Theme: Identifiable {
+    let id: String
+    let name: LocalizedStringKey
+    let change: (inout PageLook) -> Void
+
+    static let all = [
+        Theme(id: "original", name: "Original") { $0.set(.book, .auto, 100, spacing: .book, margins: .normal, edges: .book) },
+        Theme(id: "calm", name: "Calm") { $0.set(.literata, .paper, 110, spacing: .airy, margins: .wide, edges: .loose) },
+        Theme(id: "classic", name: "Classic") { $0.set(.palatino, .linen, 105, spacing: .normal, margins: .normal, edges: .straight) },
+        Theme(id: "clean", name: "Clean") { $0.set(.grotesk, .fog, 100, spacing: .normal, margins: .normal, edges: .loose) },
+        Theme(id: "clear", name: "Clear") { $0.set(.atkinson, .white, 125, spacing: .airy, margins: .narrow, edges: .loose) },
+        Theme(id: "evening", name: "Evening") { $0.set(.charter, .slate, 110, spacing: .normal, margins: .normal, edges: .straight) },
+        Theme(id: "night", name: "Night") { $0.set(.newYork, .night, 110, spacing: .airy, margins: .normal, edges: .loose) },
+    ]
+
+    func applied(to look: PageLook) -> PageLook {
+        var look = look
+        change(&look)
+        return look
+    }
+}
+
+private extension PageLook {
+    mutating func set(_ typeface: Typeface, _ paper: Paper, _ size: Int, spacing: Spacing, margins: Margins, edges: Edges) {
+        (self.typeface, self.paper, self.size, isBold, self.spacing, self.margins, self.edges) = (typeface, paper, size, false, spacing, margins, edges)
+    }
+}
+
+/// Lets a `PageLook` be kept with `@AppStorage`. It is not `Codable` itself: that would make the two call each other for ever.
+extension PageLook: RawRepresentable {
+    private struct Stored: Codable {
+        var size: Int, typeface: Typeface, paper: Paper, isBold: Bool, spacing: Spacing, margins: Margins, edges: Edges, turning: Turning, foot: Foot
+    }
+
+    init?(rawValue: String) {
+        guard let s = try? JSONDecoder().decode(Stored.self, from: Data(rawValue.utf8)) else { return nil }
+        self.init(size: s.size, typeface: s.typeface, paper: s.paper, isBold: s.isBold, spacing: s.spacing, margins: s.margins, edges: s.edges, turning: s.turning, foot: s.foot)
+    }
+
+    var rawValue: String {
+        let stored = Stored(size: size, typeface: typeface, paper: paper, isBold: isBold, spacing: spacing, margins: margins, edges: edges, turning: turning, foot: foot)
+        return (try? JSONEncoder().encode(stored)).flatMap { String(data: $0, encoding: .utf8) } ?? ""
+    }
+}
+
+/// The paper behind the text.
+struct PaperView: View {
+    let print: Paper.Print
+
+    var body: some View {
+        Color(hex: print.background).overlay {
+            if let texture = print.texture {
+                Image(texture).resizable(resizingMode: .tile).foregroundStyle(print.isDark ? Color.white : Color.black).opacity(print.isDark ? 0.05 : 0.055)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}

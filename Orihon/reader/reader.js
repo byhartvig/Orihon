@@ -9,19 +9,26 @@ const mount = document.getElementById("book");
 const post = (type, body = {}) => window.webkit.messageHandlers.reader.postMessage({ type, ...body });
 const failed = (e) => post("error", { message: String(e?.message ?? e) });
 
-const FACES = [["Literata", "normal", "Literata"], ["Literata", "italic", "Literata-Italic"], ["Schibsted Grotesk", "normal", "SchibstedGrotesk"]]
+const FACES = [["Literata", "normal", "Literata"], ["Literata", "italic", "Literata-Italic"], ["Schibsted Grotesk", "normal", "SchibstedGrotesk"], ["Atkinson", "normal", "Atkinson"], ["Atkinson", "italic", "Atkinson-Italic"]]
   .map(([family, style, file]) => `@font-face { font-family: "${family}"; font-style: ${style}; font-weight: 200 900; src: url("${new URL(`/fonts/${file}.ttf`, location.href)}"); }`)
   .join("\n");
-const FONTS = { serif: '"Literata", Georgia, serif', sans: '"Schibsted Grotesk", system-ui, sans-serif' };
 
-// The first sheet goes before the book's own, so the book decides when it says something.
-const styles = ({ size, font, text, dark }) => [
+const PARAGRAPHS = "p, li, blockquote, dd";
+
+/**
+ * `look` is { size, font, bold, line, align, text, dark, turning }. An empty font or align, and a line of 0, are the book's own.
+ * The first sheet goes before the book's, so the book decides when it says something; the second goes after.
+ */
+const styles = ({ size, font, bold, line, align, text, dark }) => [
   `${FACES}
-  html { font-family: ${FONTS.serif}; line-height: 1.55; } a { color: inherit; }`,
-  // --theme-bg-color is what foliate paints behind the text. The page's colour is the app's, so it is left out here.
+  html { font-family: "Literata", Georgia, serif; line-height: 1.55; } a { color: inherit; }`,
+  // --theme-bg-color is what foliate paints behind the text. The paper is the app's, so the book's own is left out.
   `html { --theme-bg-color: transparent; background: none !important; color-scheme: ${dark ? "dark" : "light"}; color: ${text} !important; font-size: ${size}% !important; -webkit-text-size-adjust: none; cursor: pointer; }
   body, body * { color: inherit !important; background-color: transparent !important; }
-  ${FONTS[font] ? `html, body, body *:not(pre, code, pre *, code *) { font-family: ${FONTS[font]} !important; }` : ""}`,
+  ${font ? `html, body, body *:not(pre, code, pre *, code *) { font-family: ${font} !important; }` : ""}
+  ${bold ? `${PARAGRAPHS} { font-weight: 600 !important; }` : ""}
+  ${line ? `${PARAGRAPHS} { line-height: ${line} !important; }` : ""}
+  ${align ? `${PARAGRAPHS} { text-align: ${align}${align === "start" ? "; hyphens: manual !important; -webkit-hyphens: manual" : "; hyphens: auto !important; -webkit-hyphens: auto"} !important; }` : ""}`,
 ];
 
 let view, renderer;
@@ -51,7 +58,7 @@ function presses(doc) {
 }
 
 function moved({ detail: { reason } }) {
-  const { cfi, fraction, tocItem, section, location: pages } = view.lastLocation;
+  const { cfi, fraction, tocItem, section, location: pages, time } = view.lastLocation;
   post("moved", {
     // One point rather than a range: that is what Audiobookshelf's apps save.
     location: collapse(cfi),
@@ -60,6 +67,8 @@ function moved({ detail: { reason } }) {
     chapterId: String(tocItem?.id ?? ""),
     page: Math.min((pages?.current ?? 0) + 1, pages?.total ?? 1),
     pages: pages?.total ?? 1,
+    minutesInChapter: Math.round(time?.section ?? 0),
+    minutesInBook: Math.round(time?.total ?? 0),
     atEnd: view.isFixedLayout ? section?.current === view.book.sections.length - 1 : !!renderer.atEnd,
     // True when only the layout changed, as when the phone is folded: the reader is still at the same place.
     byLayout: reason === "anchor",
@@ -67,7 +76,7 @@ function moved({ detail: { reason } }) {
 }
 
 window.reader = {
-  /** `frame`: see `frame` below. `look`: { size, font, text, dark }. */
+  /** `frame`: see `frame` below. `look`: see `styles`. */
   async open({ frame, look, location: place, fraction }) {
     try {
       this.frame(frame);
@@ -92,7 +101,6 @@ window.reader = {
       presses(document);
       if (!view.isFixedLayout) {
         renderer.setAttribute("max-inline-size", "560px");
-        if (!matchMedia("(prefers-reduced-motion: reduce)").matches) renderer.setAttribute("animated", "");
         this.frame(frame);
         this.look(look);
       }
@@ -121,7 +129,13 @@ window.reader = {
     for (const [name, value] of Object.entries(wanted)) if (renderer.getAttribute(name) !== value) renderer.setAttribute(name, value);
   },
   look(look) {
-    if (!view.isFixedLayout) renderer.setStyles(styles(look));
+    // A frame whose colour scheme differs from its page's gets an opaque background.
+    document.documentElement.style.colorScheme = look.dark ? "dark" : "light";
+    if (view.isFixedLayout) return;
+    const flow = look.turning === "scroll" ? "scrolled" : "paginated";
+    if ((renderer.getAttribute("flow") ?? "paginated") !== flow) renderer.setAttribute("flow", flow);
+    renderer.toggleAttribute("animated", look.turning === "slide" && !matchMedia("(prefers-reduced-motion: reduce)").matches);
+    renderer.setStyles(styles(look));
   },
   turn,
   go: (target) => view.goTo(target),

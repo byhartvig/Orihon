@@ -30,6 +30,8 @@ final class ReaderPage: NSObject {
         var chapterId: String
         var page: Int
         var pages: Int
+        var minutesInChapter: Int
+        var minutesInBook: Int
         var atEnd: Bool
         var byLayout: Bool
     }
@@ -80,7 +82,7 @@ final class ReaderPage: NSObject {
         guard start == nil else { return }
         start = place ?? Place(place: nil, fraction: 0, isFinished: false, updatedAt: 0)
         self.frame = frame
-        self.look = Self.values(of: look, scheme)
+        self.look = look.values(scheme)
         webView.load(URLRequest(url: ReaderFiles.start))
     }
 
@@ -91,7 +93,7 @@ final class ReaderPage: NSObject {
     }
 
     func setLook(_ look: PageLook, _ scheme: ColorScheme) {
-        self.look = Self.values(of: look, scheme)
+        self.look = look.values(scheme)
         if isOpen { run("reader.look(value)", self.look) }
     }
 
@@ -101,10 +103,6 @@ final class ReaderPage: NSObject {
 
     private func run(_ script: String, _ value: Any) {
         webView.callAsyncJavaScript("\(script)", arguments: ["value": value], in: nil, in: .page)
-    }
-
-    private static func values(of look: PageLook, _ scheme: ColorScheme) -> [String: Any] {
-        ["size": look.size, "font": look.typeface.rawValue, "text": String(format: "#%06x", look.text(scheme)), "dark": look.isDark(scheme)]
     }
 
     private static func values(of frame: PageFrame) -> [String: Any] {

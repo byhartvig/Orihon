@@ -2,7 +2,7 @@ name: App
 on:
   push:
     branches: [main, "claude/**"]
-    paths-ignore: ["**.md", ".github/workflows/probe.yml"]
+    paths-ignore: ["**.md"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -10,12 +10,53 @@ concurrency:
   group: app-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  build:
+  # The iPhone 17 runs iOS 27.0, from before the fold existed, so it also shows that the app does without it.
+  test:
     runs-on: xcode-27
-    timeout-minutes: 20
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { device: iPhone Duo, os: "27.1" }
+          - { device: iPhone 17, os: "27.0" }
+    env:
+      PICTURES: ${{ github.workspace }}/pictures
     steps:
       - uses: actions/checkout@v4
+      - name: Start the simulator
+        run: |
+          id=$(xcrun simctl list devices available -j | jq -r --arg d "$DEVICE" --arg r "iOS-${OS/./-}" '.devices | to_entries[] | select(.key | endswith($r)) | .value[] | select(.name == $d) | .udid' | head -1)
+          echo "SIMULATOR=$id" >> "$GITHUB_ENV"
+          xcrun simctl boot "$id"
+        env: { DEVICE: "${{ matrix.device }}", OS: "${{ matrix.os }}" }
       - name: Build
         run: |
           set -o pipefail
-          xcodebuild build-for-testing -project Orihon.xcodeproj -scheme Orihon -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | grep -E "error:|warning:|\*\* " | sort -u
+          xcodebuild build-for-testing -project Orihon.xcodeproj -scheme Orihon -destination "id=$SIMULATOR" -derivedDataPath build 2>&1 | tee build.log | grep -E "error:|warning:|\*\* " | sort -u
+      - name: How to fold
+        if: matrix.device == 'iPhone Duo' && !cancelled()
+        run: |
+          for c in simulate orientation settings; do
+            echo "=== $c"; xcrun devicectl help device $c 2>&1 | sed -n '/^SUBCOMMANDS/,$p'
+            for s in $(xcrun devicectl help device $c 2>&1 | sed -n '/^SUBCOMMANDS/,$p' | awk '/^  [a-z]/{print $1}'); do echo "=== $c $s"; xcrun devicectl help device $c $s 2>&1 | sed -n '/^USAGE/,/^OUTPUT/p;/^OPTIONS/,$p' | head -40; done
+          done
+          xcrun devicectl list devices 2>&1 | head
+      - name: Test
+        run: |
+          set -o pipefail
+          python3 -u tests/server.py > server.log 2>&1 &
+          xcrun simctl bootstatus "$SIMULATOR" | tail -1
+          xcodebuild test-without-building -project Orihon.xcodeproj -scheme Orihon -destination "id=$SIMULATOR" -derivedDataPath build -resultBundlePath result.xcresult 2>&1 | tee test.log | grep -E "error:|\*\* |passed|failed" 
+      - name: What happened
+        if: failure()
+        run: |
+          xcrun simctl io "$SIMULATOR" screenshot "$PICTURES/zz-last.png" || true
+          grep -E "    t = " test.log | tail -40 || true
+          tail -40 server.log || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures-${{ matrix.device }}
+          path: pictures
+          if-no-files-found: ignore

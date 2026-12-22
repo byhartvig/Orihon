@@ -1,6 +1,26 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%@ left in the book": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ tilbage i bogen"
+          }
+        }
+      }
+    },
+    "%lld min left in the chapter": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld min. tilbage i kapitlet"
+          }
+        }
+      }
+    },
     "%lld of %lld": {
       "localizations": {
         "da": {
@@ -21,12 +41,32 @@
         }
       }
     },
+    "Airy": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Luftig"
+          }
+        }
+      }
+    },
     "Appearance": {
       "localizations": {
         "da": {
           "stringUnit": {
             "state": "translated",
             "value": "Udseende"
+          }
+        }
+      }
+    },
+    "At once": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Straks"
           }
         }
       }
@@ -61,6 +101,16 @@
         }
       }
     },
+    "Bold": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fed"
+          }
+        }
+      }
+    },
     "Books are removed from this phone. Some places in them haven’t reached the server yet and may be lost.": {
       "localizations": {
         "da": {
@@ -81,12 +131,52 @@
         }
       }
     },
+    "Calm": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rolig"
+          }
+        }
+      }
+    },
     "Cancel": {
       "localizations": {
         "da": {
           "stringUnit": {
             "state": "translated",
             "value": "Annuller"
+          }
+        }
+      }
+    },
+    "Classic": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klassisk"
+          }
+        }
+      }
+    },
+    "Clean": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ren"
+          }
+        }
+      }
+    },
+    "Clear": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tydelig"
           }
         }
       }
@@ -121,12 +211,22 @@
         }
       }
     },
-    "Dark": {
+    "Edge of the text": {
       "localizations": {
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mørk"
+            "value": "Tekstens kant"
+          }
+        }
+      }
+    },
+    "Evening": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aften"
           }
         }
       }
@@ -147,6 +247,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Læst"
+          }
+        }
+      }
+    },
+    "Fog": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tåge"
           }
         }
       }
@@ -181,12 +291,42 @@
         }
       }
     },
-    "Light": {
+    "Line spacing": {
       "localizations": {
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lys"
+            "value": "Linjeafstand"
+          }
+        }
+      }
+    },
+    "Linen": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linned"
+          }
+        }
+      }
+    },
+    "Loose": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Løs"
+          }
+        }
+      }
+    },
+    "Margins": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Margener"
           }
         }
       }
@@ -221,6 +361,26 @@
         }
       }
     },
+    "More choices": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flere valg"
+          }
+        }
+      }
+    },
+    "Narrow": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Smal"
+          }
+        }
+      }
+    },
     "Newest": {
       "localizations": {
         "da": {
@@ -241,6 +401,16 @@
         }
       }
     },
+    "Night": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nat"
+          }
+        }
+      }
+    },
     "No books yet": {
       "localizations": {
         "da": {
@@ -251,12 +421,32 @@
         }
       }
     },
+    "Normal": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Normal"
+          }
+        }
+      }
+    },
     "Offline": {
       "localizations": {
         "da": {
           "stringUnit": {
             "state": "translated",
             "value": "Offline"
+          }
+        }
+      }
+    },
+    "Original": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Original"
           }
         }
       }
@@ -287,6 +477,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sider"
+          }
+        }
+      }
+    },
+    "Paper": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Papir"
           }
         }
       }
@@ -371,6 +571,26 @@
         }
       }
     },
+    "Sand": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sand"
+          }
+        }
+      }
+    },
+    "Scroll": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rul"
+          }
+        }
+      }
+    },
     "Series": {
       "localizations": {
         "da": {
@@ -407,6 +627,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vis mindre"
+          }
+        }
+      }
+    },
+    "Shows something else": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Viser noget andet"
           }
         }
       }
@@ -451,6 +681,26 @@
         }
       }
     },
+    "Slate": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skifer"
+          }
+        }
+      }
+    },
+    "Slide": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glid"
+          }
+        }
+      }
+    },
     "Smaller text": {
       "localizations": {
         "da": {
@@ -467,6 +717,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sortér efter"
+          }
+        }
+      }
+    },
+    "Straight": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lige"
           }
         }
       }
@@ -541,6 +801,16 @@
         }
       }
     },
+    "Tight": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tæt"
+          }
+        }
+      }
+    },
     "Title": {
       "localizations": {
         "da": {
@@ -571,12 +841,12 @@
         }
       }
     },
-    "Typeface": {
+    "Turning pages": {
       "localizations": {
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Skrift"
+            "value": "Sideskift"
           }
         }
       }
@@ -601,12 +871,32 @@
         }
       }
     },
-    "Warm": {
+    "Weight": {
       "localizations": {
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Varm"
+            "value": "Tykkelse"
+          }
+        }
+      }
+    },
+    "White": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hvid"
+          }
+        }
+      }
+    },
+    "Wide": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bred"
           }
         }
       }

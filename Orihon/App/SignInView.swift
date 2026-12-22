@@ -30,11 +30,11 @@ struct SignInView: View {
                 Button(action: signIn) {
                     ZStack {
                         Text("Sign in").opacity(isWorking ? 0 : 1)
-                        if isWorking { ProgressView() }
+                        if isWorking { ProgressView().tint(.page) }
                     }
-                    .fontWeight(.semibold).frame(maxWidth: .infinity).frame(height: 32)
+                    .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.glassProminent)
+                .buttonStyle(InkButton())
                 .disabled(isWorking || address.isEmpty || username.isEmpty || password.isEmpty)
                 .padding(.top, 8)
             }
@@ -94,6 +94,6 @@ struct SignInView: View {
 
 private struct FieldLook: ViewModifier {
     func body(content: Content) -> some View {
-        content.padding(.horizontal, 16).frame(height: 50).background(Color.surface, in: .rect(cornerRadius: 14, style: .continuous))
+        content.padding(.horizontal, 16).frame(height: 54).background(Color.surface, in: .rect(cornerRadius: 18, style: .continuous))
     }
 }

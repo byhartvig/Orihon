@@ -12,7 +12,7 @@ struct OrihonApp: App {
             }
             .font(.app(16))
             .foregroundStyle(Color.ink)
-            .tint(.accentColor)
+            .tint(.ink)
             .environment(library)
         }
         .onChange(of: phase, initial: true) {

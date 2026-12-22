@@ -33,7 +33,7 @@ struct ReaderView: View {
         GeometryReader { proxy in
             let space = Space(proxy)
             ZStack(alignment: .top) {
-                paper.ignoresSafeArea()
+                PaperView(print: print).ignoresSafeArea()
                 ReaderWebView(page: page)
                     .frame(width: space.size.width, height: pageHeight(space))
                     .opacity(page.isOpen ? 1 : 0)
@@ -53,8 +53,9 @@ struct ReaderView: View {
                 page.setFrame(frame)
             }
         }
-        .foregroundStyle(Color(uiColor: UIColor(hex: look.text(system))))
-        .environment(\.colorScheme, look.scheme(system))
+        .foregroundStyle(ink)
+        .tint(ink)
+        .environment(\.colorScheme, print.isDark ? .dark : .light)
         .statusBarHidden(!showsControls)
         .persistentSystemOverlays(showsControls ? .automatic : .hidden)
         .onChange(of: look) { page.setLook(look, system) }
@@ -71,7 +72,8 @@ struct ReaderView: View {
         }
     }
 
-    private var paper: Color { Color(uiColor: UIColor(hex: look.background(system))) }
+    private var print: Paper.Print { look.paper.print(system) }
+    private var ink: Color { Color(hex: print.text) }
 
     // MARK: Layout
 
@@ -79,12 +81,13 @@ struct ReaderView: View {
     private func pageHeight(_ space: Space) -> CGFloat { space.tableFold?.minY ?? space.size.height }
 
     private func pageFrame(_ space: Space) -> PageFrame {
-        let columns = space.isSpread ? 2 : 1
+        let columns = isSpread(space) ? 2 : 1
         // The two pages meet at the middle of the screen, where it bends, so both sides get the same margin.
         let side = max(space.safe.leading, space.safe.trailing)
         let width = max(1, space.size.width)
         // foliate puts the same distance at the edges as between the pages.
-        let gap = columns == 2 ? max(72, (space.bookFold?.width ?? 0) + 48) : 28
+        let extra: CGFloat = switch look.margins { case .narrow: -12; case .normal: 0; case .wide: 28 }
+        let gap = columns == 2 ? max(72 + extra, (space.bookFold?.width ?? 0) + 48) : 30 + extra
         return PageFrame(
             top: space.safe.top + 20, bottom: space.tableFold == nil ? max(space.safe.bottom, 12) + 30 : 20,
             left: columns == 2 ? side : space.safe.leading, right: columns == 2 ? side : space.safe.trailing,
@@ -92,22 +95,39 @@ struct ReaderView: View {
         )
     }
 
+    /// Scrolling is one long page, however wide the screen is.
+    private func isSpread(_ space: Space) -> Bool { space.isSpread && look.turning != .scroll }
+
+    private func foot(_ position: ReaderPage.Position) -> String {
+        switch look.foot {
+        case .page: "\(position.page)"
+        case .percent: position.fraction.formatted(.percent.precision(.fractionLength(0)))
+        case .chapter: String(localized: "\(max(1, position.minutesInChapter)) min left in the chapter")
+        case .book: String(localized: "\(Duration.seconds(max(1, position.minutesInBook) * 60).formatted(.units(allowed: [.hours, .minutes], width: .narrow))) left in the book")
+        case .nothing: " "
+        }
+    }
+
     /// The chapter and the page number, as at the foot of a printed page.
     @ViewBuilder private func feet(_ space: Space) -> some View {
         if let position = page.position, page.isOpen, space.tableFold == nil, !showsControls {
             HStack(spacing: 0) {
-                if space.isSpread {
+                if isSpread(space) {
                     Text(position.chapter).lineLimit(1).padding(.horizontal, 40).frame(maxWidth: .infinity)
                 }
-                Text(verbatim: "\(position.page)").frame(maxWidth: .infinity)
+                Button {
+                    let all = PageLook.Foot.allCases
+                    look.foot = all[(all.firstIndex(of: look.foot)! + 1) % all.count]
+                } label: {
+                    Text(verbatim: foot(position)).padding(.horizontal, 24).frame(minWidth: 120, minHeight: 36).contentShape(.rect)
+                }
+                .buttonStyle(.plain).accessibilityHint("Shows something else").frame(maxWidth: .infinity)
             }
             .font(.app(12, .caption)).monospacedDigit().opacity(0.55)
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-            .padding(.leading, space.isSpread ? 0 : space.safe.leading).padding(.trailing, space.isSpread ? 0 : space.safe.trailing)
-            .padding(.bottom, max(space.safe.bottom, 12))
+            .padding(.leading, isSpread(space) ? 0 : space.safe.leading).padding(.trailing, isSpread(space) ? 0 : space.safe.trailing)
+            .padding(.bottom, max(space.safe.bottom, 12) - 10)
             .frame(width: space.size.width, height: space.size.height, alignment: .bottom)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
         }
     }
 
@@ -131,7 +151,7 @@ struct ReaderView: View {
                         slider
                     }
                     .padding(.horizontal, 20).padding(.vertical, 12)
-                    .glassEffect(.regular, in: .rect(cornerRadius: 26, style: .continuous))
+                    .glassEffect(.regular, in: .rect(cornerRadius: 28, style: .continuous))
                 }
                 .frame(maxWidth: 520)
                 .padding(.leading, space.bookFold.map { $0.width / 2 + 16 } ?? 0)
@@ -163,7 +183,7 @@ struct ReaderView: View {
             }
         }
         .padding(24)
-        .background(Color(uiColor: UIColor(hex: look.text(system))).opacity(0.05))
+        .background(ink.opacity(0.05))
     }
 
     private func turnButton(_ label: LocalizedStringKey, _ symbol: String, _ way: String) -> some View {
@@ -185,7 +205,16 @@ struct ReaderView: View {
             if !page.contents.isEmpty { round("Contents", "list.bullet") { showsContents = true } }
             if !page.isFixed {
                 round("Appearance", "textformat.size") { showsLook = true }
-                    .popover(isPresented: $showsLook) { LookView(look: $look).presentationCompactAdaptation(.popover) }
+                    .popover(isPresented: $showsLook) {
+                        // The panel is part of the app, so it follows the phone and not the book's paper.
+                        LookView(look: $look)
+                            .environment(\.colorScheme, system)
+                            .frame(minWidth: 340, idealWidth: 360, idealHeight: 470)
+                            .presentationBackground(Color.surface)
+                            .presentationCompactAdaptation(.sheet)
+                            .presentationDetents([.height(410), .large]).presentationCornerRadius(32)
+                            .presentationBackgroundInteraction(.enabled(upThrough: .height(410)))
+                    }
             }
         }
     }
@@ -320,49 +349,5 @@ private struct ContentsView: View {
             .navigationTitle("Contents").navigationBarTitleDisplayMode(.inline)
         }
         .presentationDetents([.medium, .large])
-    }
-}
-
-private struct LookView: View {
-    @Binding var look: PageLook
-
-    var body: some View {
-        VStack(spacing: 18) {
-            HStack {
-                step("Smaller text", "textformat.size.smaller", -10)
-                Text(Double(look.size) / 100, format: .percent).monospacedDigit().frame(maxWidth: .infinity)
-                step("Larger text", "textformat.size.larger", 10)
-            }
-            Picker("Typeface", selection: $look.typeface) {
-                Text("The book’s").tag(PageLook.Typeface.book)
-                Text(verbatim: "Literata").tag(PageLook.Typeface.serif)
-                Text(verbatim: "Grotesk").tag(PageLook.Typeface.sans)
-            }
-            .pickerStyle(.segmented)
-            HStack(spacing: 14) {
-                paper("Automatic", .auto)
-                paper("Light", .light)
-                paper("Warm", .warm)
-                paper("Dark", .dark)
-            }
-        }
-        .padding(20)
-        .frame(width: 300)
-    }
-
-    private func step(_ label: LocalizedStringKey, _ symbol: String, _ by: Int) -> some View {
-        let size = look.size + by
-        return Button { look.size = size } label: { Image(systemName: symbol).font(.system(size: 20)).frame(width: 60, height: 36) }
-            .buttonStyle(.bordered).buttonBorderShape(.capsule).tint(.primary).disabled(!PageLook.sizes.contains(size)).accessibilityLabel(label)
-    }
-
-    private func paper(_ label: LocalizedStringKey, _ paper: PageLook.Paper) -> some View {
-        Button { look.paper = paper } label: {
-            Text(verbatim: "Aa").font(.book(18)).frame(width: 52, height: 52)
-                .foregroundStyle(paper == .dark ? Color(uiColor: UIColor(hex: 0xDEDEDE)) : paper == .auto ? Color.primary : Color(uiColor: UIColor(hex: 0x171717)))
-                .background(paper == .auto ? Color.page : paper == .light ? .white : Color(uiColor: UIColor(hex: paper == .warm ? 0xF7F1E6 : 0x141414)), in: .circle)
-                .overlay { Circle().strokeBorder(look.paper == paper ? Color.accentColor : Color.primary.opacity(0.15), lineWidth: look.paper == paper ? 2.5 : 0.5) }
-        }
-        .buttonStyle(.plain).accessibilityLabel(label).accessibilityAddTraits(look.paper == paper ? .isSelected : [])
     }
 }

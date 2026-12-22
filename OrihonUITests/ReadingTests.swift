@@ -1,5 +1,170 @@
 import XCTest
 
+/// Goes through the app against `tests/server.py`, on whichever simulator it is started on. On an iPhone Duo it is folded along the way.
 final class ReadingTests: XCTestCase {
-    func testOpens() { XCUIApplication().launch() }
+    private let app = XCUIApplication()
+    private let server = URL(string: "http://localhost:8377")!
+    private var canFold = false
+
+    override func setUp() async throws {
+        continueAfterFailure = false
+        app.launchArguments = ["-AppleLanguages", "(da)", "-AppleLocale", "da_DK"]
+        canFold = ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"] == "iPhone Duo"
+        _ = try await call("test/up")
+        if canFold { try await pose("closed") }
+    }
+
+    func testReading() async throws {
+        app.launch()
+
+        // Signing in, with a wrong password first.
+        let address = app.textFields["Serverens adresse"]
+        XCTAssert(address.waitForExistence(timeout: 20))
+        try await picture("01-log-ind")
+        type("http://localhost:8377", in: address)
+        type("reader", in: app.textFields["Brugernavn"])
+        type("wrong", in: app.secureTextFields["Adgangskode"])
+        app.buttons["Log ind"].firstMatch.tap()
+        XCTAssert(app.staticTexts["Forkert brugernavn eller adgangskode"].waitForExistence(timeout: 10))
+        type("correct horse", in: app.secureTextFields["Adgangskode"])
+        app.buttons["Log ind"].firstMatch.tap()
+
+        // The shelf, closed and open.
+        let resume = app.buttons["Læs videre"].firstMatch
+        XCTAssert(resume.waitForExistence(timeout: 20))
+        try await Task.sleep(for: .seconds(2))
+        try await picture("02-bogreol")
+        let dracula = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Dracula'")).firstMatch
+        dracula.tap()
+        XCTAssert(app.staticTexts["Constable"].waitForExistence(timeout: 5))
+        try await picture("03-bogside")
+        if canFold {
+            try await pose("open")
+            XCTAssert(dracula.waitForExistence(timeout: 5), "The shelf is on the left page")
+            XCTAssert(app.staticTexts["Constable"].exists, "The same book is still on the right page")
+            try await picture("04-bogreol-åben")
+            try await pose("half")
+            try await picture("05-bogreol-halvt-foldet")
+            try await pose("closed")
+        }
+        app.navigationBars.buttons.firstMatch.tap()
+
+        // Reading.
+        XCTAssert(resume.waitForExistence(timeout: 5))
+        resume.tap()
+        let book = app.webViews.firstMatch
+        XCTAssert(book.staticTexts.firstMatch.waitForExistence(timeout: 20))
+        try await Task.sleep(for: .seconds(2))
+        try await picture("06-læser")
+        let before = try await place("alice")
+        if canFold {
+            try await pose("open")
+            try await picture("07-læser-åben")
+            try await pose("half")
+            try await picture("08-læser-halvt-foldet")
+            try await pose("table")
+            try await picture("09-læser-på-bordet")
+            try await pose("closed")
+            try await picture("10-læser-lukket-igen")
+            try await Task.sleep(for: .seconds(2))
+            let after = try await place("alice")
+            XCTAssertEqual(before, after, "Folding the phone doesn't move the place in the book")
+        }
+        tap(0.92)
+        try await Task.sleep(for: .seconds(3))
+        let turned = try await place("alice")
+        XCTAssert(turned.hasPrefix("epubcfi("), "The place is saved on the server: \(turned)")
+
+        // The controls, the contents and the way back.
+        tap(0.5)
+        XCTAssert(app.buttons["Indhold"].waitForExistence(timeout: 5))
+        try await Task.sleep(for: .seconds(1))
+        try await picture("11-knapper")
+        app.buttons["Udseende"].tap()
+        XCTAssert(app.buttons["Rolig"].waitForExistence(timeout: 5))
+        app.buttons["Rolig"].tap()
+        try await Task.sleep(for: .seconds(1))
+        try await picture("12-udseende")
+        app.buttons["Flere valg"].tap()
+        XCTAssert(app.buttons["Rul"].waitForExistence(timeout: 5))
+        try await picture("12b-flere-valg")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)).tap()
+        try await Task.sleep(for: .seconds(1))
+        if !app.buttons["Indhold"].exists { tap(0.5) }
+        app.buttons["Indhold"].tap()
+        let chapter = app.buttons["Down the Rabbit-Hole"].firstMatch
+        for _ in 0..<4 where !chapter.exists { app.swipeDown() }
+        XCTAssert(chapter.waitForExistence(timeout: 5))
+        try await picture("13-indhold")
+        chapter.tap()
+        try await Task.sleep(for: .seconds(2))
+
+        // Chapter 1 of the test book has a script that would break the reader if it ran.
+        tap(0.92)
+        try await Task.sleep(for: .seconds(1))
+        tap(0.5)
+        let back = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Tilbage til side'")).firstMatch
+        XCTAssert(back.waitForExistence(timeout: 5), "The reader still works, and remembers where the reading was")
+        try await picture("14-tilbage")
+        back.tap()
+        try await Task.sleep(for: .seconds(3))
+        let returned = try await place("alice")
+        XCTAssertEqual(returned, turned)
+
+        // Without a server: the page is saved on the phone, and sent when there is one again.
+        _ = try await call("test/down")
+        if app.buttons["Luk bogen"].exists { tap(0.5) }
+        tap(0.92)
+        try await Task.sleep(for: .seconds(3))
+        let during = try await place("alice")
+        XCTAssertEqual(during, returned)
+        app.terminate()
+        app.launch()
+        XCTAssert(resume.waitForExistence(timeout: 10), "The shelf is there without a server")
+        XCTAssert(app.buttons["Offline"].waitForExistence(timeout: 10))
+        resume.tap()
+        XCTAssert(book.staticTexts.firstMatch.waitForExistence(timeout: 20), "So is the book")
+        _ = try await call("test/up")
+        XCUIDevice.shared.press(.home)
+        try await Task.sleep(for: .seconds(1))
+        app.activate()
+        try await Task.sleep(for: .seconds(4))
+        let sent = try await place("alice")
+        XCTAssertNotEqual(sent, during, "The page read offline has reached the server")
+    }
+
+    // MARK: Helpers
+
+    private func type(_ text: String, in field: XCUIElement) {
+        field.tap()
+        if let old = field.value as? String, field.elementType == .secureTextField, !old.isEmpty, old != field.placeholderValue {
+            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count))
+        }
+        field.typeText(text)
+    }
+
+    /// Presses the page itself: near its right side is forward, in the middle is the controls.
+    private func tap(_ x: Double) {
+        app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.45)).tap()
+    }
+
+    private func call(_ path: String) async throws -> Data {
+        let (data, response) = try await URLSession.shared.data(from: server.appending(path: path))
+        XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 200, "\(path): \(String(decoding: data, as: UTF8.self))")
+        return data
+    }
+
+    private func place(_ book: String) async throws -> String {
+        let all = try JSONSerialization.jsonObject(with: await call("test/progress")) as? [String: [String: Any]]
+        return all?[book]?["ebookLocation"] as? String ?? ""
+    }
+
+    private func pose(_ name: String) async throws {
+        _ = try await call("test/host/pose/\(name)")
+        try await Task.sleep(for: .seconds(2))
+    }
+
+    private func picture(_ name: String) async throws {
+        _ = try await call("test/host/picture/\(name)")
+    }
 }
