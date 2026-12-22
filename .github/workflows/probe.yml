@@ -1,0 +1,34 @@
+name: Probe
+on:
+  push:
+    branches: ["claude/**"]
+    paths: [".github/workflows/probe.yml"]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: xcode-27
+    timeout-minutes: 15
+    steps:
+      - name: Tools
+        run: |
+          xcodebuild -version
+          xcrun simctl list devices available | grep -iE "^--|duo"
+          xcrun simctl help 2>&1
+          xcrun simctl help ui 2>&1
+          xcrun simctl help io 2>&1 | head -80
+          xcrun --find devicectl; ls "$(xcode-select -p)/usr/bin" | grep -iE "sim|device|hub"
+      - name: Device type
+        run: |
+          P=$(find /Library/Developer /Applications/Xcode.app/Contents -type d -name "*Duo*.simdevicetype" 2>/dev/null | head -1); echo "$P"
+          find "$P" -type f | head -40
+          for f in "$P"/Contents/Resources/{profile,capabilities}.plist; do echo "== $f"; plutil -convert xml1 -o - "$f" | head -300; done
+      - name: Fold API
+        run: |
+          SDK=$(xcrun --sdk iphonesimulator --show-sdk-path); cd "$SDK/System/Library/Frameworks"
+          grep -rnE -A12 "ReservedRegion|reservedRegions" SwiftUI*.framework/Modules --include='arm64-apple-ios-simulator.swiftinterface' | cut -c1-260 | head -200
+          grep -rnE -A8 "HingeC|onHinge|struct Hinge|ArrangementView" SwiftUI*.framework/Modules --include='arm64-apple-ios-simulator.swiftinterface' | cut -c1-260 | head -200
+          grep -rlE "ReservedRegion|Hinge" UIKit*.framework XCTest* 2>/dev/null | head
+          D=$(xcode-select -p)/Platforms/iPhoneSimulator.platform/Developer
+          grep -rlniE "hinge|fold|pose" "$D/Library/Frameworks" --include='*.h' --include='*.swiftinterface' | head
+          grep -rniE "hinge|foldState|pose\b|posture" "$D/Library/Frameworks" --include='*.h' --include='*.swiftinterface' | cut -c1-300 | head -40
