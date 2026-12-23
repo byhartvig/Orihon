@@ -19,8 +19,8 @@ final class ScanDesk {
     @ObservationIgnored private var writing: Task<Void, Never>?
     @ObservationIgnored private let voice = AVSpeechSynthesizer()
 
-    private static let folder = URL.applicationSupportDirectory.appending(path: "Orihon/Scan")
-    private static let bookFile = folder.appending(path: "book.json"), coverFile = folder.appending(path: "cover.jpg")
+    nonisolated private static let folder = URL.applicationSupportDirectory.appending(path: "Orihon/Scan")
+    nonisolated private static let bookFile = folder.appending(path: "book.json"), coverFile = folder.appending(path: "cover.jpg")
 
     init() {
         if let data = try? Data(contentsOf: Self.bookFile), let kept = try? JSONDecoder().decode(ScannedBook.self, from: data) { book = kept }

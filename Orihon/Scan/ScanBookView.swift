@@ -177,7 +177,7 @@ struct ScanBookView: View {
                   let image = UIImage(data: data), let still = image.cgImage else { break }
             (picture, sight) = (image, .open)
             try? await Task.sleep(for: .seconds(1.5))
-            let start = ContinuousClock.now, seen = await PageReader.read(PageFrame(picture: .still(still), angle: 0), wantsCover: desk.step == .cover)
+            let start = ContinuousClock.now, seen = await PageReader.read(PageSight(picture: .still(still), angle: 0), wantsCover: desk.step == .cover)
             _ = desk.see(seen, isSpeaking: isSpeaking)
             Testing.note("page \(number): \(seen.words.count) words, sure \(seen.sureness), \(seen.opening.sheets.count) pages \(seen.opening.sheets.map { $0.page.number ?? -1 }), \(ContinuousClock.now - start)")
             try? await Task.sleep(for: .seconds(2))
@@ -279,7 +279,7 @@ private struct ScanDone: View {
     private static func spans(_ pages: [Int]) -> String {
         var spans: [[Int]] = []
         for page in pages { if let last = spans.last?.last, last + 1 == page { spans[spans.count - 1].append(page) } else { spans.append([page]) } }
-        return spans.map(ScanBookView.span).joined(separator: ", ")
+        return spans.map { ScanBookView.span($0) }.joined(separator: ", ")
     }
 
     private func add() {

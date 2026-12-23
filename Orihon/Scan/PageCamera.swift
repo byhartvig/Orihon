@@ -4,7 +4,7 @@ import UIKit
 import Vision
 
 /// A picture to be read. Nothing changes it while it is passed on, which is why it may be used from any thread.
-nonisolated struct PageFrame: @unchecked Sendable {
+nonisolated struct PageSight: @unchecked Sendable {
     enum Picture { case video(CVPixelBuffer), still(CGImage) }
     let picture: Picture
     /// How much it must be turned to stand upright.
@@ -36,8 +36,8 @@ nonisolated struct PageFrame: @unchecked Sendable {
 /// Everything it does happens on its own queue, which is why it may be used from any thread.
 nonisolated final class PageCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
     let session = AVCaptureSession()
-    let frames: AsyncStream<PageFrame>
-    private let found: AsyncStream<PageFrame>.Continuation
+    let frames: AsyncStream<PageSight>
+    private let found: AsyncStream<PageSight>.Continuation
     private let queue = DispatchQueue(label: "dk.byhartvig.orihon.pages", qos: .userInitiated)
     private var device: AVCaptureDevice?
     private var steady = Steady()
@@ -48,7 +48,7 @@ nonisolated final class PageCamera: NSObject, AVCaptureVideoDataOutputSampleBuff
     private var turn = 0, tries = 0
 
     override init() {
-        (frames, found) = AsyncStream.makeStream(of: PageFrame.self, bufferingPolicy: .bufferingNewest(1))
+        (frames, found) = AsyncStream.makeStream(of: PageSight.self, bufferingPolicy: .bufferingNewest(1))
         super.init()
     }
 
@@ -115,7 +115,7 @@ nonisolated final class PageCamera: NSObject, AVCaptureVideoDataOutputSampleBuff
         let isTime = steady.see(Self.small(buffer), at: CMSampleBufferGetPresentationTimeStamp(sampleBuffer).seconds)
         guard isTime, !isBusy else { return }
         isBusy = true
-        found.yield(PageFrame(picture: .video(buffer), angle: angle + turn + Self.turns[tries % 6]))
+        found.yield(PageSight(picture: .video(buffer), angle: angle + turn + Self.turns[tries % 6]))
     }
 
     /// How light it is in 32 by 24 places.
@@ -149,7 +149,7 @@ nonisolated enum PageReader {
         var lines: [[CGPoint]]
     }
 
-    @concurrent static func read(_ frame: PageFrame, wantsCover: Bool) async -> Seen {
+    @concurrent static func read(_ frame: PageSight, wantsCover: Bool) async -> Seen {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = true
@@ -190,7 +190,7 @@ nonisolated enum PageReader {
     }
 
     /// The front of a book, seen straight on.
-    private static func cover(in frame: PageFrame, at shape: VNRectangleObservation, _ lines: [[SeenWord]], _ tall: CGFloat) -> Cover? {
+    private static func cover(in frame: PageSight, at shape: VNRectangleObservation, _ lines: [[SeenWord]], _ tall: CGFloat) -> Cover? {
         let width = hypot(shape.topRight.x - shape.topLeft.x, (shape.topRight.y - shape.topLeft.y) * tall), height = hypot(shape.bottomLeft.x - shape.topLeft.x, (shape.bottomLeft.y - shape.topLeft.y) * tall)
         guard shape.confidence > 0.5, width * height > tall * 0.12, height > width * 1.08, height < width * 2.2 else { return nil }
         let image = switch frame.picture {
