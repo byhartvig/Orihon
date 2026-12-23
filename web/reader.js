@@ -305,7 +305,7 @@ window.reader = {
         this.look(look);
       }
       await this.resume(place, fraction);
-      post("opened", { contents: contents(book.toc), starts: view.getSectionFractions().filter(Number.isFinite), fixed: view.isFixedLayout });
+      post("opened", { contents: contents(book.toc), fixed: view.isFixedLayout });
     } catch (e) {
       failed(e);
     }

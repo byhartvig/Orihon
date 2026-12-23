@@ -279,22 +279,25 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         try await picture("15-til-sidst")
         tap(0.5)
 
-        // Closed, an iPhone Duo has a thread at its side that shows how far the book is read, and can be pulled.
+        // Closed, an iPhone Duo has a ring at its side that shows how far the book is read. A press on it brings the controls and takes them away.
         if canFold {
-            let thread = app.descendants(matching: .any)["Place in the book"].firstMatch
-            XCTAssert(thread.waitForExistence(timeout: 5))
-            let before = thread.value as? String
+            let ring = app.buttons["Progress"].firstMatch
+            XCTAssert(ring.waitForExistence(timeout: 5))
+            XCTAssertEqual(ring.frame.width, 48, accuracy: 1)
+            XCTAssertEqual(ring.frame.midX, app.buttons["Close the book"].frame.midX, accuracy: 1, "The ring is in line with the buttons")
+            let before = ring.value as? String
             try await Task.sleep(for: .seconds(1))
-            try await picture("15b-tråd")
-            let middle = thread.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
-            middle.press(forDuration: 0.1, thenDragTo: thread.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)), withVelocity: .slow, thenHoldForDuration: 0.1)
+            try await picture("15b-ring")
+            app.sliders["Place in the book"].firstMatch.adjust(toNormalizedSliderPosition: 0.7)
             try await Task.sleep(for: .seconds(3))
-            XCTAssertNotEqual(thread.value as? String, before, "The thread is a slider too")
-            try await picture("15c-tråd-trukket")
-            tap(0.5)
+            XCTAssertNotEqual(ring.value as? String, before, "The ring follows the slider")
+            try await picture("15c-ring-længere")
+            press(ring)
             try await Task.sleep(for: .seconds(2))
-            try await picture("15d-tråd-læser")
-            tap(0.5)
+            XCTAssertFalse(app.buttons["Close the book"].exists)
+            try await picture("15d-ring-læser")
+            press(ring)
+            XCTAssert(app.buttons["Close the book"].waitForExistence(timeout: 5))
         }
 
         // A book on paper: the words are found on the picture of a page, and a finger underlines them.

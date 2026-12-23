@@ -1,7 +1,7 @@
 import SwiftUI
 import WidgetKit
 
-/// The book being read, with its thread beside it.
+/// The book being read, and how far.
 struct ReadingGlance: View {
     let reading: Glance.Reading?
     let cover: Data?
@@ -21,28 +21,43 @@ struct ReadingGlance: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             default:
-                HStack(alignment: .top, spacing: 16) {
-                    picture(reading)
-                    if family != .systemSmall {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(reading.title).font(.book(19)).lineLimit(3)
-                            Text(reading.author).font(.app(14)).foregroundStyle(Color.quiet).lineLimit(1)
-                            Spacer(minLength: 0)
-                            if let page = reading.page, let pages = reading.pages { Text("Page \(page) of \(pages)").font(.app(13)).monospacedDigit().foregroundStyle(Color.quiet) }
-                        }
-                        .minimumScaleFactor(0.8)
-                    }
-                    Spacer(minLength: 0)
-                    BookProgress(fraction: reading.fraction, starts: reading.starts ?? []).widgetAccentable().frame(width: 14)
-                        .background(HierarchicalShapeStyle.primary.opacity(0.06), in: .capsule)
-                }
-                .foregroundStyle(Color.ink)
-                .accessibilityElement(children: .ignore).accessibilityLabel("\(reading.title), \(reading.author)").accessibilityValue(read(reading))
+                Group { if family == .systemSmall { small(reading) } else { wide(reading) } }
+                    .foregroundStyle(Color.ink)
+                    .accessibilityElement(children: .ignore).accessibilityLabel("\(reading.title), \(reading.author)").accessibilityValue(read(reading))
             }
         } else if family == .accessoryCircular {
             Image(systemName: "book.closed").font(.system(size: 20)).accessibilityLabel("Pick a book")
         } else {
             Empty(text: "Pick a book", family: family)
+        }
+    }
+
+    private func small(_ reading: Glance.Reading) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 0) {
+                picture(reading)
+                Spacer(minLength: 0)
+                ProgressRing(fraction: reading.fraction, size: 44)
+            }
+            Text(reading.title).font(.book(15)).lineLimit(2).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private func wide(_ reading: Glance.Reading) -> some View {
+        HStack(alignment: .top, spacing: 16) {
+            picture(reading)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(reading.title).font(.book(19)).lineLimit(2)
+                Text(reading.author).font(.app(14)).foregroundStyle(Color.quiet).lineLimit(1)
+                Spacer(minLength: 0)
+                HStack(alignment: .bottom, spacing: 8) {
+                    if let page = reading.page, let pages = reading.pages { Text("Page \(page) of \(pages)").font(.app(13)).monospacedDigit().foregroundStyle(Color.quiet) }
+                    Spacer(minLength: 0)
+                    ProgressRing(fraction: reading.fraction, size: 44)
+                }
+            }
+            .minimumScaleFactor(0.8)
         }
     }
 

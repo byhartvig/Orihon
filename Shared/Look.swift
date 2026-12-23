@@ -70,13 +70,21 @@ struct InkButton: ButtonStyle {
 struct RoundButton: View {
     let label: LocalizedStringKey
     let symbol: String
+    /// As iOS draws its own buttons at the side of a closed iPhone Duo.
+    let isInBar: Bool
     let action: () -> Void
 
-    init(_ label: LocalizedStringKey, _ symbol: String, action: @escaping () -> Void) { (self.label, self.symbol, self.action) = (label, symbol, action) }
+    init(_ label: LocalizedStringKey, _ symbol: String, isInBar: Bool = false, action: @escaping () -> Void) { (self.label, self.symbol, self.isInBar, self.action) = (label, symbol, isInBar, action) }
 
     var body: some View {
-        Button(action: action) { Image(systemName: symbol).font(.system(size: 16, weight: .medium)).frame(width: 44, height: 44).background(Color.raised, in: .circle).contentShape(.circle) }
-            .buttonStyle(.plain).accessibilityLabel(label)
+        Button(action: action) {
+            if isInBar {
+                Image(systemName: symbol).font(.system(size: 19, weight: .medium)).frame(width: 48, height: 48).glassEffect(.regular.interactive(), in: .circle).contentShape(.circle)
+            } else {
+                Image(systemName: symbol).font(.system(size: 16, weight: .medium)).frame(width: 44, height: 44).background(Color.raised, in: .circle).contentShape(.circle)
+            }
+        }
+        .buttonStyle(.plain).accessibilityLabel(label)
     }
 }
 

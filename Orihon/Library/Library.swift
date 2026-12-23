@@ -18,8 +18,6 @@ final class Library {
         var unsent: Set<String> = []
         /// How many pages a book has, counted when it is opened.
         var pages: [String: Int] = [:]
-        /// Where its chapters begin, from 0 to 1.
-        var starts: [String: [Double]]?
         /// Only on this phone: the server has nowhere to keep them.
         var bookmarks: [String: [Bookmark]] = [:]
         /// Optional, so what older versions of the app saved can still be read.
@@ -160,13 +158,6 @@ final class Library {
     func setPages(_ pages: Int, in book: Book) {
         guard saved?.pages[book.id] != pages else { return }
         saved?.pages[book.id] = pages
-        write()
-    }
-
-    func setStarts(_ starts: [Double], in book: Book) {
-        guard saved?.starts?[book.id] != starts else { return }
-        let all = (saved?.starts ?? [:]).merging([book.id: starts]) { $1 }
-        saved?.starts = all
         write()
     }
 
@@ -359,7 +350,7 @@ final class Library {
     /// Writes down what the widgets show, when it has changed. Called when the app is left, not at every page.
     func tellWidgets() {
         let book = current
-        let reading = book.map { Glance.Reading(id: $0.id, title: $0.title, author: $0.author, fraction: place(in: $0)?.fraction ?? 0, pages: pages(in: $0), starts: saved?.starts?[$0.id], updatedAt: $0.updatedAt) }
+        let reading = book.map { Glance.Reading(id: $0.id, title: $0.title, author: $0.author, fraction: place(in: $0)?.fraction ?? 0, pages: pages(in: $0), updatedAt: $0.updatedAt) }
         let lines = allLines.map { Glance.Line(id: $0.line.id, text: String($0.line.text.prefix(400)), book: $0.book.id, title: $0.book.title, madeAt: $0.line.madeAt ?? 0) }
         let glance = Glance(reading: reading, lines: lines)
         guard glance != told else { return }

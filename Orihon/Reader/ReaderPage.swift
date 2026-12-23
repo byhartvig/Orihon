@@ -41,8 +41,6 @@ final class ReaderPage: NSObject {
 
     private(set) var position: Position?
     private(set) var contents: [Chapter] = []
-    /// Where the chapters begin, from 0 to 1.
-    private(set) var starts: [Double] = []
     /// The bookmarks on the pages one can see now.
     private(set) var marked: [String] = []
     private(set) var isOpen = false
@@ -174,10 +172,9 @@ final class ReaderPage: NSObject {
             problem = nil
             run("reader.open(value)", ["frame": Self.values(of: frame), "look": look, "location": start.place ?? "", "fraction": start.fraction, "bookmarks": bookmarks, "lines": lines])
         case "opened":
-            struct Opened: Decodable { var contents: [Chapter]; var starts: [Double]; var fixed: Bool }
+            struct Opened: Decodable { var contents: [Chapter]; var fixed: Bool }
             guard let opened = value(Opened.self) else { return }
             contents = opened.contents
-            starts = opened.starts
             isFixed = opened.fixed
             isOpen = true
         case "moved":

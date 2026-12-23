@@ -12,7 +12,7 @@
 - The page is a thing that can be put down: read, it fills the screen; pressed, it lies on a table as a card with the controls around it (`ReaderView`); and beside it lie its other looks, with one wheel for every setting (`LookView`). A new setting is a new word on the wheel, not a new panel. What there is to choose on the shelf is behind its heading.
 - `Orihon/Paper` underlines in books on paper. The picture never leaves the phone and isn't kept, only the words are. A book on paper is a `Book` with the format `paper`, known only to this phone; the server is told its title when something is looked up.
 - Notes are only on this phone, and must not be sent to the server. Keeping them on several devices waits for a way that goes through Apple.
-- How far one has read is a thread with a dot for each chapter left, `BookProgress`, in a tube of Liquid Glass (`BookThread`): at the side of a closed iPhone Duo, where it is the slider too, and in the widgets. Other screens keep the slider below the page.
+- How far one has read is a ring that fills with red, `ProgressRing`: in the strip at the side of a closed iPhone Duo, in line with the reader's buttons and as big as those iOS puts there, and in the widgets. A press on it brings the controls. No bar at the side: it looked like a scroll bar.
 - Ten minutes of reading is the ribbon pulled all the way out. It has no numbers, no streaks and no messages.
 - `Testing.swift` is all the app knows of the test, and only in debug builds.
 - Underlining has no menu: the line is drawn when the finger is lifted (`PageWebView`, `reader.underline`). What was found out about it has small raised numbers that open the sources, never a list of them (`NoteView`). Open like a book, the note lies on the page across from the line.

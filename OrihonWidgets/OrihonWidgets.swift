@@ -39,7 +39,7 @@ struct Moments: TimelineProvider {
 
     /// Shown where widgets are chosen, before there is anything of one's own.
     private static let example = Moment(date: .now, glance: Glance(
-        reading: .init(id: "", title: "Alice’s Adventures in Wonderland", author: "Lewis Carroll", fraction: 0.38, pages: 116, starts: [0, 0.07, 0.15, 0.22, 0.31, 0.4, 0.49, 0.58, 0.67, 0.76, 0.85, 0.92], updatedAt: 0),
+        reading: .init(id: "", title: "Alice’s Adventures in Wonderland", author: "Lewis Carroll", fraction: 0.38, pages: 116, updatedAt: 0),
         lines: [.init(id: "", text: "It’s no use going back to yesterday, because I was a different person then.", book: "", title: "Alice’s Adventures in Wonderland", madeAt: 0)]
     ))
 }

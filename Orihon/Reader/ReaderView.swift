@@ -61,7 +61,7 @@ struct ReaderView: View {
                 } else if mode == .controls {
                     controls(space).transition(.opacity)
                 }
-                if let strip = strip(space) { thread(strip) }
+                if let strip = strip(space) { bar(strip) }
             }
             .frame(width: space.size.width, height: space.size.height, alignment: .top)
             .offset(x: -space.safe.leading, y: -space.safe.top)
@@ -93,7 +93,6 @@ struct ReaderView: View {
             }
         }
         .onDisappear(perform: save)
-        .onChange(of: page.isOpen) { if page.isOpen { library.setStarts(page.starts, in: book) } }
         .onAppear(perform: listen)
         .sheet(isPresented: $showsContents) {
             ContentsView(chapters: page.contents, current: page.position?.chapterId, bookmarks: library.bookmarks(in: book), lines: library.lines(in: book)) { target in
@@ -176,7 +175,7 @@ struct ReaderView: View {
         case .reading: return (max(0.7, 1 - (1 - pinch) * 0.6), .zero)
         case .controls:
             guard space.tableFold == nil else { return (1, .zero) }
-            let edges = edges(space), top = edges.top + 60, bottom = edges.bottom + (strip(space) == nil ? 72 : 36)
+            let edges = edges(space), top = edges.top + 60, bottom = edges.bottom + 72
             let width = space.size.width - edges.leading - edges.trailing
             // An open book stays with its middle over the bend.
             let x = isSpread(space) ? 0 : (edges.leading - edges.trailing) / 2
@@ -212,11 +211,11 @@ struct ReaderView: View {
         return .init(cards: cards, wheels: wheels, scale: max(0.1, min((cards.height - 68) / page.height, width * 0.7 / page.width)))
     }
 
-    /// A closed iPhone Duo keeps a strip free at its side, for the clock at the top and buttons below it. The rest is for the thread.
+    /// A closed iPhone Duo keeps a strip free at its side, for the clock at the top and buttons below it. An app may use the rest.
     private func strip(_ space: Space) -> CGRect? {
-        let width = space.safe.trailing, top: CGFloat = 190, bottom = max(space.safe.bottom, 16) + 20
-        guard !isSpread(space), space.tableFold == nil, width - space.safe.leading > 40, space.size.height - top - bottom > 160 else { return nil }
-        // iOS has the middle of its clock and buttons 48 from the edge.
+        // iOS has its first button 174 down, and the middle of them all 48 from the edge. The ring is as far from the corner's other side.
+        let width = space.safe.trailing, top: CGFloat = 174, bottom: CGFloat = 24
+        guard !isSpread(space), space.tableFold == nil, width - space.safe.leading > 40, space.size.height - top - bottom > 240 else { return nil }
         return CGRect(x: space.size.width - 78, y: top, width: 60, height: space.size.height - top - bottom)
     }
 
@@ -303,19 +302,20 @@ struct ReaderView: View {
     private func controls(_ space: Space) -> some View {
         VStack {
             HStack(spacing: 10) {
-                closeButton
+                let isInBar = strip(space) != nil
+                if !isInBar { closeButton }
                 Spacer(minLength: 0)
                 if origin != nil { returnButton }
                 Spacer(minLength: 0)
-                tools
+                if !isInBar { tools }
             }
             Spacer()
             HStack(spacing: 0) {
                 // Folded like a book, the slider keeps to the right page instead of crossing the bend.
                 if space.bookFold != nil { Color.clear.frame(height: 1) }
                 VStack(spacing: 0) {
-                    // The lens on the thread has the page number.
-                    if strip(space) != nil { Text(page.position?.chapter ?? "").font(.app(14, .subheadline)).lineLimit(1) } else { slider; whereabouts }
+                    slider
+                    whereabouts
                 }
                 .frame(maxWidth: 520).padding(.horizontal, 12)
                 .padding(.leading, space.bookFold.map { $0.width / 2 + 16 } ?? 0)
@@ -357,15 +357,19 @@ struct ReaderView: View {
     }
 
     private var closeButton: some View {
-        RoundButton("Close the book", "xmark") {
-            save()
-            dismiss()
-        }
+        RoundButton("Close the book", "xmark", action: close)
     }
+
+    private func close() {
+        save()
+        dismiss()
+    }
+
+    private var hasContents: Bool { !page.contents.isEmpty || !library.bookmarks(in: book).isEmpty || !library.lines(in: book).isEmpty }
 
     private var tools: some View {
         HStack(spacing: 10) {
-            if !page.contents.isEmpty || !library.bookmarks(in: book).isEmpty || !library.lines(in: book).isEmpty { RoundButton("Contents", "list.bullet") { showsContents = true } }
+            if hasContents { RoundButton("Contents", "list.bullet") { showsContents = true } }
             if !page.isFixed { RoundButton("Appearance", "textformat.size", action: showLooks) }
         }
     }
@@ -404,16 +408,26 @@ struct ReaderView: View {
         .accessibilityValue("Page \(shownPage) of \(page.position?.pages ?? 1)")
     }
 
-    /// How far the book is read, beside the page. With the controls it is the slider too.
-    @ViewBuilder private func thread(_ strip: CGRect) -> some View {
-        if page.isOpen, mode != .look, let position = page.position {
-            BookThread(fraction: sliding ?? position.fraction, starts: page.starts, page: shownPage, pages: position.pages, isSlider: mode == .controls) { sliding = $0 } release: {
-                guard let to = sliding else { return }
-                jump { page.seek(to) }
-                // The thread stays where it was let go until the page has turned.
-                Task {
-                    try? await Task.sleep(for: .milliseconds(400))
-                    sliding = nil
+    /// The strip at the side of a closed iPhone Duo: the ring at the bottom, always, and with the controls the buttons at the top, where iOS has them.
+    @ViewBuilder private func bar(_ strip: CGRect) -> some View {
+        if page.isOpen, mode != .look {
+            VStack(spacing: 12) {
+                if mode == .controls {
+                    VStack(spacing: 12) {
+                        RoundButton("Close the book", "xmark", isInBar: true, action: close)
+                        if hasContents { RoundButton("Contents", "list.bullet", isInBar: true) { showsContents = true } }
+                        if !page.isFixed { RoundButton("Appearance", "textformat.size", isInBar: true, action: showLooks) }
+                    }
+                    .transition(.opacity)
+                }
+                Spacer(minLength: 0)
+                if let fraction = sliding ?? page.position?.fraction {
+                    Button { show(mode == .reading ? .controls : .reading) } label: {
+                        ProgressRing(fraction: fraction).animation(.smooth(duration: 0.3), value: fraction).glassEffect(.regular.interactive(), in: .circle).contentShape(.circle)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Progress").accessibilityValue(fraction.formatted(.percent.precision(.fractionLength(0)).locale(.app)))
+                    .accessibilityHint(mode == .reading ? "Shows the controls" : "Hides the controls")
                 }
             }
             .frame(width: strip.width, height: strip.height)
