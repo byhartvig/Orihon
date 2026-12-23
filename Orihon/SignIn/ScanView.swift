@@ -25,22 +25,11 @@ struct ScanView: View {
     @State private var tried: Set<String> = []
 
     var body: some View {
-        let quad = code ?? Quad(rest)
         ZStack {
             Color.black
             sights
-            if sight == .open {
-                Around(quad: quad).fill(.black.opacity(0.5), style: FillStyle(eoFill: true))
-                Brackets(quad: quad).stroke(.white, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
-                    // It breathes while it looks.
-                    .phaseAnimator(code == nil && !reduceMotion ? [1, 1.035] : [1]) { $0.scaleEffect($1, anchor: UnitPoint(x: rest.midX / max(1, space.size.width), y: rest.midY / max(1, space.size.height))) } animation: { _ in .easeInOut(duration: 1.3) }
-                    .accessibilityHidden(true)
-                answer.position(quad.middle)
-                hint.position(x: rest.midX, y: min(max(quad.bottom, rest.maxY) + 56, space.size.height - max(space.safe.bottom, 16) - 28))
-            }
-            RoundButton("Close", "xmark", action: close)
-                .padding(.leading, max(16, space.safe.leading)).padding(.top, max(16, space.safe.top))
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            if sight == .open { frame }
+            RoundButton("Close", "xmark", action: close).padding(corner).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .frame(width: space.size.width, height: space.size.height)
         .animation(reduceMotion ? nil : .spring(duration: 0.45, bounce: 0.32), value: code)
@@ -48,11 +37,36 @@ struct ScanView: View {
         .animation(.smooth(duration: 0.3), value: problem)
         .foregroundStyle(.white).tint(.white)
         .environment(\.colorScheme, .dark)
+        .modifier(Felt(isAsking: step == .asking, isDone: step == .done, isWrong: problem != nil))
         .task { await look() }
         .onDisappear { camera.stop() }
-        .sensoryFeedback(.impact(weight: .medium), trigger: step) { $1 == .asking }
-        .sensoryFeedback(.success, trigger: step) { $1 == .done }
-        .sensoryFeedback(.error, trigger: problem) { $1 != nil }
+    }
+
+    private var corner: EdgeInsets { EdgeInsets(top: max(16, space.safe.top), leading: max(16, space.safe.leading), bottom: 0, trailing: 0) }
+
+    /// The frame, what is in it and what is said below it.
+    private var frame: some View {
+        let quad = code ?? Quad(rest), lowest: CGFloat = space.size.height - max(space.safe.bottom, 16) - 28
+        let below = CGPoint(x: rest.midX, y: min(max(quad.bottom, rest.maxY) + 56, lowest))
+        return ZStack {
+            Around(quad: quad).fill(Color.black.opacity(0.5), style: FillStyle(eoFill: true))
+            brackets(quad)
+            answer.position(quad.middle)
+            hint.position(below)
+        }
+    }
+
+    /// It breathes while it looks.
+    private func brackets(_ quad: Quad) -> some View {
+        let sizes: [CGFloat] = code == nil && !reduceMotion ? [1, 1.035] : [1]
+        let middle = UnitPoint(x: rest.midX / max(1, space.size.width), y: rest.midY / max(1, space.size.height))
+        return Brackets(quad: quad).stroke(Color.white, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+            .phaseAnimator(sizes) { shape, size in
+                shape.scaleEffect(size, anchor: middle)
+            } animation: { _ in
+                .easeInOut(duration: 1.3)
+            }
+            .accessibilityHidden(true)
     }
 
     /// Where the frame waits. In an open book on the right page, so it isn't over the bend.
@@ -165,6 +179,20 @@ struct ScanView: View {
                 tried.remove(text)
             }
         }
+    }
+}
+
+/// What the hand feels along the way.
+private struct Felt: ViewModifier {
+    let isAsking: Bool
+    let isDone: Bool
+    let isWrong: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .sensoryFeedback(.impact(weight: .medium), trigger: isAsking) { $1 }
+            .sensoryFeedback(.success, trigger: isDone) { $1 }
+            .sensoryFeedback(.error, trigger: isWrong) { $1 }
     }
 }
 
