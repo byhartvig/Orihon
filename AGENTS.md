@@ -10,6 +10,6 @@
 - Colours are white, greys and near-black, in `Look.swift`. The red is only for how far you have read and for marked places, never for errors.
 - As little text as possible, no borders, rounded corners. Texts are in `Localizable.xcstrings`, in English and Danish; Danish is short and in sentence case.
 - `Cloth.swift` is the ribbon's fall, with fixed steps, so it falls alike on all screens. With Reduce Motion it doesn't swing.
-- `web/foliate` is foliate-js, unchanged apart from what it doesn't need. Put own code in `web/reader.js`.
+- `web/foliate` is foliate-js 1.0.1 from npm, only the files epub needs. The one change is that `fixed-layout.js` no longer imports a stylesheet polyfill. Put own code in `web/reader.js`.
 - The test in `OrihonUITests` runs on GitHub, on both phones, against `tests/server.py`. Look at its pictures after a change; it only notices what it asks about.
 - This repository is public. No addresses, logins or names of real servers or people.
