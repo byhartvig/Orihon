@@ -1,4 +1,5 @@
 import { DIM } from "./along.js";
+import { BILINGUAL } from "./bilingual.js";
 
 /** How the text of a book is set. The same file is in the app Orihon. */
 const PARAGRAPHS = "p, li, blockquote, dd";
@@ -21,7 +22,7 @@ export const styles = (faces, { size, font, bold, spaced, line, align, text, dar
   ${spaced ? `body, body *:not(pre, code, pre *, code *) { letter-spacing: 0.05em !important; word-spacing: 0.14em !important; }` : ""}
   ${line ? `${PARAGRAPHS} { line-height: ${line} !important; }` : ""}
   ${align ? `${PARAGRAPHS} { text-align: ${align}${align === "start" ? "; hyphens: manual !important; -webkit-hyphens: manual" : "; hyphens: auto !important; -webkit-hyphens: auto"} !important; }` : ""}
-  ${DIM(text)}`,
+  ${DIM(text)}${BILINGUAL}`,
 ];
 
 /** Sizes in px and pt would otherwise ignore the chosen text size. */

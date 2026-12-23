@@ -267,7 +267,9 @@
     "Latest · %@" : {},
     "Without a passage: %lld" : {},
     "Not on the shelf: %@" : {},
-    "Open in a new window" : {}
+    "Open in a new window" : {},
+    "Translation" : {},
+    "Your own language under each paragraph." : {}
   },
   "version" : "1.0"
 }

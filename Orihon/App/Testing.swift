@@ -17,6 +17,15 @@ enum Testing {
     static let code = values["ORIHON_CODE"].flatMap { URL(string: $0) }
     /// What was underlined on a Kindle, as if the file had been chosen. The first of it is opened as a note in the book.
     static let clippings = values["ORIHON_CLIPPINGS"]
+    /// Who translates in the simulator, where Apple's own translator isn't.
+    static let translations = values["ORIHON_TRANSLATIONS"].flatMap { URL(string: $0) }
+    static func translated(_ texts: [String]) async throws -> [String] {
+        guard let translations else { return [] }
+        var request = URLRequest(url: translations)
+        request.httpMethod = "POST"
+        request.httpBody = try JSONEncoder().encode(["texts": texts])
+        return try JSONDecoder().decode([String].self, from: try await URLSession.shared.data(for: request).0)
+    }
     /// Writes what happened to the test's own server, where the pictures are sent too.
     static func note(_ text: @autoclosure () -> String) {
         guard let server = values["ORIHON_NOTES"].flatMap({ URL(string: $0) }) else { return }
@@ -36,6 +45,8 @@ enum Testing {
     static let pages: URL? = nil
     static let code: URL? = nil
     static let clippings: String? = nil
+    static let translations: URL? = nil
+    static func translated(_ texts: [String]) async throws -> [String] { [] }
     static func note(_ text: @autoclosure () -> String) {}
     static let showsWidgets = false
     static let opening: Double? = nil

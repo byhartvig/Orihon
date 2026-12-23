@@ -75,6 +75,8 @@ struct LookView: View {
 /// Every setting for the page, in Apple's own form. A new setting is a new row here.
 struct LookForm: View {
     @Binding var look: PageLook
+    /// Nil when the book is in the reader's own language.
+    let isTranslated: Binding<Bool>?
     @Binding var isHandsFree: Bool
     @Binding var tempo: Int
     /// Nil on phones where the book has the whole screen already.
@@ -104,6 +106,9 @@ struct LookForm: View {
                         Text("Paragraph").tag(PageLook.Guide.paragraph)
                     }
                 } footer: { Text("The rest of the page fades. Tap to go on.") }
+                if let isTranslated {
+                    Section { Toggle("Translation", isOn: isTranslated) } footer: { Text("Your own language under each paragraph.") }
+                }
                 Section {
                     Toggle("Hands-free", isOn: $isHandsFree.animation())
                     if isHandsFree {

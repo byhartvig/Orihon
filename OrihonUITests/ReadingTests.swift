@@ -39,6 +39,50 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         _ = try await call("test/forget")
     }
 
+    /// Your own language under each paragraph, and gone again without the place being lost.
+    @MainActor func testTranslation() async throws {
+        app.launchEnvironment["ORIHON_TRANSLATIONS"] = "http://localhost:8377/test/translate"
+        defer { app.launchEnvironment["ORIHON_TRANSLATIONS"] = nil }
+        try await launchFresh()
+        try await signIn()
+        let resume = app.buttons["Continue"].firstMatch
+        XCTAssert(resume.waitForExistence(timeout: 20))
+        press(resume)
+        XCTAssert(app.webViews.firstMatch.waitForExistence(timeout: 60))
+        _ = app.activityIndicators.firstMatch.waitForNonExistence(timeout: 60)
+        try await Task.sleep(for: .seconds(3))
+        tap(0.5)
+        press(app.buttons["Contents"])
+        press(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Rabbit-Hole'")).firstMatch)
+        try await Task.sleep(for: .seconds(3))
+        if !app.buttons["Appearance"].exists { tap(0.5) }
+        press(app.buttons["Appearance"])
+        let look = app.staticTexts["look"].firstMatch
+        XCTAssert(look.waitForExistence(timeout: 10))
+        lift(look, -260)
+        flip("Translation")
+        try await Task.sleep(for: .seconds(1))
+        try await picture("29-oversættelse-valg")
+        press(app.buttons["Done"])
+        try await Task.sleep(for: .seconds(3))
+        try await picture("29a-oversættelse")
+        app.swipeLeft()
+        try await Task.sleep(for: .seconds(2))
+        try await picture("29b-oversættelse")
+        if canFold {
+            try await pose(.open)
+            try await picture("29c-oversættelse-åben")
+            try await pose(.closed)
+        }
+        let here = try await place("alice")
+        XCTAssert(here.hasPrefix("epubcfi(/6/2!"), "Still in the first chapter: \(here)")
+        if !app.buttons["Close the book"].exists { tap(0.5) }
+        press(app.buttons["Close the book"])
+        try await Task.sleep(for: .seconds(2))
+        signOut()
+        _ = try await call("test/forget")
+    }
+
     /// The pages of a comic are turned with a finger, and brought closer with two.
     @MainActor func testComic() async throws {
         try await launchFresh()

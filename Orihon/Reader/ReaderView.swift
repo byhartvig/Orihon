@@ -25,6 +25,9 @@ struct ReaderView: View {
     /// The pages turn by themselves until the book is closed, in the reader's own time or a little faster or slower.
     @State private var isHandsFree = false
     @AppStorage("tempo") private var tempo = 100
+    /// The language a translation can be in, and whether it is under the paragraphs of this book.
+    @State private var otherLanguage: Locale.Language?
+    @State private var isTranslated: Bool
     /// The words on the page, for its other looks.
     @State private var words: [String] = []
     /// The place that isn't saved yet.
@@ -64,6 +67,7 @@ struct ReaderView: View {
         _wanted = State(initialValue: wanted)
         _page = State(initialValue: ReaderPage(book: Library.file(of: book)))
         _clock = State(initialValue: ReadingClock(book: book.id))
+        _isTranslated = State(initialValue: Bilingual.isKept(for: book.id))
     }
 
     var body: some View {
@@ -103,6 +107,9 @@ struct ReaderView: View {
         .defersSystemGestures(on: .top)
         .persistentSystemOverlays(mode == .reading ? .hidden : .automatic)
         .task(id: page.canBeSearched) { if page.canBeSearched { await library.tellText(of: book) { await page.texts() } } }
+        .task(id: page.isOpen) { if page.isOpen, !page.isFixed { otherLanguage = await Bilingual.language(for: page.language) } }
+        .modifier(Bilingual(page: page, language: isTranslated ? otherLanguage : nil) { isTranslated = false })
+        .onChange(of: isTranslated) { Bilingual.keep(isTranslated, for: book.id) }
         .onChange(of: look) { if mode != .look { page.setLook(look, system) } }
         .onChange(of: system) { page.setLook(look, system) }
         .onChange(of: phase) {
@@ -236,7 +243,7 @@ struct ReaderView: View {
         }
     }
 
-    private var looks: some View { LookForm(look: $look, isHandsFree: $isHandsFree, tempo: $tempo, focus: hasSide ? $isFocused : nil, done: hideLooks) }
+    private var looks: some View { LookForm(look: $look, isTranslated: otherLanguage == nil ? nil : $isTranslated, isHandsFree: $isHandsFree, tempo: $tempo, focus: hasSide ? $isFocused : nil, done: hideLooks) }
 
     private var placed: [String] { library.lines(in: book).filter(\.isPlaced).map(\.id) }
 

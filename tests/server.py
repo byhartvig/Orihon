@@ -71,6 +71,15 @@ def collection(id):
 valid = {"access-2"}
 
 
+DANISH = {
+    "Down the Rabbit-Hole": "Ned gennem kaninhullet",
+    "Alice was beginning to g": "Alice var ved at blive meget træt af at sidde ved siden af sin søster på skrænten uden at have noget at lave. Et par gange havde hun kigget i den bog, søsteren læste, men der var hverken billeder eller samtaler i den, “og hvad skal man med en bog,” tænkte Alice, “uden billeder eller samtaler?”",
+    "So she was considering i": "Så hun overvejede med sig selv (så godt hun nu kunne, for den varme dag gjorde hende meget søvnig og sløv), om glæden ved at lave en krans af tusindfryd var besværet værd med at rejse sig og plukke blomsterne, da en hvid kanin med lyserøde øjne pludselig løb tæt forbi hende.",
+    "There was nothing so ver": "Det var der ikke noget videre mærkeligt i, og Alice syntes heller ikke, det var så underligt at høre kaninen sige til sig selv: “Åh nej! Åh nej! Jeg kommer for sent!” Men da kaninen tog et ur op af vestelommen, så på det og skyndte sig videre, sprang Alice op og løb efter den.",
+    "In another moment down w": "Et øjeblik efter var Alice på vej ned efter den uden en eneste gang at tænke på, hvordan i alverden hun skulle komme op igen.",
+    "The rabbit-hole went str": "Kaninhullet gik lige ud som en tunnel et stykke og dykkede så brat nedad, så brat, at Alice ikke nåede at tænke på at standse, før hun mærkede, at hun faldt ned i en meget dyb brønd.",
+}
+
 def item(i, book):
     year, publisher, genres = FACTS.get(book["id"], (None, None, []))
     file = HERE / f"{book['id']}.epub"
@@ -115,6 +124,9 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith("/test/pages/"):
             file = HERE / "scan" / (pathlib.PurePath(path).name + ".jpg")
             return self.answer(file.read_bytes(), kind="image/jpeg") if file.exists() else self.answer({}, 404)
+        # A translator, which the simulator hasn't got. It only knows how Alice begins.
+        if path == "/test/translate":
+            return self.answer([DANISH.get(text[:24], "") for text in self.body()["texts"]])
         # The page on the web with a code to sign in by, photographed.
         if path == "/test/code":
             return self.answer((HERE / "code.jpg").read_bytes(), kind="image/jpeg")

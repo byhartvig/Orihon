@@ -19,6 +19,7 @@ An e-book reader for iPhone, made for iPhone Duo. It reads the books on your own
 - Sign in by scanning the code your Bogreol shows on the web, or by hand on any Audiobookshelf-compatible server.
 - Search finds titles, and with Bogreol also words inside all your books, a pdf included once it has been opened. A press opens the book there.
 - Read aloud with the phone's own voices, also while it is locked. The sentence is followed on the page. A book with sound in it, such as one from [Storyteller](https://gitlab.com/storyteller-platform/storyteller), is read by its narrator.
+- A book in another language can have a translation under each paragraph. The phone makes it by itself, with Apple's own translator.
 - A guide lights one line, sentence or paragraph at a time. Hands-free, the pages turn or roll by themselves, as fast as you read.
 - A map or a drawing opens by itself, to be seen closer. Footnotes open on the page. A word can be looked up in the phone's dictionaries, and a passage translated.
 - Send a passage as a picture, or all your notes as text.

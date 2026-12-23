@@ -24,7 +24,7 @@
 - `look-up`, `reading` and `auth/link` are extra to Audiobookshelf's API, and only Bogreol has them. A server without them answers 404: then a passage can't be looked up, and "Your reading" isn't in the menu (`keepsReading`). Who looks things up, and with what key, is the server's business; the app has no choices or keys for it. What a book lacks, the server finds by itself.
 - `Orihon/SignIn` is the page one signs in on, an empty page with the ribbon, and the scanner. `SignInLink` is what is in the code: `orihon://signin?server=…&code=…`. The widgets use `orihon://open`. A link from outside is only followed after a question, for it may come from anywhere.
 - `ReadingClock` measures how long is read: a page left lying counts for four minutes at most. The sittings wait in `Library` until the server has them. The numbers are only shown in `ReadingView`, never while one reads.
-- `web/find.js` (search in a book), `web/along.js` (sentences, the guide and footnotes), `web/marks.js` (bookmarks and lines), `web/styles.js` (how the text is set) and `web/comics.js` (what a comic tells of itself) are also in Bogreol, in `public/`; change both. Only the path to foliate in `marks.js` and `comics.js` differs.
+- `web/find.js` (search in a book), `web/along.js` (sentences, the guide and footnotes), `web/marks.js` (bookmarks and lines), `web/bilingual.js` (the translation under each paragraph), `web/styles.js` (how the text is set) and `web/comics.js` (what a comic tells of itself) are also in Bogreol, in `public/`; change both. Only the path to foliate in `marks.js` and `comics.js` differs.
 - `ReadAloud` reads with the phone's own voices, one sentence at a time, so that the page can follow. The page tells of all the sentences to come at once, so the voice goes on when the phone is locked.
 - The guide lets the rest of the page fade, with the CSS Custom Highlight API. Nothing in the book is changed, or its CFIs would point elsewhere.
 - The book is set again while a chapter's typeface arrives. Only the last place told of is the right one (`arrived` in `web/reader.js`).
@@ -47,6 +47,7 @@
 - `PageKey` is the keys of keyboards and page remotes. The web view must be first responder to get them, so `ReaderView` gives it that back when what lay over the page is gone.
 - `Quote` draws the picture of a passage. It should look like `public/quote.js` in Bogreol.
 - `OpenCurrentBook` is in both the app and the widgets, which iOS demands of a control that opens the app. `Library` tells it what to do.
+- The translation is drawn by the style sheet in elements without text, last in the paragraph, so no place in the book moves. `Bilingual.swift` asks Apple's translator, which the simulator hasn't got; the test's server knows how Alice begins.
 - What was underlined on a Kindle comes in as the file "My Clippings.txt", added like a book (`Clippings.swift`, in Bogreol `public/clippings.js`; change both). Its places are only words (`words:`) until the book is opened and `placesOf` in `web/find.js` finds them.
 - Bogreol can't open a pdf, mobi, azw3 or fb2 itself, so the app tells it once what is written in the one that is open (`Library.tellText`). `section` is counted as in foliate, or is the page of the pdf from 0.
 - A name's note shows where it was met before (`metBefore`). Never show anything that comes later in the book.

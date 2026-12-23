@@ -53,6 +53,9 @@ final class ReaderPage: NSObject {
     /// What a small number in the text stands for.
     struct Footnote: Decodable, Identifiable { var text: [String]; var target: String; var id: String { target } }
 
+    /// Paragraphs that wait for their translation.
+    struct Untranslated: Decodable, Sendable { var id: Int; var texts: [String] }
+
     private(set) var found = Found()
     private(set) var position: Position?
     private(set) var contents: [Chapter] = []
@@ -62,6 +65,8 @@ final class ReaderPage: NSObject {
     /// The book decides its own pages, so size and typeface can't be changed.
     private(set) var isFixed = false
     private(set) var problem: String?
+    /// What the book itself says it is in.
+    private(set) var language = ""
 
     @ObservationIgnored var onMove: (Position) -> Void = { _ in }
     @ObservationIgnored var onMiddle: () -> Void = {}
@@ -99,6 +104,7 @@ final class ReaderPage: NSObject {
     @ObservationIgnored private var bookmarks: [String] = []
     @ObservationIgnored private var lines: [String] = []
     @ObservationIgnored private var isReady = false
+    @ObservationIgnored private var translating: AsyncStream<Untranslated>.Continuation?
 
     init(book: URL) {
         self.book = book
@@ -198,6 +204,16 @@ final class ReaderPage: NSObject {
 
     /// Asks for the text from this page on. It comes to `onScript`.
     func readAloud() { run("reader.readAloud()") }
+    /// A translation under each paragraph, or none. The paragraphs come to `untranslated`, one page or so at a time.
+    func translate(into language: Locale.Language?) { if isOpen { run("reader.translate(value)", language?.minimalIdentifier ?? "") } }
+    func untranslated() -> AsyncStream<Untranslated> {
+        translating?.finish()
+        let (all, continuation) = AsyncStream.makeStream(of: Untranslated.self)
+        translating = continuation
+        return all
+    }
+    func translated(_ id: Int, _ texts: [String]) { run("reader.translated(value)", ["id": id, "texts": texts] as [String: Any]) }
+
     /// Goes along with what is read aloud. Nil when it is over.
     func follow(_ spot: ReadAloud.Spot?) {
         guard isOpen else { return }
@@ -279,10 +295,11 @@ final class ReaderPage: NSObject {
             problem = nil
             run("reader.open(value)", ["format": book.pathExtension, "frame": Self.values(of: frame), "look": look, "location": start.place ?? "", "fraction": start.fraction, "bookmarks": bookmarks, "lines": lines])
         case "opened":
-            struct Opened: Decodable { var contents: [Chapter]; var fixed: Bool }
+            struct Opened: Decodable { var contents: [Chapter]; var fixed: Bool; var language: String }
             guard let opened = value(Opened.self) else { return }
             contents = opened.contents
             isFixed = opened.fixed
+            language = opened.language
             // Its pages can be brought closer with two fingers, and then be moved about.
             webView.scrollView.isScrollEnabled = isFixed
             webView.scrollView.bounces = false
@@ -337,6 +354,7 @@ final class ReaderPage: NSObject {
         case "script":
             struct Script: Decodable { var section, from: Int; var sentences: [ReadAloud.Sentence] }
             if let script = value(Script.self) { onScript(script.sentences, script.section, script.from) }
+        case "untranslated": if let words = value(Untranslated.self) { translating?.yield(words) }
         case "picture":
             guard let data = (body["data"] as? String).flatMap({ Data(base64Encoded: $0) }), let kind = (body["kind"] as? String).flatMap({ UTType(mimeType: $0) }), kind.conforms(to: .image) else { return }
             let name = (body["name"] as? String ?? "").replacing("/", with: "-"), folder = URL.temporaryDirectory.appending(path: "Picture")

@@ -2,6 +2,7 @@
  * Shows one book and talks to the app. The app calls the functions on `window.reader`; everything that happens
  * here is sent back with `post`. See ReaderPage.swift for the other end.
  */
+import { Bilingual, languageOfBook } from "./bilingual.js";
 import { atLastSpread, openSpreads, readComicInfo } from "./comics.js";
 import { makeBook } from "./foliate/view.js";
 import { collapse } from "./foliate/epubcfi.js";
@@ -20,7 +21,10 @@ const FACES = [["Literata", "normal", "Literata"], ["Literata", "italic", "Liter
 /** The typeface from the reader's own files, one rule for each of them. */
 const ownFaces = (own = []) => own.map(({ file, weight, style }) => `@font-face { font-family: "Own"; font-style: ${style}; font-weight: ${weight}; src: url("${new URL(`/fonts/own/${file}`, location.href)}"); }`).join("\n");
 
-let view, renderer, guide;
+let view, renderer, guide, bilingual;
+/** What the app is translating now, by number. */
+const translating = new Map();
+let asked = 0;
 /** Counts the searches, and the times the book is made ready to be read aloud. Only the last goes on. */
 let search = 0, script = 0;
 
@@ -195,6 +199,7 @@ function moved({ detail: { reason } }) {
   });
   marked();
   guide.settle();
+  bilingual?.settle();
 }
 
 /** The underlined places, and the one just made, which is drawn as if by hand. */
@@ -256,6 +261,7 @@ window.reader = {
       if (book.rendition?.layout === "pre-paginated") await openSpreads(view, book, opened);
       else await view.open(book).then(opened);
       guide = new Guide(view);
+      if (!view.isFixedLayout) bilingual = new Bilingual(view);
       view.addEventListener("load", ({ detail: { doc } }) => {
         presses(doc);
         const runsDown = doc.defaultView.getComputedStyle(doc.body).writingMode.startsWith("vertical");
@@ -298,7 +304,7 @@ window.reader = {
         this.look(look);
       }
       await this.resume(place, fraction);
-      post("opened", { contents: contents(book.toc), fixed: view.isFixedLayout });
+      post("opened", { contents: contents(book.toc), fixed: view.isFixedLayout, language: languageOfBook(book) });
     } catch (e) {
       failed(e);
     }
@@ -349,6 +355,20 @@ window.reader = {
       post("script", { section, sentences, from: section === from.section ? from.index : 0 });
     }
     if (mine === script) post("script", { section: -1, sentences: [], from: 0 });
+  },
+  /** A translation under each paragraph, or none when `language` is empty. The app makes it. */
+  translate(language) {
+    for (const done of translating.values()) done(null);
+    translating.clear();
+    const ask = (texts) => new Promise((done) => {
+      translating.set(++asked, done);
+      post("untranslated", { id: asked, texts });
+    });
+    bilingual?.set(language ? ask : null, language);
+  },
+  translated({ id, texts }) {
+    translating.get(id)?.(texts);
+    translating.delete(id);
   },
   /** The sentence that is read aloud now, or nothing when it is over. */
   aloud(section, index) {
