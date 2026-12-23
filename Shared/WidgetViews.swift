@@ -33,7 +33,8 @@ struct ReadingGlance: View {
                         .minimumScaleFactor(0.8)
                     }
                     Spacer(minLength: 0)
-                    BookProgress(fraction: reading.fraction, width: 4).widgetAccentable()
+                    BookProgress(fraction: reading.fraction, starts: reading.starts ?? []).widgetAccentable().frame(width: 14)
+                        .background(HierarchicalShapeStyle.primary.opacity(0.06), in: .capsule)
                 }
                 .foregroundStyle(Color.ink)
                 .accessibilityElement(children: .ignore).accessibilityLabel("\(reading.title), \(reading.author)").accessibilityValue(read(reading))

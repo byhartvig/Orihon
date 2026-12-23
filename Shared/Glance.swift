@@ -8,6 +8,8 @@ nonisolated struct Glance: Codable, Equatable, Sendable {
         var author: String
         var fraction: Double
         var pages: Int?
+        /// Where its chapters begin, from 0 to 1.
+        var starts: [Double]?
         var updatedAt: Double
 
         var page: Int? { pages.map { min($0, Int(fraction * Double($0)) + 1) } }

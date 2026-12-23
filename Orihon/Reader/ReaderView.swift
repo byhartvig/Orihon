@@ -93,6 +93,7 @@ struct ReaderView: View {
             }
         }
         .onDisappear(perform: save)
+        .onChange(of: page.isOpen) { if page.isOpen { library.setStarts(page.starts, in: book) } }
         .onAppear(perform: listen)
         .sheet(isPresented: $showsContents) {
             ContentsView(chapters: page.contents, current: page.position?.chapterId, bookmarks: library.bookmarks(in: book), lines: library.lines(in: book)) { target in
@@ -313,8 +314,8 @@ struct ReaderView: View {
                 // Folded like a book, the slider keeps to the right page instead of crossing the bend.
                 if space.bookFold != nil { Color.clear.frame(height: 1) }
                 VStack(spacing: 0) {
-                    if strip(space) == nil { slider }
-                    whereabouts
+                    // The lens on the thread has the page number.
+                    if strip(space) != nil { Text(page.position?.chapter ?? "").font(.app(14, .subheadline)).lineLimit(1) } else { slider; whereabouts }
                 }
                 .frame(maxWidth: 520).padding(.horizontal, 12)
                 .padding(.leading, space.bookFold.map { $0.width / 2 + 16 } ?? 0)
@@ -405,33 +406,20 @@ struct ReaderView: View {
 
     /// How far the book is read, beside the page. With the controls it is the slider too.
     @ViewBuilder private func thread(_ strip: CGRect) -> some View {
-        if page.isOpen, let position = page.position {
-            let isSlider = mode == .controls, at = sliding ?? position.fraction
-            BookProgress(fraction: at, starts: page.starts, width: isSlider ? 8 : 3)
-                .frame(width: strip.width, height: strip.height)
-                .overlay(alignment: .top) {
-                    if isSlider {
-                        Capsule().fill(Color.raised).shadow(color: .black.opacity(0.18), radius: 4, y: 1).frame(width: 30, height: 20)
-                            .offset(y: strip.height * at - 10).transition(.scale.combined(with: .opacity))
-                    }
+        if page.isOpen, mode != .look, let position = page.position {
+            BookThread(fraction: sliding ?? position.fraction, starts: page.starts, page: shownPage, pages: position.pages, isSlider: mode == .controls) { sliding = $0 } release: {
+                guard let to = sliding else { return }
+                jump { page.seek(to) }
+                // The thread stays where it was let go until the page has turned.
+                Task {
+                    try? await Task.sleep(for: .milliseconds(400))
+                    sliding = nil
                 }
-                .contentShape(.rect)
-                .gesture(DragGesture(minimumDistance: 0).onChanged { sliding = min(1, max(0, $0.location.y / strip.height)) }.onEnded { _ in
-                    guard let to = sliding else { return }
-                    jump { page.seek(to) }
-                    // The thread stays where it was let go until the page has turned.
-                    Task {
-                        try? await Task.sleep(for: .milliseconds(400))
-                        sliding = nil
-                    }
-                })
-                .accessibilityElement().accessibilityLabel("Place in the book").accessibilityValue("Page \(shownPage) of \(position.pages)")
-                .accessibilityAdjustableAction { way in jump { page.seek(min(1, max(0, position.fraction + (way == .increment ? 0.05 : -0.05)))) } }
-                // Read, the strip turns the page as the rest of it does.
-                .allowsHitTesting(isSlider)
-                .opacity(mode == .look || pinch < 1 ? 0 : 1)
-                .animation(.smooth(duration: 0.3), value: position.fraction)
-                .position(x: strip.midX, y: strip.midY)
+            }
+            .frame(width: strip.width, height: strip.height)
+            .opacity(pinch < 1 ? 0 : 1)
+            .position(x: strip.midX, y: strip.midY)
+            .transition(.opacity)
         }
     }
 
