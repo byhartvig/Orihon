@@ -170,17 +170,17 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
             try await Task.sleep(for: .seconds(1))
             try await picture("10f-note")
         } else { XCTFail("Not there: the note") }
-        // A press on the page beside the note puts it away. The first may only make the note lower.
-        for _ in 0..<3 where note.exists {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.03)).tap()
-            try await Task.sleep(for: .seconds(2))
-        }
-        XCTAssertFalse(note.exists, "The note is put away")
         if canFold {
             try await pose(.open)
             try await picture("10g-streg-åben")
             try await pose(.closed)
         }
+        // A press on the page beside the note puts it away. The first may only make the note lower.
+        for _ in 0..<4 where answer.exists {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.03)).tap()
+            try await Task.sleep(for: .seconds(2))
+        }
+        XCTAssertFalse(answer.exists, "The note is put away")
 
         // The controls, the contents and the way back.
         tap(0.5)
