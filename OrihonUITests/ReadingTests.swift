@@ -1,7 +1,7 @@
 import XCTest
 
 /// Goes through the app against `tests/server.py`, on whichever simulator it is started on. On an iPhone Duo it is folded along the way.
-nonisolated final class ReadingTests: XCTestCase {
+nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
     @MainActor private lazy var app = XCUIApplication()
     private let server = URL(string: "http://localhost:8377")!
     @MainActor private var canFold = false
