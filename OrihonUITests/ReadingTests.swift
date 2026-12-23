@@ -196,10 +196,17 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         try await picture("30c-del")
         let orihon = safari.descendants(matching: .any).matching(NSPredicate(format: "label == 'Orihon'")).firstMatch
         guard orihon.waitForExistence(timeout: 10) else { return print("Safari: \(safari.debugDescription)") }
+        // It can only be pressed when the sheet has come all the way up.
+        try await Task.sleep(for: .seconds(3))
         orihon.tap()
         try await Task.sleep(for: .milliseconds(700))
         try await picture("30d-delt")
-        try await Task.sleep(for: .seconds(2))
+        try await Task.sleep(for: .seconds(3))
+        if orihon.exists, orihon.isHittable {
+            print("Pressed Orihon again")
+            orihon.tap()
+            try await Task.sleep(for: .seconds(3))
+        }
         app.activate()
         XCTAssert(app.buttons.matching(NSPredicate(format: "label CONTAINS 'How books were bound'")).firstMatch.waitForExistence(timeout: 30), "What was shared is on the shelf")
         signOut()
@@ -943,7 +950,16 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         try await Task.sleep(for: .seconds(3))
         press(done)
         let title = app.textFields["Title"].firstMatch
-        XCTAssert(title.waitForExistence(timeout: 10))
+        if !title.waitForExistence(timeout: 10) {
+            // A slow Mac may lose a press.
+            print("Pressed Done again")
+            try await picture("16c-trykket")
+            press(done)
+        }
+        guard title.waitForExistence(timeout: 10) else {
+            XCTFail("The scanned book is shown before it is added")
+            return press(app.buttons["Close"])
+        }
         try await Task.sleep(for: .seconds(2))
         print("Read from the cover: \(title.value ?? "nothing")")
         try await picture("16d-scannet")
