@@ -256,7 +256,8 @@
     "Time left" : {},
     "All" : {},
     "Words" : {},
-    "Picture" : {}
+    "Picture" : {},
+    "Trim margins" : {}
   },
   "version" : "1.0"
 }

@@ -11,6 +11,7 @@ struct PdfReaderView: View {
     @Environment(\.colorScheme) private var system
     /// Chosen by itself, since pictures in a pdf also change colour in the dark.
     @AppStorage("pdf-paper") private var choice = Paper.auto
+    @AppStorage("pdf-trim") private var isTrimmed = false
     let book: Book
     @State private var paper = PdfPaper()
     @State private var clock: ReadingClock
@@ -77,6 +78,7 @@ struct PdfReaderView: View {
         }
         .onChange(of: choice) { paper.print(on: print) }
         .onChange(of: system) { paper.print(on: print) }
+        .task(id: isTrimmed) { await paper.trim(isTrimmed, book) }
         .task(id: left > 0) {
             while left > 0 {
                 try? await Task.sleep(for: .seconds(4))
@@ -121,6 +123,7 @@ struct PdfReaderView: View {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Menu("Paper", systemImage: "circle.lefthalf.filled") {
                         Picker("Paper", selection: $choice) { ForEach(Paper.allCases, id: \.self) { Text($0.name) } }
+                        Toggle("Trim margins", isOn: $isTrimmed)
                     }
                     if !paper.contents.isEmpty || hasMarks { Button("Contents", systemImage: "list.bullet") { showsContents = true } }
                     Button("Search the book", systemImage: "magnifyingglass") { paper.view.findInteraction.presentFindNavigator(showingReplace: false) }
@@ -307,6 +310,20 @@ final class PdfPaper {
         view.displayMode = isSpread ? .twoUp : .singlePage
         view.displayDirection = .horizontal
         view.displaysAsBook = isSpread
+    }
+
+    /// The whole of each page, while less of it is shown.
+    @ObservationIgnored private var wholes: [CGRect] = []
+
+    /// Leaves out the empty margins, or shows them again.
+    func trim(_ isTrimmed: Bool, _ book: Book) async {
+        guard isTrimmed != !wholes.isEmpty else { return }
+        let parts = isTrimmed ? await PdfMargins.parts(of: Library.file(of: book), as: book.id) : wholes
+        guard !Task.isCancelled, let parts, let document = view.document, parts.count == document.pageCount else { return }
+        let pages = (0..<parts.count).map { document.page(at: $0) }
+        wholes = isTrimmed ? pages.map { $0?.bounds(for: .cropBox) ?? .zero } : []
+        for (page, part) in zip(pages, parts) { page?.setBounds(part, for: .cropBox) }
+        layOut()
     }
 
     /// The document is put in again, or PDFKit would keep the pages it has already drawn.

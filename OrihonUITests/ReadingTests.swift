@@ -183,6 +183,10 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         try await Task.sleep(for: .seconds(2))
         try await picture("22e-pdf-understreget")
         tap(0.5)
+        press(app.buttons["Paper"])
+        press(app.descendants(matching: .any)["Trim margins"].firstMatch)
+        try await Task.sleep(for: .seconds(3))
+        try await picture("22f-pdf-uden-kanter")
         if canFold {
             try await pose(.open)
             try await picture("22c-pdf-åben")
