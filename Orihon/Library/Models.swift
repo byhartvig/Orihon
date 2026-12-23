@@ -22,8 +22,8 @@ nonisolated struct Book: Codable, Identifiable, Hashable, Sendable {
     var originalTitle: String?
     var isLookedUp: Bool?
 
-    /// Only epubs can be opened so far.
-    var isReadable: Bool { format == "epub" }
+    /// Everything foliate can open. A pdf isn't.
+    var isReadable: Bool { ["epub", "mobi", "azw3", "fb2", "cbz"].contains(format) }
     /// A book on paper. It is only known here, by the words underlined in it.
     var isPaper: Bool { format == "paper" }
 }

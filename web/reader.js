@@ -1,5 +1,5 @@
 /**
- * Shows one epub and talks to the app. The app calls the functions on `window.reader`; everything that happens
+ * Shows one book and talks to the app. The app calls the functions on `window.reader`; everything that happens
  * here is sent back with `post`. See ReaderPage.swift for the other end.
  */
 import { makeBook } from "./foliate/view.js";
@@ -259,14 +259,16 @@ window.reader = {
     for (const value of added) view.addAnnotation({ value });
   },
   /** `frame`: see `frame` below. `look`: see `styles`. */
-  async open({ frame, look, location: place, fraction, bookmarks: places, lines: underlined }) {
+  async open({ format, frame, look, location: place, fraction, bookmarks: places, lines: underlined }) {
     try {
       bookmarks = places ?? [];
       lines = underlined ?? [];
       this.frame(frame);
-      const file = await fetch("/book.epub");
-      if (!file.ok) throw new Error(`book.epub ${file.status}`);
-      const book = await makeBook(new File([await file.blob()], "book.epub"));
+      const file = await fetch("/book");
+      if (!file.ok) throw new Error(`book ${file.status}`);
+      const book = await makeBook(new File([await file.blob()], `book.${format}`));
+      // A comic's contents would only be the names of its pictures.
+      if (format === "cbz") book.toc = [];
       book.transformTarget?.addEventListener("data", ({ detail }) => {
         if (detail.type === "text/css") detail.data = Promise.resolve(detail.data).then(scalable);
       });

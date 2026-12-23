@@ -141,7 +141,8 @@ struct BookGrid: View {
                 }
                 .buttonStyle(CoverButton())
                 .contextMenu { if !book.isPaper { menu(book) } }
-                .draggable(book.isPaper ? "" : book.id) { Cover(book: book).frame(width: 84) }
+                // iOS draws what is dragged outside the page, where the library isn't known.
+                .draggable(book.isPaper ? "" : book.id) { Cover(book: book).frame(width: 84).environment(library) }
                 .scrollTransition { cover, phase in cover.scaleEffect(phase.isIdentity ? 1 : 0.94) }
                 .accessibilityLabel("\(book.title), \(book.author)").accessibilityAddTraits(book.id == shown ? .isSelected : [])
             }

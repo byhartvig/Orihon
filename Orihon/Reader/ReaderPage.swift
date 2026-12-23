@@ -170,7 +170,7 @@ final class ReaderPage: NSObject {
             guard let start, let frame else { return }
             isReady = true
             problem = nil
-            run("reader.open(value)", ["frame": Self.values(of: frame), "look": look, "location": start.place ?? "", "fraction": start.fraction, "bookmarks": bookmarks, "lines": lines])
+            run("reader.open(value)", ["format": book.pathExtension, "frame": Self.values(of: frame), "look": look, "location": start.place ?? "", "fraction": start.fraction, "bookmarks": bookmarks, "lines": lines])
         case "opened":
             struct Opened: Decodable { var contents: [Chapter]; var fixed: Bool }
             guard let opened = value(Opened.self) else { return }
@@ -240,7 +240,7 @@ final class ReaderFiles: NSObject, WKURLSchemeHandler {
     /// A book is a stranger's web page. It is shown from blob: addresses, which inherit this, so `script-src` must never
     /// allow more than 'self': that is what stops scripts in books. Nothing can be fetched from the internet either.
     private static let policy = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' blob:; img-src 'self' blob: data:; font-src 'self' blob: data:; media-src blob:; frame-src blob:; connect-src 'self' blob:; form-action 'none'; base-uri 'none'"
-    private static let types = ["html": "text/html; charset=utf-8", "js": "text/javascript; charset=utf-8", "css": "text/css; charset=utf-8", "ttf": "font/ttf", "epub": "application/epub+zip"]
+    private static let types = ["html": "text/html; charset=utf-8", "js": "text/javascript; charset=utf-8", "css": "text/css; charset=utf-8", "ttf": "font/ttf"]
 
     private let book: URL
     init(book: URL) { self.book = book }
@@ -260,7 +260,7 @@ final class ReaderFiles: NSObject, WKURLSchemeHandler {
 
     private func file(for path: String) -> URL? {
         guard !path.contains("..") else { return nil }
-        if path == "/book.epub" { return book }
+        if path == "/book" { return book }
         if path.hasPrefix("/fonts/") { return Bundle.main.url(forResource: String(path.dropFirst(7)), withExtension: nil) }
         return path.hasPrefix("/web/") ? Bundle.main.bundleURL.appending(path: path) : nil
     }

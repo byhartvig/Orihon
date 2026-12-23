@@ -31,6 +31,6 @@
 - Colours are white, greys and near-black, in `Shared/Look.swift`. The red is only for how far you have read and for places the reader has marked, never for errors.
 - As little text as possible, no borders, rounded corners. Everything the reader sees is in English, whatever the language of the phone: short, and in sentence case. Numbers, lists and languages are written with `Locale.app`.
 - `Cloth.swift` is the ribbon's fall, with fixed steps, so it falls alike on all screens. With Reduce Motion it doesn't swing.
-- `web/foliate` is foliate-js 1.0.1 from npm, only the files epub needs. The one change is that `fixed-layout.js` no longer imports a stylesheet polyfill. Put own code in `web/reader.js`.
+- `web/foliate` is foliate-js 1.0.1 from npm, only the files the books need. Two changes: `fixed-layout.js` no longer imports a stylesheet polyfill, and `comic-book.js` takes endings in capitals and puts page 10 after page 9. Put own code in `web/reader.js`.
 - The test in `OrihonUITests` runs on GitHub, on both phones, against `tests/server.py`. Look at its pictures after a change; it only notices what it asks about.
 - This repository is public. No addresses, logins or names of real servers or people.

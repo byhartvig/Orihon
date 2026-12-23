@@ -18,7 +18,7 @@ An e-book reader for iPhone, made for iPhone Duo. It reads the books on your own
 - The book from the icon opens when the app does, with a faint rustle that obeys silent mode.
 - Books on the phone can be read without a network. The page you reached is sent when there is one again.
 
-Needs iOS 26. It reads epub.
+Needs iOS 26. It reads epub, mobi, azw3, fb2 and cbz.
 
 ## Building
 
