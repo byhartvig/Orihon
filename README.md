@@ -24,6 +24,7 @@ An e-book reader for iPhone, made for iPhone Duo. It reads the books on your own
 - Who was that again? Underline a name, and the note shows where you met it first and last. Never what comes later.
 - Add “My Clippings.txt” from a Kindle like a book, and what you underlined there is underlined here.
 - Add books from Files or another app, and change their covers and details.
+- Two fingers moved up or down the page make the screen lighter or darker.
 - What is left of the chapter or the book is told in your own pace.
 - Turned past the last page, the next in the series lies ready, also without a network. A whole collection can be kept on the phone.
 - Pages turn with a keyboard or a small remote too, and with VoiceOver.

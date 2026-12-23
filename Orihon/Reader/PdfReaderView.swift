@@ -550,6 +550,9 @@ private struct PdfPages: UIViewRepresentable {
     func makeUIView(context: Context) -> PDFView {
         let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tapped))
         paper.view.addGestureRecognizer(Release { [weak paper] in paper?.underline() })
+        let dimmer = Dimmer()
+        dimmer.isAway = { [weak paper] in paper.map { $0.view.scaleFactor > $0.view.scaleFactorForSizeToFit * 1.05 } ?? true }
+        paper.view.addGestureRecognizer(dimmer)
         tap.delegate = context.coordinator
         paper.view.addGestureRecognizer(tap)
         for way in [UISwipeGestureRecognizer.Direction.left, .right] {
