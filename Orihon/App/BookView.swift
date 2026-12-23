@@ -134,6 +134,7 @@ struct BookView: View {
             }
             let lines = library.lines(in: book)
             if !lines.isEmpty { ShareLink("Share notes", item: notesText(of: book, lines), subject: Text(book.title)) }
+            if let page = book.page.flatMap(URL.init) { Link(destination: page) { Label("Open on the web", systemImage: "safari") } }
             if library.onPhone.contains(book.id) {
                 Button("Remove from this phone", systemImage: "iphone.slash") { library.removeFile(of: book) }
             } else if book.isReadable {

@@ -189,6 +189,8 @@ final class Library {
 
     /// Saves on the phone at once, and on the server when it can be reached.
     func save(_ place: Place, in book: Book) {
+        // It may have been deleted while it was open.
+        guard self.book(book.id) != nil else { return }
         saved?.places[book.id] = place
         saved?.unsent.insert(book.id)
         write()
@@ -555,8 +557,9 @@ final class Library {
         return books.filter { $0.id != book.id && $0.inSeries?.name == series.name }.sorted { ($0.inSeries?.number ?? "").localizedStandardCompare($1.inSeries?.number ?? "") == .orderedAscending }
     }
 
-    /// The first after this in its series that hasn't been read.
+    /// The first after this in its series that hasn't been read. After an article it is the newest of the others.
     func next(after book: Book) -> Book? {
+        if book.page != nil { return books.filter { $0.page != nil && $0.id != book.id && place(in: $0)?.isFinished != true }.max { $0.addedAt < $1.addedAt } }
         guard let number = book.inSeries?.number, !number.isEmpty else { return nil }
         return series(of: book).first { ($0.inSeries?.number ?? "").localizedStandardCompare(number) == .orderedDescending && place(in: $0)?.isFinished != true && $0.isReadable }
     }

@@ -21,6 +21,8 @@ nonisolated struct Book: Codable, Identifiable, Hashable, Sendable {
     var firstPublished: String?
     var originalTitle: String?
     var isLookedUp: Bool?
+    /// Where on the web it was, when it is an article.
+    var page: String?
 
     var isPdf: Bool { format == "pdf" }
     /// Everything foliate or PDFKit can open.
@@ -215,6 +217,7 @@ nonisolated struct Item: Decodable, Sendable {
             var firstPublished: String?
             var originalTitle: String?
             var lookedUpAt: Double?
+            var page: String?
         }
         var metadata: Metadata
         var coverPath: String?
@@ -238,7 +241,7 @@ nonisolated struct Item: Decodable, Sendable {
             id: id, title: text(m.title) ?? "–", subtitle: text(m.subtitle), author: m.authorName ?? "", series: text(m.seriesName),
             publisher: text(m.publisher), year: text(m.publishedYear), language: text(m.language), about: text(m.description).map(plainText),
             genres: m.genres ?? [], format: format.lowercased(), size: media.size ?? 0, addedAt: addedAt, updatedAt: updatedAt, hasCover: media.coverPath != nil,
-            firstPublished: text(m.firstPublished), originalTitle: text(m.originalTitle), isLookedUp: m.lookedUpAt != nil
+            firstPublished: text(m.firstPublished), originalTitle: text(m.originalTitle), isLookedUp: m.lookedUpAt != nil, page: text(m.page)
         )
     }
 }

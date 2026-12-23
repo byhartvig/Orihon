@@ -274,7 +274,10 @@
     "Link" : {},
     "It becomes a small book. In Safari, use the share button." : {},
     "That isn’t a link to a page" : {},
-    "There is nothing to read on the page" : {}
+    "There is nothing to read on the page" : {},
+    "Open on the web" : {},
+    "Next article" : {},
+    "Delete the article" : {}
   },
   "version" : "1.0"
 }

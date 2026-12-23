@@ -8,6 +8,8 @@ struct EndView: View {
     let read: (Book) -> Void
     let close: () -> Void
     @State private var height: CGFloat = 320
+    @State private var isDeleting = false
+    @State private var problem: LocalizedStringResource?
 
     var body: some View {
         ScrollView {
@@ -18,7 +20,7 @@ struct EndView: View {
                     HStack(spacing: 18) {
                         Cover(book: next).frame(width: 76)
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("Next in the series").font(.app(14, .subheadline)).foregroundStyle(Color.quiet)
+                            Text(book.page == nil ? "Next in the series" : "Next article").font(.app(14, .subheadline)).foregroundStyle(Color.quiet)
                             Text(next.title).font(.book(20)).lineLimit(3)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -28,6 +30,11 @@ struct EndView: View {
                 } else {
                     Button("Close the book", action: close).buttonStyle(StrongButton()).padding(.top, 26)
                 }
+                // Articles are many, and most are read only once.
+                if book.page != nil, library.lines(in: book).isEmpty {
+                    Button("Delete the article", action: delete).buttonStyle(.plain).font(.app(16)).foregroundStyle(Color.quiet).frame(minHeight: 44).disabled(isDeleting).padding(.top, 4)
+                    if let problem { Text(problem).font(.app(15, .subheadline)) }
+                }
             }
             .frame(maxWidth: 420).frame(maxWidth: .infinity)
             .padding(.horizontal, 28).padding(.top, 38).padding(.bottom, 12)
@@ -36,5 +43,17 @@ struct EndView: View {
         .scrollBounceBehavior(.basedOnSize)
         .onPaper()
         .presentationDetents([.height(max(180, height)), .large])
+    }
+
+    private func delete() {
+        isDeleting = true
+        Task {
+            // Found before it is gone.
+            let next = next
+            problem = await library.delete(book)
+            isDeleting = false
+            guard problem == nil else { return }
+            if let next { read(next) } else { close() }
+        }
     }
 }

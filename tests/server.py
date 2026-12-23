@@ -252,7 +252,8 @@ class Handler(BaseHTTPRequestHandler):
             name = f"{parts[2]}.{'jpg' if parts[3] == 'cover' else 'epub'}"
             if name in uploads:
                 return self.answer(uploads[name], kind="image/jpeg" if parts[3] == "cover" else "application/epub+zip")
-            file = HERE / name
+            # Only a few have a file. This one is opened beside another.
+            file = HERE / ("island.epub" if name == "dracula.epub" else name)
             if name == "rabbit.epub":
                 return self.answer((HERE / "rabbit.cbz").read_bytes(), kind="application/vnd.comicbook+zip")
             if parts[3] != "cover" and (HERE / f"{parts[2]}.pdf").exists():

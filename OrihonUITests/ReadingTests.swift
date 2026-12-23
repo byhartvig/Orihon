@@ -251,7 +251,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         try await picture("28a-to-vinduer")
         press(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Dracula'")).allElementsBoundByIndex.last { $0.isHittable } ?? app.buttons["Dracula"])
         try await Task.sleep(for: .seconds(2))
-        press(app.buttons["Read"].allElementsBoundByIndex.last { $0.isHittable } ?? app.buttons["Read"])
+        press(app.buttons.matching(identifier: "Read").allElementsBoundByIndex.last { $0.isHittable } ?? app.buttons["Read"])
         try await Task.sleep(for: .seconds(10))
         XCTAssertGreaterThan(app.webViews.count, 1, "Both books are open")
         try await picture("28b-to-bøger")
