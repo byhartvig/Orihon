@@ -44,3 +44,6 @@
 - `OwnTypeface` is one family from the reader's own files. It is only on this phone.
 - `api/bogreol/search` finds words in the text of all the books. It tells the part of the book and the words around, not a CFI; `placeOf` in `web/find.js` finds them again.
 - Editing a book only sends what was changed, since the server may know more than the app shows.
+- `PageKey` is the keys of keyboards and page remotes. The web view must be first responder to get them, so `ReaderView` gives it that back when what lay over the page is gone.
+- `Quote` draws the picture of a passage. It should look like `public/quote.js` in Bogreol.
+- `OpenCurrentBook` is in both the app and the widgets, which iOS demands of a control that opens the app. `Library` tells it what to do.

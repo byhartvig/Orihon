@@ -1,3 +1,4 @@
+import AppIntents
 import SwiftUI
 import WidgetKit
 
@@ -6,6 +7,17 @@ struct OrihonWidgets: WidgetBundle {
     var body: some Widget {
         ReadingWidget()
         LineWidget()
+        ReadingControl()
+    }
+}
+
+/// A button for Control Centre, the Lock Screen and the Action button.
+struct ReadingControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "continue") {
+            ControlWidgetButton(action: OpenCurrentBook()) { Label("Continue reading", systemImage: "book") }
+        }
+        .displayName("Continue reading").description("Opens your book at the page you left.")
     }
 }
 

@@ -78,6 +78,7 @@ struct NoteView: View {
     private var menu: some View {
         Menu {
             Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = line.text }
+            ShareLink("Share as a picture", item: Quote(text: line.text, title: book.title, author: book.author), preview: SharePreview(book.title))
             Button("Translate", systemImage: "translate") { isTranslating = true }
             // A dictionary knows words, not sentences.
             if word.split(separator: " ").count < 4 { Button("Dictionary", systemImage: "character.book.closed") { isInDictionary = true } }

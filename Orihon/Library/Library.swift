@@ -73,6 +73,7 @@ final class Library {
 
     init() {
         for folder in [Self.booksFolder, Self.coversFolder] { try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
+        OpenCurrentBook.open = { [weak self] in self?.wanted = self?.current?.id }
         guard let data = try? Data(contentsOf: Self.file), let saved = try? JSONDecoder().decode(Saved.self, from: data) else { return }
         self.saved = saved
         if let tokens = Keychain.load() { server = Server(address: saved.address, tokens: tokens) } else { needsLogin = true }
