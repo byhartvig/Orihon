@@ -27,6 +27,8 @@ struct ShelfView: View {
     @State private var isShowingNotes = false
     @State private var isMakingFolder = false
     @State private var isChoosingFiles = false
+    @State private var isSaving = false
+    @State private var link = ""
     private struct Opened: Identifiable { let book: Book; let line: Underline; var id: String { line.id } }
     @State private var opened: Opened?
 
@@ -83,6 +85,7 @@ struct ShelfView: View {
             ToolbarItem(placement: .bottomBar) {
                 Menu("Add a book", systemImage: "plus") {
                     Button("Choose files", systemImage: "folder") { isChoosingFiles = true }
+                    Button("Save a web page", systemImage: "link") { isSaving = true }
                     Button("Scan a book", systemImage: "text.viewfinder") { isScanning = true }
                 }
             }
@@ -92,6 +95,14 @@ struct ShelfView: View {
         .navigationBarTitleDisplayMode(.inline)
         .fullScreenCover(isPresented: $isScanning) { ScanBookView() }
         .modifier(AddBooks(isChoosing: $isChoosingFiles))
+        .alert("Save a web page", isPresented: $isSaving) {
+            TextField("Link", text: $link).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+            Button("Cancel", role: .cancel) { link = "" }
+            Button("Save") {
+                library.save(link)
+                link = ""
+            }
+        } message: { Text("It becomes a small book. In Safari, use the share button.") }
         .sheet(item: $opened) { opened in
             NoteSheet(book: opened.book, line: opened.line) {
                 self.opened = nil

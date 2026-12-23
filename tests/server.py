@@ -212,6 +212,16 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 collections[id]["books"] = [b for b in collections[id]["books"] if b not in body["books"]]
             return self.answer(collection(id))
+        if path == "/test/article":
+            return self.answer(("<!DOCTYPE html><html lang=en><head><title>How books were bound</title><meta name=viewport content='width=device-width'></head><body><article><h1>How books were bound</h1>" + "<p>The folded sheets were sewn onto cords, and the cords were laced into the boards.</p>" * 9 + "</article></body></html>").encode(), kind="text/html; charset=utf-8")
+        # A page on the web becomes a small book.
+        if path == "/api/bogreol/page":
+            print("   page:", body["url"], len(body.get("html") or ""), file=sys.stderr, flush=True)
+            if any(b["id"] == "article" for b in BOOKS):
+                return self.answer(b"The page is already here", 409, "text/plain")
+            BOOKS.append({**BOOKS[0], "id": "article", "title": "How books were bound", "author": "Anna Holm"})
+            collections["articles"] = {"name": "Articles", "books": ["article"]}
+            return self.answer({"id": "article"})
         if path == "/api/bogreol/look-up":
             time.sleep(1)
             return self.answer(ANSWER)

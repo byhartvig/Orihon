@@ -12,7 +12,12 @@ struct OrihonApp: App {
             WindowGroup(for: Book.ID.self) { book in window(book.wrappedValue) }
         }
         .onChange(of: phase, initial: true) {
-            if phase == .active { Task { await library.refresh() } } else { library.tellWidgets() }
+            if phase == .active {
+                Task {
+                    await library.refresh()
+                    library.save()
+                }
+            } else { library.tellWidgets() }
         }
     }
 

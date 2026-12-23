@@ -1,6 +1,7 @@
 # Orihon
 
 - `Shared` is part of both the app and `OrihonWidgets`: colours, typefaces, what the widgets know (`Glance`) and how they look. The app writes a `Glance` in the folder of the app group when it is left; the widgets never ask the server, and signing out empties it.
+- `OrihonShare` is Orihon in the share sheet. It keeps the page (`Saving/SavedPage.swift`, part of both) in the folder of the app group and never asks the server; the app sends what waits there when it is opened (`Library.save`). `Page.js` runs in the page in Safari.
 - `Orihon/App` is the shelf and the book page, `Orihon/Reader` the reader, `Orihon/Library` the server, the phone's own copy and the keychain. `web/` is the page the book is shown in, without a build step.
 - The folder is `web/` and not `reader/`, because a Mac doesn't tell `Reader` and `reader` apart.
 - The app speaks Audiobookshelf's API. Audiobookshelf is GPL-3.0: follow the format of its answers, but don't copy its code.

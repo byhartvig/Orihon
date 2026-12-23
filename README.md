@@ -15,6 +15,7 @@ An e-book reader for iPhone, made for iPhone Duo. It reads the books on your own
 - A red ring shows how far you are. Turn it to go somewhere else in the book. Closed, an iPhone Duo keeps it at its side, in line with the buttons.
 - Focus, on iPhone Duo: the book takes the side with the buttons too, and nothing else is left on the screen.
 - Apple's own bars, sheets, forms and search, in Liquid Glass.
+- Share a page from Safari, and it is on your shelf as a small book, without what surrounds it. Needs a Bogreol server.
 - Widgets for the Home Screen and the Lock Screen: your book, and the line of the day.
 - Sign in by scanning the code your Bogreol shows on the web, or by hand on any Audiobookshelf-compatible server.
 - Search finds titles, and with Bogreol also words inside all your books, a pdf included once it has been opened. A press opens the book there.

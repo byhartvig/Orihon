@@ -269,7 +269,12 @@
     "Not on the shelf: %@" : {},
     "Open in a new window" : {},
     "Translation" : {},
-    "Your own language under each paragraph." : {}
+    "Your own language under each paragraph." : {},
+    "Save a web page" : {},
+    "Link" : {},
+    "It becomes a small book. In Safari, use the share button." : {},
+    "That isn’t a link to a page" : {},
+    "There is nothing to read on the page" : {}
   },
   "version" : "1.0"
 }

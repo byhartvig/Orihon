@@ -174,6 +174,37 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         _ = try await call("test/forget")
     }
 
+    /// A page is shared from Safari. How Safari's own buttons lie changes from one iOS to the next, so what can't be found is only written down.
+    @MainActor func testShare() async throws {
+        try await launchFresh()
+        try await signIn()
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        XCUIDevice.shared.system.open(server.appending(path: "test/article"))
+        guard safari.webViews.firstMatch.waitForExistence(timeout: 60) else { return print("Safari: no page") }
+        try await Task.sleep(for: .seconds(5))
+        let share = safari.buttons.matching(NSPredicate(format: "identifier == 'ShareButton' OR label IN {'Share', 'Del'}")).firstMatch
+        if !share.waitForExistence(timeout: 5) || !share.isHittable {
+            print("Safari: \(safari.buttons.allElementsBoundByIndex.map { "\($0.identifier)/\($0.label)" })")
+            safari.buttons.matching(NSPredicate(format: "identifier CONTAINS 'More' OR label IN {'More', 'Mere', 'Page Menu'}")).firstMatch.tap()
+            try await Task.sleep(for: .seconds(2))
+        }
+        try await picture("30b-safari")
+        guard share.waitForExistence(timeout: 5) else { return print("Safari: \(safari.debugDescription)") }
+        share.tap()
+        try await Task.sleep(for: .seconds(4))
+        try await picture("30c-del")
+        let orihon = safari.descendants(matching: .any).matching(NSPredicate(format: "label == 'Orihon'")).firstMatch
+        guard orihon.waitForExistence(timeout: 10) else { return print("Safari: \(safari.debugDescription)") }
+        orihon.tap()
+        try await Task.sleep(for: .milliseconds(700))
+        try await picture("30d-delt")
+        try await Task.sleep(for: .seconds(2))
+        app.activate()
+        XCTAssert(app.buttons.matching(NSPredicate(format: "label CONTAINS 'How books were bound'")).firstMatch.waitForExistence(timeout: 30), "What was shared is on the shelf")
+        signOut()
+        _ = try await call("test/forget")
+    }
+
     /// With the letters of the phone set large, and what Apple's own check says about names, sizes and contrast. What it says is only written down.
     @MainActor func testZLarge() async throws {
         app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
@@ -184,7 +215,10 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         press(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Dracula'")).allElementsBoundByIndex.last { $0.isHittable } ?? app.buttons["Dracula"])
         try await Task.sleep(for: .seconds(2))
         try await look(at: "27a-stor-bogside")
-        press(app.buttons["Read"].firstMatch)
+        // Only a few of the books in the test have a file.
+        goBack()
+        try await Task.sleep(for: .seconds(1))
+        press(app.buttons["Continue"].firstMatch)
         XCTAssert(app.webViews.firstMatch.staticTexts.firstMatch.waitForExistence(timeout: 60))
         try await Task.sleep(for: .seconds(2))
         tap(0.5)
@@ -253,8 +287,17 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         press(app.buttons["Add a book"])
         try await Task.sleep(for: .seconds(1))
         try await picture("20b-læg-ind")
-        tap(0.3)
+        // A page on the web becomes a small book.
+        press(app.buttons["Save a web page"])
+        let link = app.textFields.firstMatch
+        XCTAssert(link.waitForExistence(timeout: 10), "It asks for the link")
+        link.typeText("example.com/bound")
         try await Task.sleep(for: .seconds(1))
+        try await picture("30-webside")
+        press(app.alerts.buttons["Save"])
+        XCTAssert(app.buttons.matching(NSPredicate(format: "label CONTAINS 'How books were bound'")).firstMatch.waitForExistence(timeout: 20), "The page is on the shelf")
+        try await Task.sleep(for: .seconds(1))
+        try await picture("30a-gemt")
 
         // A book in a series, and what is known about it.
         press(book("Dracula"))

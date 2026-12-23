@@ -141,6 +141,7 @@ final class Library {
         saved = nil
         Keychain.clear()
         Pace.forget()
+        SavedPage.forget()
         write()
         removeFiles()
         tellWidgets()
@@ -425,6 +426,43 @@ final class Library {
                 await refresh()
             }
             if let now = adding, now.done >= now.of { adding = nil }
+        }
+    }
+
+    /// The pages shared from Safari since last, and the one that was asked for here.
+    func save(_ link: String? = nil) {
+        if let link {
+            guard let url = SavedPage.address(from: link) else { return notAdded.append((link, "That isn’t a link to a page")) }
+            guard (try? SavedPage(url: url).keep()) != nil else { return }
+        }
+        guard saved != nil, !SavedPage.waiting().isEmpty else { return }
+        let before = importing
+        importing = Task {
+            await before?.value
+            for (file, page) in SavedPage.waiting() {
+                guard let page else {
+                    try? FileManager.default.removeItem(at: file)
+                    continue
+                }
+                if let adding { self.adding = (adding.done, adding.of + 1) } else { adding = (0, 1) }
+                defer { if let now = adding { adding = now.done + 1 >= now.of ? nil : (now.done + 1, now.of) } }
+                do { try await signedIn.save(page) } catch {
+                    switch error {
+                    case ServerError.signedOut:
+                        needsLogin = true
+                        return
+                    // It is sent the next time.
+                    case is URLError where link == nil: return
+                    case ServerError.status(500...) where link == nil: continue
+                    // Shared twice, it is there all the same.
+                    case ServerError.status(409) where link == nil: break
+                    case ServerError.status(422): notAdded.append((page.url, "There is nothing to read on the page"))
+                    default: notAdded.append((page.url, reason(error)))
+                    }
+                }
+                try? FileManager.default.removeItem(at: file)
+                await refresh()
+            }
         }
     }
 

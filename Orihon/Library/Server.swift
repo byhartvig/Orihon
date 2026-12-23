@@ -252,6 +252,17 @@ actor Server {
         _ = try await data(for: request)
     }
 
+    /// Makes a small book of a page on the web, in the collection Articles. Only Bogreol can do this too.
+    func save(_ page: SavedPage) async throws {
+        var request = request("api/bogreol/page")
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "content-type")
+        request.httpBody = try JSONEncoder().encode(page)
+        // The server fetches its pictures first.
+        request.timeoutInterval = 120
+        _ = try await data(for: request)
+    }
+
     private func addInParts(_ file: Data, named name: String) async throws {
         struct Coming: Decodable { var id: String; var part: Int }
         var begin = request("api/bogreol/parts", query: [URLQueryItem(name: "filename", value: name), URLQueryItem(name: "size", value: String(file.count))])
