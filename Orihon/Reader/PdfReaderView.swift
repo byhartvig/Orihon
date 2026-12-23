@@ -292,7 +292,6 @@ final class PdfPaper {
         guard let document = PDFDocument(url: file), document.pageCount > 0 else { return isMissing = true }
         document.delegate = sheets
         view.pageShadowsEnabled = false
-        view.backgroundColor = .clear
         view.isFindInteractionEnabled = true
         view.onKey = { [weak self] key in
             guard let self else { return }
@@ -305,6 +304,7 @@ final class PdfPaper {
         arrange()
         view.document = document
         view.autoScales = true
+        paint()
         count = document.pageCount
         contents = lines(document.outlineRoot, 0, document).enumerated().map { Line(id: $0, label: $1.0, page: $1.1, depth: $1.2) }
         go(to: place ?? Int((fraction * Double(count)).rounded()))
@@ -327,6 +327,9 @@ final class PdfPaper {
         view.displayDirection = .horizontal
         view.displaysAsBook = isSpread
     }
+
+    /// Around the pages it is the same paper. PDFKit has its own grey there, which it takes back when it shows two pages.
+    private func paint() { view.backgroundColor = UIColor(hex: PdfSheet.paper.withLock { $0.color }) }
 
     /// The whole of each page, while less of it is shown.
     @ObservationIgnored private var wholes: [CGRect] = []
@@ -351,9 +354,11 @@ final class PdfPaper {
         arrange()
         view.document = document
         view.autoScales = true
+        paint()
         go(to: page)
         Task {
             try? await Task.sleep(for: .milliseconds(200))
+            paint()
             go(to: page)
             isLaidOut = true
         }

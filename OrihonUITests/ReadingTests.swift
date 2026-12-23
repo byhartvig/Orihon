@@ -55,7 +55,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         press(app.buttons["Contents"])
         press(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Rabbit-Hole'")).firstMatch)
         try await Task.sleep(for: .seconds(3))
-        if !app.buttons["Appearance"].exists { tap(0.5) }
+        if !isShown(app.buttons["Appearance"]) { tap(0.5) }
         press(app.buttons["Appearance"])
         let look = app.staticTexts["look"].firstMatch
         XCTAssert(look.waitForExistence(timeout: 10))
@@ -76,7 +76,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         }
         let here = try await place("alice")
         XCTAssert(here.hasPrefix("epubcfi(/6/2!"), "Still in the first chapter: \(here)")
-        if !app.buttons["Close the book"].exists { tap(0.5) }
+        if !isShown(app.buttons["Close the book"]) { tap(0.5) }
         press(app.buttons["Close the book"])
         try await Task.sleep(for: .seconds(2))
         signOut()
@@ -166,7 +166,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         }
         XCTAssert(heard.hasPrefix("epubcfi(/6/6"), "The narrator has come to the next chapter: \(heard)")
         try await Task.sleep(for: .seconds(10))
-        if !app.buttons["Close the book"].exists { tap(0.5) }
+        if !isShown(app.buttons["Close the book"]) { tap(0.5) }
         XCTAssert(app.buttons["Read aloud"].waitForExistence(timeout: 5), "It stops at the end of the book")
         press(app.buttons["Close the book"])
         try await Task.sleep(for: .seconds(2))
@@ -248,7 +248,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         try await look(at: "27c-stor-udseende")
         press(app.buttons["Done"])
         try await Task.sleep(for: .seconds(2))
-        if !app.buttons["Contents"].exists { tap(0.5) }
+        if !isShown(app.buttons["Contents"]) { tap(0.5) }
         press(app.buttons["Contents"])
         try await Task.sleep(for: .seconds(2))
         try await look(at: "27d-stor-indhold")
@@ -270,7 +270,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         press(app.buttons["Contents"])
         press(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Rabbit-Hole'")).firstMatch)
         try await Task.sleep(for: .seconds(3))
-        if !app.buttons["Appearance"].exists { tap(0.5) }
+        if !isShown(app.buttons["Appearance"]) { tap(0.5) }
         press(app.buttons["Appearance"])
         let look = app.staticTexts["look"].firstMatch
         XCTAssert(look.waitForExistence(timeout: 10))
@@ -471,7 +471,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
             try await picture("23b-pdf-ved-ordene")
             let there = try await newPlace("walden", not: "2")
             print("The words are on page \(there)")
-            if !app.buttons["Close the book"].exists { tap(0.5) }
+            if !isShown(app.buttons["Close the book"]) { tap(0.5) }
             press(app.buttons["Close the book"])
             try await Task.sleep(for: .seconds(2))
             field.tap()
@@ -492,7 +492,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         press(app.buttons["Read aloud"])
         try await Task.sleep(for: .seconds(4))
         try await picture("24-oplæsning")
-        if !app.buttons["Contents"].exists { tap(0.5) }
+        if !isShown(app.buttons["Contents"]) { tap(0.5) }
         try await Task.sleep(for: .seconds(1))
         try await picture("24a-oplæsning-knapper")
         press(app.buttons["Reading aloud"].exists ? app.buttons["Reading aloud"] : app.buttons["Read aloud"])
@@ -502,7 +502,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         try await Task.sleep(for: .seconds(2))
 
         // From the last chapter past the last page: the next in the series lies ready.
-        if !app.buttons["Contents"].exists { tap(0.5) }
+        if !isShown(app.buttons["Contents"]) { tap(0.5) }
         press(app.buttons["Contents"])
         try await Task.sleep(for: .seconds(1))
         let last = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Evidence'")).firstMatch
@@ -715,7 +715,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         try await choose("Original", forward: false)
         press(app.buttons["Done"])
         try await Task.sleep(for: .seconds(2))
-        if !app.buttons["Contents"].exists { tap(0.5) }
+        if !isShown(app.buttons["Contents"]) { tap(0.5) }
         press(app.buttons["Contents"])
         let chapter = app.buttons["Down the Rabbit-Hole"].firstMatch
         for _ in 0..<4 where !chapter.exists || !chapter.isHittable { app.collectionViews.firstMatch.swipeDown() }
@@ -746,7 +746,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
 
         // Without a server: the page is saved on the phone, and sent when there is one again.
         _ = try await call("test/down")
-        if app.buttons["Close the book"].exists { tap(0.5) }
+        if isShown(app.buttons["Close the book"]) { tap(0.5) }
         XCTAssert(app.buttons["Close the book"].waitForNonExistence(timeout: 10))
         try await Task.sleep(for: .seconds(1))
         // A press might meet the underlined words.
@@ -973,7 +973,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         press(app.buttons.matching(NSPredicate(format: "label IN {'Read', 'Start reading'}")).firstMatch)
         try await Task.sleep(for: .seconds(8))
         try await picture("16f-læst-fra-papir")
-        if !app.buttons["Close the book"].exists { tap(0.5) }
+        if !isShown(app.buttons["Close the book"]) { tap(0.5) }
         press(app.buttons["Close the book"])
         try await Task.sleep(for: .seconds(1))
         goBack()
@@ -1095,6 +1095,9 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
     }
 
     /// XCTest halts the whole test when it can't tap something, so this looks first.
+    /// iOS tells of the buttons in a bar that is hidden too.
+    @MainActor private func isShown(_ found: XCUIElement) -> Bool { found.firstMatch.exists && found.firstMatch.isHittable }
+
     @MainActor private func press(_ found: XCUIElement) {
         let element = found.firstMatch
         guard element.waitForExistence(timeout: 5) else { return XCTFail("Not there: \(element)") }
