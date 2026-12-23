@@ -154,6 +154,8 @@ nonisolated enum PageReader {
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = true
         request.automaticallyDetectsLanguage = true
+        // Half of what is printed on a page would be too small otherwise.
+        request.minimumTextHeight = 0
         let known = (try? request.supportedRecognitionLanguages()) ?? []
         let mine = Locale.preferredLanguages.compactMap { language in known.first { $0.prefix(2) == language.prefix(2) } }
         request.recognitionLanguages = (mine + ["en-US"]).reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
@@ -162,22 +164,39 @@ nonisolated enum PageReader {
         case .video(let buffer): VNImageRequestHandler(cvPixelBuffer: buffer, orientation: frame.orientation)
         case .still(let image): VNImageRequestHandler(cgImage: image, orientation: frame.orientation)
         }
-        try? handler.perform(wantsCover ? [request, shape] : [request])
+        // One by one: when the one can't, the other still may.
+        try? handler.perform([request])
+        if wantsCover { try? handler.perform([shape]) }
 
         let tall = frame.tall
-        func place(_ point: CGPoint) -> CGPoint { CGPoint(x: point.x, y: (1 - point.y) * tall) }
         var sure: [Double] = []
-        let lines: [[SeenWord]] = (request.results ?? []).compactMap { observation in
-            guard let text = observation.topCandidates(1).first else { return nil }
-            let words = text.string.split(separator: " ").compactMap { word -> SeenWord? in
-                guard let box = try? text.boundingBox(for: word.startIndex..<word.endIndex) else { return nil }
-                let start = place(box.bottomLeft), end = place(box.bottomRight), top = place(box.topLeft)
-                return SeenWord(text: String(word), start: start, end: end, height: hypot(top.x - start.x, top.y - start.y))
+        func words(_ request: VNRecognizeTextRequest) -> [[SeenWord]] {
+            let part = request.regionOfInterest
+            func place(_ point: CGPoint) -> CGPoint { CGPoint(x: part.minX + point.x * part.width, y: (1 - part.minY - point.y * part.height) * tall) }
+            return (request.results ?? []).compactMap { observation in
+                guard let text = observation.topCandidates(1).first else { return nil }
+                let words = text.string.split(separator: " ").compactMap { word -> SeenWord? in
+                    guard let box = try? text.boundingBox(for: word.startIndex..<word.endIndex) else { return nil }
+                    let start = place(box.bottomLeft), end = place(box.bottomRight), top = place(box.topLeft)
+                    return SeenWord(text: String(word), start: start, end: end, height: hypot(top.x - start.x, top.y - start.y))
+                }
+                sure += words.map { _ in Double(text.confidence) }
+                return words.isEmpty ? nil : words
             }
-            sure += words.map { _ in Double(text.confidence) }
-            return words.isEmpty ? nil : words
         }
-        let opening = PageMaker.read(lines, tall: tall)
+        var lines = words(request), opening = PageMaker.read(lines, tall: tall)
+        for margin in PageMaker.margins(opening, tall: tall) {
+            let closer = VNRecognizeTextRequest()
+            closer.recognitionLevel = .accurate
+            closer.usesLanguageCorrection = false
+            closer.minimumTextHeight = 0
+            closer.recognitionLanguages = ["en-US"]
+            closer.regionOfInterest = CGRect(x: margin.minX, y: 1 - margin.maxY / tall, width: margin.width, height: margin.height / tall).intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
+            try? handler.perform([closer])
+            // Lines of the page itself may look in.
+            lines += words(closer).filter { $0.count == 1 && $0[0].text.count < 5 && Int($0[0].text) != nil }
+        }
+        opening = PageMaker.read(lines, tall: tall)
         let marks = opening.sheets.flatMap(\.lines).compactMap { line -> [CGPoint]? in
             guard let first = line.first, let last = line.last else { return nil }
             let height = line.map(\.height).max() ?? 0
@@ -185,14 +204,23 @@ nonisolated enum PageReader {
         }
         return Seen(
             opening: opening, words: Set(lines.flatMap { $0.flatMap { ScannedPage.words($0.text) } }), sureness: sure.isEmpty ? 0 : sure.reduce(0, +) / Double(sure.count),
-            cover: wantsCover ? shape.results?.first.flatMap { cover(in: frame, at: $0, lines, tall) } : nil, lines: marks
+            cover: wantsCover ? (shape.results?.first ?? edges(handler)).flatMap { cover(in: frame, at: $0, lines, tall) } : nil, lines: marks
         )
+    }
+
+    /// The largest rectangle, when nothing else was seen to lie there.
+    private static func edges(_ handler: VNImageRequestHandler) -> VNRectangleObservation? {
+        let request = VNDetectRectanglesRequest()
+        (request.minimumAspectRatio, request.maximumAspectRatio, request.minimumSize, request.maximumObservations, request.quadratureTolerance) = (0.45, 1, 0.3, 4, 20)
+        request.minimumConfidence = 0.5
+        try? handler.perform([request])
+        return request.results?.max { $0.boundingBox.width * $0.boundingBox.height < $1.boundingBox.width * $1.boundingBox.height }
     }
 
     /// The front of a book, seen straight on.
     private static func cover(in frame: PageSight, at shape: VNRectangleObservation, _ lines: [[SeenWord]], _ tall: CGFloat) -> Cover? {
         let width = hypot(shape.topRight.x - shape.topLeft.x, (shape.topRight.y - shape.topLeft.y) * tall), height = hypot(shape.bottomLeft.x - shape.topLeft.x, (shape.bottomLeft.y - shape.topLeft.y) * tall)
-        guard shape.confidence > 0.5, width * height > tall * 0.12, height > width * 1.08, height < width * 2.2 else { return nil }
+        guard shape.confidence >= 0.5, width * height > tall * 0.12, height > width * 1.08, height < width * 2.2 else { return nil }
         let image = switch frame.picture {
         case .video(let buffer): CIImage(cvPixelBuffer: buffer).oriented(frame.orientation)
         case .still(let still): CIImage(cgImage: still).oriented(frame.orientation)

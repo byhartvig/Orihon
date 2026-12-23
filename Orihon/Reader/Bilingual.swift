@@ -20,7 +20,8 @@ struct Bilingual: ViewModifier {
                 nonisolated(unsafe) let session = lent
                 guard let language else { return }
                 await translate(into: language) { texts in
-                    try await session.translations(from: texts.map { TranslationSession.Request(sourceText: $0, clientIdentifier: nil) }).map(\.targetText)
+                    nonisolated(unsafe) let asked = texts.map { TranslationSession.Request(sourceText: $0, clientIdentifier: nil) }
+                    return try await session.translations(from: asked).map(\.targetText)
                 }
             }
             // The simulator has no translator.

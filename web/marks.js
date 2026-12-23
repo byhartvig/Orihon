@@ -115,6 +115,11 @@ export function stroke(range, color, isFresh) {
   return group;
 }
 
+/** Draws every line again. The words have moved when their typeface has come, and on iOS while the app was away. */
+export function redraw(view) {
+  for (const { overlayer } of view?.renderer?.getContents?.() ?? []) overlayer?.redraw();
+}
+
 /**
  * The words that are selected, as something to keep: { place, text, before, after, chapter, fraction }. Nothing when no words are.
  * The selection is taken away.

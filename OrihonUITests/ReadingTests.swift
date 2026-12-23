@@ -625,7 +625,8 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         if app.buttons["Close the book"].exists { tap(0.5) }
         XCTAssert(app.buttons["Close the book"].waitForNonExistence(timeout: 10))
         try await Task.sleep(for: .seconds(1))
-        tap(0.92)
+        // A press might meet the underlined words.
+        app.swipeLeft()
         try await Task.sleep(for: .seconds(3))
         try await picture("14a-uden-server")
         let during = try await place("alice")

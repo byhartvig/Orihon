@@ -77,6 +77,16 @@ nonisolated enum PageMaker {
         return opening
     }
 
+    /// Where the numbers may be that weren't found: below and above the lines of the pages. They are small, and seen better by themselves.
+    static func margins(_ opening: Opening, tall: CGFloat) -> [CGRect] {
+        opening.sheets.filter { $0.page.number == nil && $0.lines.count > 3 }.flatMap { sheet -> [CGRect] in
+            let page = frame(sheet.lines.flatMap { $0 }), line = median(sheet.lines.map { median($0.map(\.height)) }), room = line * 9
+            let below = CGRect(x: page.minX, y: page.maxY - line * 0.5, width: page.width, height: min(room, tall - page.maxY + line * 0.5))
+            let above = CGRect(x: page.minX, y: max(0, page.minY - room), width: page.width, height: min(room, page.minY) + line * 0.5)
+            return [below, above].filter { $0.height > line * 1.5 && $0.width > 0.05 }
+        }
+    }
+
     // MARK: Lines
 
     private static func frame(_ words: Line) -> CGRect {

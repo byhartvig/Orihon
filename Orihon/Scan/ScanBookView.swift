@@ -179,7 +179,7 @@ struct ScanBookView: View {
             try? await Task.sleep(for: .seconds(1.5))
             let start = ContinuousClock.now, seen = await PageReader.read(PageSight(picture: .still(still), angle: 0), wantsCover: desk.step == .cover)
             _ = desk.see(seen, isSpeaking: isSpeaking)
-            Testing.note("page \(number): \(seen.words.count) words, sure \(seen.sureness), \(seen.opening.sheets.count) pages \(seen.opening.sheets.map { $0.page.number ?? -1 }), \(ContinuousClock.now - start)")
+            Testing.note("page \(number): \(seen.words.count) words, sure \(seen.sureness), cover \(seen.cover != nil), \(seen.opening.sheets.count) pages \(seen.opening.sheets.map { $0.page.number ?? -1 }), \(ContinuousClock.now - start)")
             try? await Task.sleep(for: .seconds(2))
         }
         if sight == .waiting { sight = .missing }

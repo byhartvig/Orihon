@@ -403,12 +403,18 @@ final class PdfPaper {
     /// `lines` are all there should be now.
     func draw(_ lines: [Underline]) {
         guard let document = view.document else { return }
+        // Another pdf may have lain in the same place before.
+        if !hasDrawn, let first = document.page(at: 0) as? PdfSheet {
+            hasDrawn = true
+            let own = first.key.document
+            PdfSheet.lines.withLock { all in all = all.filter { $0.key.document != own } }
+        }
         let places = Dictionary(grouping: lines.compactMap { PdfPlace($0.place) }.filter { $0.letters != nil }, by: \.page)
         for number in Set(places.keys).union(drawn) {
             guard let sheet = document.page(at: number - 1) as? PdfSheet else { continue }
             // Found before the lock is taken, since the page may be drawn at the same time.
             let found = (places[number] ?? []).map { place in (place: place.text, rows: Self.rows(place, on: sheet)) }
-            sheet.lines.withLock { $0 = found }
+            PdfSheet.lines.withLock { $0[sheet.key] = found }
             // PDFKit keeps what it has drawn, and draws again where something is laid on the page or taken away. This can't be seen itself.
             for old in covers.removeValue(forKey: number) ?? [] { sheet.removeAnnotation(old) }
             covers[number] = found.flatMap(\.rows).map { row in
@@ -421,6 +427,7 @@ final class PdfPaper {
         }
         drawn = Set(places.keys)
     }
+    @ObservationIgnored private var hasDrawn = false
     @ObservationIgnored private var drawn: Set<Int> = []
     @ObservationIgnored private var covers: [Int: [PDFAnnotation]] = [:]
 
@@ -433,7 +440,7 @@ final class PdfPaper {
     func line(at point: CGPoint) -> String? {
         guard let sheet = view.page(for: point, nearest: false) as? PdfSheet else { return nil }
         let at = view.convert(point, to: sheet)
-        return sheet.lines.withLock { lines in lines.first { $0.rows.contains { $0.insetBy(dx: -4, dy: -4).contains(at) } }?.place }
+        return PdfSheet.lines.withLock { lines in lines[sheet.key]?.first { $0.rows.contains { $0.insetBy(dx: -4, dy: -4).contains(at) } }?.place }
     }
 
     func print(on paper: Paper.Print) {
@@ -498,8 +505,11 @@ private nonisolated final class PdfSheets: NSObject, PDFDocumentDelegate {
 /// A page whose white is the paper it is read on. In the dark, black and white change places. PDFKit draws away from the main thread.
 private nonisolated final class PdfSheet: PDFPage {
     static let paper = Mutex<(color: UInt32, isDark: Bool)>((0xFFFFFF, false))
-    /// What is underlined here: its place, and where its rows are on the page.
-    let lines = Mutex<[(place: String, rows: [CGRect])]>([])
+    /// What is underlined: its place, and where its rows are on the page. PDFKit draws copies of the pages, which it makes without giving
+    /// what is kept in them a value, so nothing can be kept in the page itself.
+    static let lines = Mutex<[Key: [(place: String, rows: [CGRect])]]>([:])
+    struct Key: Hashable { let document: ObjectIdentifier?, page: Int }
+    var key: Key { Key(document: pageRef?.document.map { ObjectIdentifier($0) }, page: pageRef?.pageNumber ?? 0) }
 
     override func draw(with box: PDFDisplayBox, to context: CGContext) {
         let (color, isDark) = Self.paper.withLock { $0 }
@@ -523,7 +533,7 @@ private nonisolated final class PdfSheet: PDFPage {
 
     /// The same line as in other books: just under the words, and in the colour of the ribbon.
     private func underline(for box: PDFDisplayBox, in context: CGContext, _ isDark: Bool) {
-        let rows = lines.withLock { $0.flatMap(\.rows) }
+        let key = key, rows = Self.lines.withLock { $0[key]?.flatMap(\.rows) ?? [] }
         guard !rows.isEmpty else { return }
         context.saveGState()
         // From the paper's own measures to those of the box that is shown, also when the page is turned.

@@ -343,6 +343,10 @@ final class ReaderPage: NSObject {
         case "middle":
             Testing.note("pressed in the middle")
             onMiddle()
+        case "closer":
+            let x = webView.bounds.width > 0 ? (webView as! PageWebView).finger.x / webView.bounds.width : 0.5
+            Testing.note("pressed at \(x) of a page seen closer")
+            if x < 0.25 { turn("left") } else if x > 0.75 { turn("right") } else { onMiddle() }
         case "turned":
             Testing.note("turned")
             if webView.scrollView.zoomScale > 1 { webView.scrollView.setZoomScale(1, animated: false) }
@@ -441,10 +445,15 @@ final class ReaderFiles: NSObject, WKURLSchemeHandler {
 private final class PageWebView: WKWebView {
     var onRelease: () -> Void = {}
     var onKey: (PageKey) -> Void = { _ in }
+    /// Where a finger was last lifted.
+    var finger: CGPoint { release?.last ?? .zero }
+    private var release: Release?
 
     override init(frame: CGRect, configuration: WKWebViewConfiguration) {
         super.init(frame: frame, configuration: configuration)
-        addGestureRecognizer(Release { [weak self] in self?.onRelease() })
+        let release = Release { [weak self] in self?.onRelease() }
+        self.release = release
+        addGestureRecognizer(release)
     }
     required init?(coder: NSCoder) { nil }
 
@@ -470,6 +479,7 @@ private final class PageWebView: WKWebView {
 final class Release: UIGestureRecognizer {
     private let action: () -> Void
     private var start: TimeInterval = 0
+    private(set) var last = CGPoint.zero
 
     init(_ action: @escaping () -> Void) {
         self.action = action
@@ -481,6 +491,7 @@ final class Release: UIGestureRecognizer {
     override func canBePrevented(by other: UIGestureRecognizer) -> Bool { false }
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) { start = event.timestamp }
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+        if let touch = touches.first { last = touch.location(in: view) }
         state = .failed
         // A word is only chosen after a while. The page hears about it a moment later.
         guard event.timestamp - start > 0.3 else { return }

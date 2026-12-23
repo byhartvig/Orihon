@@ -8,7 +8,7 @@ import { makeBook } from "./foliate/view.js";
 import { collapse } from "./foliate/epubcfi.js";
 import { Guide, noteBehind, pictureAt, sentencesOf } from "./along.js";
 import { findInBook, metBefore, placeOf, placesOf, showFound, textsOf } from "./find.js";
-import { isHere, letterAt, stroke, takeSelection, wordsOf } from "./marks.js";
+import { isHere, letterAt, redraw, stroke, takeSelection, wordsOf } from "./marks.js";
 import { scalable, styles } from "./styles.js";
 
 const mount = document.getElementById("book");
@@ -108,6 +108,8 @@ function presses(doc) {
     const frame = doc.defaultView.frameElement;
     const box = frame?.getBoundingClientRect();
     const [line] = renderer.getContents?.().find((c) => c.doc === doc)?.overlayer?.hitTest(e) ?? [];
+    // Where on the glass that was, only the app knows when the page is seen closer.
+    if (view.isFixedLayout && !isWhole()) return post("closer");
     const x = ((frame ? box.left + (e.clientX * box.width) / frame.offsetWidth : e.clientX) - visualViewport.offsetLeft) / visualViewport.width;
     // After a touch, foliate settles the page in the next frame. Turning before that would be undone.
     const picture = !view.isFixedLayout && pictureAt(e.target);
@@ -266,6 +268,7 @@ window.reader = {
       if (!view.isFixedLayout) bilingual = new Bilingual(view);
       view.addEventListener("load", ({ detail: { doc } }) => {
         presses(doc);
+        doc.fonts.addEventListener("loadingdone", () => redraw(view));
         const runsDown = doc.defaultView.getComputedStyle(doc.body).writingMode.startsWith("vertical");
         if (runsDown === isVertical) return;
         isVertical = runsDown;
@@ -383,11 +386,13 @@ window.reader = {
   /** The app has been away. iOS may then show an older page than the one the book is at, until something moves. */
   wake() {
     settle();
+    redraw(view);
     if (!renderer || renderer.scrolled || view.isFixedLayout) return;
     const at = renderer.containerPosition;
     renderer.containerPosition = at + 1;
     requestAnimationFrame(() => {
       if (renderer.containerPosition === at + 1) renderer.containerPosition = at;
+      redraw(view);
     });
   },
   mark(places) {
