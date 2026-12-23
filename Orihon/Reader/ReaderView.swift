@@ -363,7 +363,7 @@ struct ReaderView: View {
         case .page: "\(position.page)"
         case .percent: position.fraction.formatted(.percent.precision(.fractionLength(0)).locale(.app))
         case .chapter: String(localized: "\(max(1, Int(clock.minutes(position.minutesInChapter).rounded()))) min left in the chapter")
-        case .book: String(localized: "\(Duration.seconds(max(1, clock.minutes(position.minutesInBook).rounded()) * 60).formatted(.units(allowed: [.hours, .minutes], width: .narrow).locale(.app))) left in the book")
+        case .book: String(localized: "\(Pace.text(clock.minutes(position.minutesInBook))) left in the book")
         case .nothing: " "
         }
     }

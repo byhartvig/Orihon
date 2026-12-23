@@ -29,7 +29,7 @@ final class ReadingClock {
     /// Only the next page counts as read, not a jump.
     func turned(to position: ReaderPage.Position) {
         let read = turned(to: position.fraction, pages: position.pages)
-        pace.turned(position.minutesInBook, isRead: read)
+        pace.turned(position.minutesInBook, at: position.fraction, isRead: read)
     }
 
     /// How long this reader takes for what takes an ordinary one so many minutes.
@@ -77,6 +77,8 @@ struct Pace {
     /// In minutes: how long some pages took, and how long they were guessed to take.
     private struct Taken: Codable {
         var spent = 0.0, told = 0.0
+        /// The guess for the whole book.
+        var whole: Double?
         mutating func add(_ minutes: Double, _ guess: Double) {
             // Only the latest hours count, so it follows a reader who gets faster.
             let most = told + guess > 180 ? 0.5 : 1
@@ -102,8 +104,16 @@ struct Pace {
         return guess * min(8, max(0.2, (own.spent + Self.trust * usual) / (own.told + Self.trust)))
     }
 
-    /// `left` is the guess for the rest of the book.
-    mutating func turned(_ left: Double, isRead: Bool) {
+    /// What is left of the book from this place. Nil when it hasn't been read here.
+    func left(from fraction: Double) -> Double? { kept.books[book]?.whole.map { of($0 * (1 - fraction)) } }
+
+    /// Minutes as one says them.
+    static func text(_ minutes: Double) -> String {
+        Duration.seconds(max(1, minutes.rounded()) * 60).formatted(.units(allowed: [.hours, .minutes], width: .narrow).locale(.app))
+    }
+
+    /// `left` is the guess for the rest of the book, and `fraction` how far one is.
+    mutating func turned(_ left: Double, at fraction: Double, isRead: Bool) {
         let before = last
         last = (.now, left)
         guard isRead, let before else { return }
@@ -113,6 +123,7 @@ struct Pace {
         if kept.books.count > 100, kept.books[book] == nil { kept.books = [:] }
         kept.all.add(minutes, guess)
         kept.books[book, default: Taken()].add(minutes, guess)
+        kept.books[book]?.whole = left / max(0.001, 1 - fraction)
         if let data = try? JSONEncoder().encode(kept) { UserDefaults.standard.set(data, forKey: Self.key) }
     }
 

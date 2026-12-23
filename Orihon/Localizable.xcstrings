@@ -252,7 +252,8 @@
     "Find free classics" : {},
     "More by the authors" : {},
     "More by %@" : {},
-    "Page %lld" : {}
+    "Page %lld" : {},
+    "Time left" : {}
   },
   "version" : "1.0"
 }

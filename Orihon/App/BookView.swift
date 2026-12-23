@@ -95,6 +95,7 @@ struct BookView: View {
     private var facts: some View {
         VStack(spacing: 14) {
             fact("Pages", library.pages(in: book).map { $0.formatted(.number.locale(.app)) })
+            fact("Time left", library.place(in: book).flatMap { $0.isStarted && !$0.isFinished ? Pace(book: book.id).left(from: $0.fraction) : nil }.map(Pace.text))
             fact("Series", book.series)
             fact("Publisher", book.publisher)
             fact("Published", book.year)
