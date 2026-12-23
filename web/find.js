@@ -19,7 +19,7 @@ export function* matches(text, query) {
   for (const { index: start, 0: { length } } of inside.matchAll(new RegExp(pattern, "gu"))) {
     const end = start + length;
     const before = tidy(text.slice(Math.max(0, start - AROUND), start)).trimStart(), after = tidy(text.slice(end, end + AROUND * 2)).trimEnd();
-    yield { start, end, before: start > AROUND ? before.replace(/^\S*\s/, "…") : before, match: tidy(text.slice(start, end)), after: end + AROUND * 2 < text.length ? after.replace(/\s\S*$/, "…") : after };
+    yield { start, end, before: start > AROUND ? before.replace(/^\S*\s/, "…") : before, match: tidy(text.slice(start, end)), after: end + AROUND * 2 < text.length ? after.replace(/[.,;:]?\s\S*$/, "…") : after };
   }
 }
 
