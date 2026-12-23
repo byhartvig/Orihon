@@ -185,13 +185,46 @@ actor Server {
         return try await data(for: request)
     }
 
+    // MARK: The books themselves
+
+    func change(_ book: String, to details: BookDetails, from old: BookDetails) async throws {
+        struct Name: Encodable { var name: String }
+        struct Series: Encodable { var name: String; var sequence: String }
+        struct Metadata: Encodable { var title: String; var authors: [Name]; var series: [Series]; var description: String? }
+        struct Body: Encodable { var metadata: Metadata }
+        func trimmed(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+        let authors = details.author.split(separator: ",").map { Name(name: trimmed(String($0))) }.filter { !$0.name.isEmpty }
+        let series = trimmed(details.series).isEmpty ? [] : [Series(name: trimmed(details.series), sequence: trimmed(details.number))]
+        var request = request("api/items/\(book)/media")
+        request.httpMethod = "PATCH"
+        request.setValue("application/json", forHTTPHeaderField: "content-type")
+        // The description may be HTML on the server. Left out, it stays as it is.
+        request.httpBody = try JSONEncoder().encode(Body(metadata: Metadata(title: trimmed(details.title), authors: authors, series: series, description: details.about == old.about ? nil : trimmed(details.about))))
+        _ = try await data(for: request)
+    }
+
+    /// Only Bogreol takes a picture this way; another server answers 404.
+    func setCover(_ picture: Data, of book: String) async throws {
+        var request = request("api/bogreol/cover", query: [URLQueryItem(name: "id", value: book)])
+        request.httpMethod = "PUT"
+        request.setValue("image/jpeg", forHTTPHeaderField: "content-type")
+        request.httpBody = picture
+        _ = try await data(for: request)
+    }
+
+    func delete(_ book: String) async throws {
+        var request = request("api/items/\(book)")
+        request.httpMethod = "DELETE"
+        _ = try await data(for: request)
+    }
+
     /// Puts a new book in the library. Only Bogreol can do this; another server answers 404.
     func add(_ file: Data, named name: String) async throws {
         var request = request("api/bogreol/upload", query: [URLQueryItem(name: "filename", value: name)])
         request.httpMethod = "PUT"
-        request.setValue("application/epub+zip", forHTTPHeaderField: "content-type")
+        request.setValue("application/octet-stream", forHTTPHeaderField: "content-type")
         request.httpBody = file
-        request.timeoutInterval = 120
+        request.timeoutInterval = 300
         _ = try await data(for: request)
     }
 

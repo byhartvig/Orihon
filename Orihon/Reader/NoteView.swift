@@ -1,4 +1,5 @@
 import SwiftUI
+import Translation
 
 /// An underlined passage: what could be found out about it, and the reader's own words. It is looked up the first time it is opened.
 struct NoteView: View {
@@ -8,6 +9,8 @@ struct NoteView: View {
     /// Takes the line away again.
     let remove: () -> Void
     @State private var note: String
+    @State private var isTranslating = false
+    @State private var isInDictionary = false
 
     init(book: Book, line: Underline, remove: @escaping () -> Void) {
         (self.book, self.line, self.remove) = (book, line, remove)
@@ -28,6 +31,8 @@ struct NoteView: View {
         }
         .animation(.easeOut(duration: 0.25), value: now.answer)
         .animation(.easeOut(duration: 0.25), value: library.lookUp(of: line, in: book))
+        .translationPresentation(isPresented: $isTranslating, text: line.text)
+        .sheet(isPresented: $isInDictionary) { DictionaryView(word: word) }
         .onAppear { if now.answer == nil { library.lookUp(line, in: book) } }
         .onChange(of: note) { library.setNote(note.trimmingCharacters(in: .whitespacesAndNewlines), for: line, in: book) }
     }
@@ -68,9 +73,14 @@ struct NoteView: View {
         return text
     }
 
+    private var word: String { line.text.trimmingCharacters(in: .punctuationCharacters.union(.whitespacesAndNewlines)) }
+
     private var menu: some View {
         Menu {
             Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = line.text }
+            Button("Translate", systemImage: "translate") { isTranslating = true }
+            // A dictionary knows words, not sentences.
+            if word.split(separator: " ").count < 4 { Button("Dictionary", systemImage: "character.book.closed") { isInDictionary = true } }
             if library.lookUp(of: line, in: book) != .asking { Button("Look up again", systemImage: "arrow.clockwise") { library.lookUp(line, in: book) } }
             Button("Remove the line", systemImage: "trash", role: .destructive, action: remove)
         } label: {
@@ -78,6 +88,13 @@ struct NoteView: View {
         }
         .buttonStyle(.plain).accessibilityLabel("More").padding(.top, -8).padding(.trailing, -12)
     }
+}
+
+/// The dictionaries on the phone, in Apple's own view.
+private struct DictionaryView: UIViewControllerRepresentable {
+    let word: String
+    func makeUIViewController(context: Context) -> UIReferenceLibraryViewController { UIReferenceLibraryViewController(term: word) }
+    func updateUIViewController(_ controller: UIReferenceLibraryViewController, context: Context) {}
 }
 
 /// The note on a phone with one page: a sheet that is as high as what is on it.

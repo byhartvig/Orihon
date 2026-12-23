@@ -1,0 +1,23 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// Adds books from the phone: chosen in Files, or sent here from another app.
+struct AddBooks: ViewModifier {
+    @Environment(Library.self) private var library
+    @Binding var isChoosing: Bool
+
+    /// What Bogreol can read. The system only knows some of them.
+    static let kinds: [UTType] = ["epub", "pdf", "mobi", "azw3", "fb2", "cbz"].compactMap { UTType(filenameExtension: $0) }
+
+    func body(content: Content) -> some View {
+        content
+            .fileImporter(isPresented: $isChoosing, allowedContentTypes: Self.kinds, allowsMultipleSelection: true) { result in
+                if case .success(let files) = result { library.add(files) }
+            }
+            .alert("Not everything was added", isPresented: Binding { !library.notAdded.isEmpty } set: { if !$0 { library.notAdded = [] } }) {
+                Button("OK") {}
+            } message: {
+                Text(verbatim: library.notAdded.map { "\($0.name): \(String(localized: $0.why))" }.joined(separator: "\n"))
+            }
+    }
+}

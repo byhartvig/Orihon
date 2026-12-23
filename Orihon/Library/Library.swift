@@ -1,3 +1,5 @@
+import AppIntents
+import CoreSpotlight
 import Foundation
 import Observation
 import UIKit
@@ -7,6 +9,8 @@ import WidgetKit
 /// It is all kept on disk, so the app opens at once and works without a connection.
 @Observable
 final class Library {
+    /// The one there is. Siri and Spotlight ask it too.
+    static let shared = Library()
     enum Download: Equatable { case fetching, failed }
 
     private struct Saved: Codable {
@@ -41,6 +45,11 @@ final class Library {
     private(set) var onPhone: Set<String> = []
     /// The passages being looked up, by book and place.
     private var lookUps: [String: Asking] = [:]
+    /// A book Siri or Spotlight was asked to open.
+    var wanted: Book.ID?
+    /// How many books are being added, and how many of them are there.
+    private(set) var adding: (done: Int, of: Int)?
+    var notAdded: [(name: String, why: LocalizedStringResource)] = []
     /// Why a collection couldn't be changed.
     var folderProblem: LocalizedStringResource?
     private(set) var isRefreshing = false
@@ -54,6 +63,8 @@ final class Library {
     @ObservationIgnored private var sending: Task<Void, Never>?
     @ObservationIgnored private var telling: Task<Void, Never>?
     @ObservationIgnored private var told: Glance?
+    @ObservationIgnored private var importing: Task<Void, Never>?
+    @ObservationIgnored private var indexed: [Book] = []
 
     private static let folder = URL.applicationSupportDirectory.appending(path: "Orihon")
     private static let file = folder.appending(path: "library.json")
@@ -120,6 +131,7 @@ final class Library {
         try? FileManager.default.removeItem(at: Self.file)
         removeFiles()
         tellWidgets()
+        tellSpotlight()
     }
 
     // MARK: Books and places
@@ -148,6 +160,7 @@ final class Library {
             isOffline = false
             write()
             tellWidgets()
+            tellSpotlight()
         } catch {
             noteFailure(error)
         }
@@ -343,6 +356,68 @@ final class Library {
         await refresh()
     }
 
+    /// From the phone, one at a time. They come on the shelf as they are added.
+    func add(_ files: [URL]) {
+        guard !files.isEmpty else { return }
+        if let adding { self.adding = (adding.done, adding.of + files.count) } else { adding = (0, files.count) }
+        let before = importing
+        importing = Task {
+            await before?.value
+            for file in files {
+                let isLent = file.startAccessingSecurityScopedResource()
+                defer { if isLent { file.stopAccessingSecurityScopedResource() } }
+                do {
+                    if let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > 100_000_000 { throw ServerError.status(413) }
+                    let data = try await Task.detached { try Data(contentsOf: file, options: .mappedIfSafe) }.value
+                    try await signedIn.add(data, named: file.lastPathComponent)
+                    // Another app's copy, made for us.
+                    if file.path.contains("/Inbox/") { try? FileManager.default.removeItem(at: file) }
+                } catch {
+                    notAdded.append((file.lastPathComponent, reason(error)))
+                }
+                if let now = adding { adding = (now.done + 1, now.of) }
+                await refresh()
+            }
+            if let now = adding, now.done >= now.of { adding = nil }
+        }
+    }
+
+    /// Answers with what went wrong, if anything did.
+    func change(_ book: Book, to details: BookDetails, cover: Data?) async -> LocalizedStringResource? {
+        do {
+            let server = try signedIn, old = BookDetails(book)
+            if details != old { try await server.change(book.id, to: details, from: old) }
+            if let cover { try await server.setCover(cover, of: book.id) }
+            await refresh()
+            return nil
+        } catch {
+            return reason(error)
+        }
+    }
+
+    /// From the server, and with it from every device.
+    func delete(_ book: Book) async -> LocalizedStringResource? {
+        do {
+            try await signedIn.delete(book.id)
+            removeFile(of: book)
+            saved?.books.removeAll { $0.id == book.id }
+            saved?.lines?[book.id] = nil
+            saved?.bookmarks[book.id] = nil
+            saved?.places[book.id] = nil
+            write()
+            await refresh()
+            return nil
+        } catch {
+            return reason(error)
+        }
+    }
+
+    /// The others in the same series, in their order.
+    func series(of book: Book) -> [Book] {
+        guard let series = book.inSeries else { return [] }
+        return books.filter { $0.id != book.id && $0.inSeries?.name == series.name }.sorted { ($0.inSeries?.number ?? "").localizedStandardCompare($1.inSeries?.number ?? "") == .orderedAscending }
+    }
+
     func removePaperBook(_ book: Book) {
         saved?.paper?.removeAll { $0.id == book.id }
         saved?.lines?[book.id] = nil
@@ -379,6 +454,11 @@ final class Library {
     func reason(_ error: Error) -> LocalizedStringResource {
         switch error {
         case ServerError.status(404): return "Your server can’t do this"
+        case ServerError.status(409): return "It is already in your library"
+        case ServerError.status(413): return "The file is over 100 MB"
+        case ServerError.status(415): return "This kind of file can’t be added"
+        case ServerError.status(422): return "The file can’t be read"
+        case ServerError.status(507): return "There isn’t room for it on your server"
         case ServerError.status(429): return "That was a lot this month. There is more next month"
         case ServerError.signedOut:
             needsLogin = true
@@ -448,6 +528,18 @@ final class Library {
             if Task.isCancelled { return }
             glance.write(cover: cover)
             WidgetCenter.shared.reloadAllTimelines()
+        }
+    }
+
+    /// So a book can be found from the Home Screen.
+    private func tellSpotlight() {
+        let now = books.filter(\.isReadable)
+        guard now != indexed else { return }
+        indexed = now
+        Task {
+            let index = CSSearchableIndex.default()
+            try? await index.deleteAllSearchableItems()
+            if !now.isEmpty { try? await index.indexAppEntities(now.map(BookEntity.init)) }
         }
     }
 

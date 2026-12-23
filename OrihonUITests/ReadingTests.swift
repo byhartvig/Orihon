@@ -402,6 +402,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
     /// A book on paper is held under the camera and its pages turned. Two of them are turned too soon, and shown afterwards.
     @MainActor private func scanBook() async throws {
         func says(_ words: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", words)).firstMatch }
+        press(app.buttons["Add a book"])
         press(app.buttons["Scan a book"])
         XCTAssert(says("Show the front of the book").waitForExistence(timeout: 20))
         try await picture("16-scan-forside")

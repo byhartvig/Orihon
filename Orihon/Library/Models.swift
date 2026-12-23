@@ -22,10 +22,47 @@ nonisolated struct Book: Codable, Identifiable, Hashable, Sendable {
     var originalTitle: String?
     var isLookedUp: Bool?
 
-    /// Everything foliate can open. A pdf isn't.
-    var isReadable: Bool { ["epub", "mobi", "azw3", "fb2", "cbz"].contains(format) }
+    var isPdf: Bool { format == "pdf" }
+    /// Everything foliate or PDFKit can open.
+    var isReadable: Bool { ["epub", "mobi", "azw3", "fb2", "cbz", "pdf"].contains(format) }
     /// A book on paper. It is only known here, by the words underlined in it.
     var isPaper: Bool { format == "paper" }
+
+    /// The server writes "Dune #2".
+    var inSeries: (name: String, number: String)? {
+        guard let series else { return nil }
+        guard let sign = series.range(of: " #", options: .backwards) else { return (series, "") }
+        return (String(series[..<sign.lowerBound]), String(series[sign.upperBound...]))
+    }
+}
+
+/// What can be corrected about a book.
+nonisolated struct BookDetails: Equatable, Sendable {
+    var title: String
+    /// Several are separated by commas.
+    var author: String
+    var series: String
+    var number: String
+    var about: String
+
+    init(_ book: Book) {
+        (title, author, about) = (book.title, book.author, book.about ?? "")
+        (series, number) = (book.inSeries?.name ?? "", book.inSeries?.number ?? "")
+    }
+}
+
+/// The lines and notes of a book as text, to keep or send somewhere else. The same as Bogreol's web page makes.
+nonisolated func notesText(of book: Book, _ lines: [Underline]) -> String {
+    var chapter = "", text = "# \(book.title)\n\n\(book.author)\n"
+    for line in lines {
+        if !line.chapter.isEmpty, line.chapter != chapter {
+            chapter = line.chapter
+            text += "\n## \(chapter)\n"
+        }
+        text += "\n> \(line.text)\n"
+        if !line.note.isEmpty { text += "\n\(line.note)\n" }
+    }
+    return text
 }
 
 /// A collection of books. The server keeps it, so it is the same on every device.

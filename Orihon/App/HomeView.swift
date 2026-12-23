@@ -33,7 +33,7 @@ struct HomeView: View {
                         .navigationDestination(for: Step.self) { step in
                             Group {
                                 switch step {
-                                case .book(let id, _): BookPage(id: id, read: read)
+                                case .book(let id, _): BookPage(id: id, open: { show($0, from: nil, isSpread: space.isSpread) }, read: read)
                                 case .folder(let id): FolderPage(id: id, shown: space.isSpread ? shown?.id : nil, covers: covers) { show($0, from: id, isSpread: space.isSpread) }
                                 }
                             }
@@ -45,7 +45,7 @@ struct HomeView: View {
                     NavigationStack {
                         ZStack {
                             Color.surface.ignoresSafeArea()
-                            if let shown { BookView(book: shown, read: read).id(shown.id) }
+                            if let shown { BookView(book: shown, open: { chosen = $0 }, read: read).id(shown.id) }
                         }
                     }
                     .frame(width: half - gutter(space) - space.safe.trailing)
@@ -68,7 +68,7 @@ struct HomeView: View {
             }
         }
         .background(Color.page)
-        .fullScreenCover(item: $reading) { ReaderView(book: $0) }
+        .fullScreenCover(item: $reading) { book in if book.isPdf { PdfReaderView(book: book) } else { ReaderView(book: book) } }
         .sheet(item: $noted) { noted in
             NoteSheet(book: noted.book, line: noted.line) {
                 self.noted = nil
@@ -76,6 +76,11 @@ struct HomeView: View {
             }
         }
         .onOpenURL(perform: open)
+        .onChange(of: library.wanted, initial: true) {
+            guard let book = library.book(library.wanted) else { return }
+            library.wanted = nil
+            if reading?.id != book.id { show(nil, of: book) }
+        }
     }
 
     /// Half the width of the bend, so nothing sits in it.
@@ -93,9 +98,15 @@ struct HomeView: View {
 
     /// From a widget. The book that is open is put away first, unless it is the one.
     private func open(_ url: URL) {
+        // A book sent here from another app.
+        if url.isFileURL { return library.add([url]) }
         guard let link = Glance.opened(url), let book = library.book(link.book) else { return }
         let line = library.lines(in: book).first { $0.id == link.line }
         if line == nil, reading?.id == book.id { return }
+        show(line, of: book)
+    }
+
+    private func show(_ line: Underline?, of book: Book) {
         Task {
             if reading != nil || noted != nil {
                 (reading, noted) = (nil, nil)
@@ -114,9 +125,10 @@ struct HomeView: View {
 private struct BookPage: View {
     @Environment(Library.self) private var library
     let id: Book.ID
+    let open: (Book.ID) -> Void
     let read: (Book) -> Void
 
     var body: some View {
-        if let book = library.book(id) { BookView(book: book, read: read) }
+        if let book = library.book(id) { BookView(book: book, open: open, read: read) }
     }
 }

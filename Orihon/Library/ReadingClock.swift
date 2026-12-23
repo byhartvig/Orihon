@@ -27,12 +27,14 @@ final class ReadingClock {
     }
 
     /// Only the next page counts as read, not a jump.
-    func turned(to position: ReaderPage.Position) {
+    func turned(to position: ReaderPage.Position) { turned(to: position.fraction, pages: position.pages) }
+
+    func turned(to now: Double, pages: Int) {
         guard last != nil else { return }
         go()
-        let steps = (position.fraction - (fraction ?? position.fraction)) * Double(position.pages)
+        let steps = (now - (fraction ?? now)) * Double(pages)
         if steps > 0, steps < 3 { sitting?.pages += 1 }
-        fraction = position.fraction
+        fraction = now
         if seconds - Double(sitting?.seconds ?? 0) > 60 { send() }
     }
 

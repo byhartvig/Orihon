@@ -3,9 +3,13 @@ import SwiftUI
 struct BookView: View {
     @Environment(Library.self) private var library
     let book: Book
+    let open: (Book.ID) -> Void
     let read: (Book) -> Void
     @State private var isWhole = false
     @State private var isRemoving = false
+    @State private var isDeleting = false
+    @State private var isEditing = false
+    @State private var problem: LocalizedStringResource?
     @State private var opened: Underline?
 
     var body: some View {
@@ -16,10 +20,7 @@ struct BookView: View {
                     Text(book.title).font(.book(29, .title)).lineLimit(4).minimumScaleFactor(0.7).padding(.top, isStarted ? 48 : 30)
                     if let subtitle = book.subtitle { Text(subtitle).font(.book(17)).foregroundStyle(Color.quiet).lineLimit(3).padding(.top, 4) }
                     Text(book.author).font(.app(16)).foregroundStyle(Color.quiet).padding(.top, 6)
-                    Group {
-                        if book.isReadable { ReadButton(book: book) { read(book) } } else if !book.isPaper { Text("PDFs can’t be opened here yet").foregroundStyle(Color.quiet) }
-                    }
-                    .padding(.top, 22)
+                    if book.isReadable { ReadButton(book: book) { read(book) }.padding(.top, 22) }
                     if library.downloads[book.id] == .failed {
                         Text("The book couldn’t be fetched").font(.app(15, .subheadline)).fontWeight(.medium).padding(.top, 12)
                     } else if let state {
@@ -34,6 +35,7 @@ struct BookView: View {
                     }
                 }
                 facts
+                series
                 let lines = library.lines(in: book)
                 if !lines.isEmpty { VStack(alignment: .leading, spacing: 26) { ForEach(lines) { line in
                     Button { opened = line } label: { LineRow(line: line).contentShape(.rect) }.buttonStyle(.plain)
@@ -55,6 +57,12 @@ struct BookView: View {
             Button("Remove", role: .destructive) { library.removePaperBook(book) }
             Button("Cancel", role: .cancel) {}
         } message: { Text("What you have underlined in it is deleted too.") }
+        .alert("Delete “\(book.title)”?", isPresented: $isDeleting) {
+            Button("Delete", role: .destructive) { Task { problem = await library.delete(book) } }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("It is deleted from the server and every device. This can’t be undone.") }
+        .alert("The book wasn’t deleted", isPresented: Binding { problem != nil } set: { if !$0 { problem = nil } }) { Button("OK") {} } message: { if let problem { Text(problem) } }
+        .sheet(isPresented: $isEditing) { EditBookView(book: book) }
     }
 
     private var isStarted: Bool { library.place(in: book)?.isStarted == true }
@@ -65,6 +73,24 @@ struct BookView: View {
         guard place.fraction > 0 else { return nil }
         guard let pages = library.pages(in: book) else { return place.fraction.formatted(.percent.precision(.fractionLength(0)).locale(.app)) }
         return String(localized: "Page \(max(1, Int((place.fraction * Double(pages)).rounded()))) of \(pages)")
+    }
+
+    /// The others in the series, as they follow each other.
+    @ViewBuilder private var series: some View {
+        let others = library.series(of: book)
+        if !others.isEmpty {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("More in the series").font(.app(16, .headline)).fontWeight(.semibold).accessibilityAddTraits(.isHeader)
+                ScrollView(.horizontal) {
+                    HStack(alignment: .top, spacing: 16) {
+                        ForEach(others) { other in
+                            Button { open(other.id) } label: { Cover(book: other).frame(width: 84) }.buttonStyle(CoverButton()).accessibilityLabel(other.title)
+                        }
+                    }
+                }
+                .scrollIndicators(.hidden).scrollClipDisabled()
+            }
+        }
     }
 
     private var facts: some View {
@@ -99,12 +125,16 @@ struct BookView: View {
             } else {
                 let isFinished = library.place(in: book)?.isFinished == true
                 Button(isFinished ? "Mark as unread" : "Mark as finished", systemImage: isFinished ? "book.closed" : "checkmark") { library.setFinished(!isFinished, book) }
+                Button("Edit details", systemImage: "pencil") { isEditing = true }
             }
+            let lines = library.lines(in: book)
+            if !lines.isEmpty { ShareLink("Share notes", item: notesText(of: book, lines), subject: Text(book.title)) }
             if library.onPhone.contains(book.id) {
                 Button("Remove from this phone", systemImage: "iphone.slash") { library.removeFile(of: book) }
             } else if book.isReadable {
                 Button("Keep on this phone", systemImage: "arrow.down.to.line") { Task { await library.fetch(book) } }
             }
+            if !book.isPaper { Section { Button("Delete", systemImage: "trash", role: .destructive) { isDeleting = true } } }
         }
     }
 }

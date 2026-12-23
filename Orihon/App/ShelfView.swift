@@ -1,7 +1,8 @@
 import SwiftUI
 
 struct ShelfView: View {
-    enum Order: String, CaseIterable { case added, title, author }
+    enum Order: String, CaseIterable { case added, title, author, series }
+    enum Shown: String, CaseIterable { case all, unread, reading, finished, onPhone }
 
     @Environment(Library.self) private var library
     /// The book on the other page, marked here.
@@ -12,6 +13,7 @@ struct ShelfView: View {
     let openFolder: (Folder.ID) -> Void
     let read: (Book) -> Void
     @AppStorage("order") private var order = Order.added
+    @AppStorage("shown") private var which = Shown.all
     @State private var search = ""
     @State private var isSearching = false
     @State private var isSigningIn = false
@@ -19,6 +21,7 @@ struct ShelfView: View {
     @State private var isScanning = false
     @State private var isShowingReading = false
     @State private var isMakingFolder = false
+    @State private var isChoosingFiles = false
     private struct Opened: Identifiable { let book: Book; let line: Underline; var id: String { line.id } }
     @State private var opened: Opened?
 
@@ -37,13 +40,13 @@ struct ShelfView: View {
         }
         .background(Color.page)
         .overlay {
-            if books.isEmpty, isSearching || library.current == nil {
+            if books.isEmpty, isSearching || library.current == nil, isSearching || which == .all {
                 if isSearching {
                     ContentUnavailableView.search(text: search)
                 } else if library.isRefreshing {
                     ProgressView()
                 } else {
-                    ContentUnavailableView(library.isOffline ? "The server can’t be reached" : "No books yet", systemImage: library.isOffline ? "wifi.slash" : "books.vertical", description: library.isOffline ? nil : Text("Add them on the server"))
+                    ContentUnavailableView(library.isOffline ? "The server can’t be reached" : "No books yet", systemImage: library.isOffline ? "wifi.slash" : "books.vertical", description: library.isOffline ? nil : Text("Add the first one with +"))
                 }
             }
         }
@@ -54,12 +57,18 @@ struct ShelfView: View {
         .searchToolbarBehavior(.minimize)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) { menu }
-            ToolbarItem(placement: .bottomBar) { Button("Scan a book", systemImage: "text.viewfinder") { isScanning = true } }
+            ToolbarItem(placement: .bottomBar) {
+                Menu("Add a book", systemImage: "plus") {
+                    Button("Choose files", systemImage: "folder") { isChoosingFiles = true }
+                    Button("Scan a book", systemImage: "text.viewfinder") { isScanning = true }
+                }
+            }
             ToolbarSpacer(.flexible, placement: .bottomBar)
             DefaultToolbarItem(kind: .search, placement: .bottomBar)
         }
         .navigationBarTitleDisplayMode(.inline)
         .fullScreenCover(isPresented: $isScanning) { ScanBookView() }
+        .modifier(AddBooks(isChoosing: $isChoosingFiles))
         .sheet(item: $opened) { opened in
             NoteSheet(book: opened.book, line: opened.line) {
                 self.opened = nil
@@ -90,6 +99,7 @@ struct ShelfView: View {
     private var menu: some View {
         Menu("Sort and more", systemImage: "line.3.horizontal.decrease") {
             Picker("Sort by", selection: $order.animation(.smooth)) { ForEach(Order.allCases, id: \.self) { Text($0.name) } }
+            Picker("Show", systemImage: "books.vertical", selection: $which.animation(.smooth)) { ForEach(Shown.allCases, id: \.self) { Text($0.name) } }.pickerStyle(.menu)
             Section {
                 Button("New collection", systemImage: "folder.badge.plus") { isMakingFolder = true }
                 if library.keepsReading { Button("Your reading", systemImage: "calendar") { isShowingReading = true } }
@@ -103,9 +113,14 @@ struct ShelfView: View {
 
     private var heading: some View {
         HStack {
-            Text(order.name).font(.app(18, .headline)).fontWeight(.semibold).contentTransition(.opacity).frame(minHeight: 44).accessibilityAddTraits(.isHeader)
+            Text(which == .all ? order.name : which.name).font(.app(18, .headline)).fontWeight(.semibold).contentTransition(.opacity).frame(minHeight: 44).accessibilityAddTraits(.isHeader)
             Spacer()
-            if library.isOffline || library.needsLogin {
+            if let adding = library.adding {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text(adding.of == 1 ? "Adding" : "Adding \(min(adding.of, adding.done + 1)) of \(adding.of)").font(.app(15, .subheadline)).foregroundStyle(Color.quiet).monospacedDigit()
+                }
+            } else if library.isOffline || library.needsLogin {
                 Button(library.needsLogin ? "Sign in again" : "Offline", systemImage: library.needsLogin ? "person.crop.circle.badge.exclamationmark" : "wifi.slash") {
                     if library.needsLogin { isSigningIn = true } else { Task { await library.refresh() } }
                 }
@@ -129,11 +144,40 @@ struct ShelfView: View {
     /// The book being read has its own place at the top.
     private var books: [Book] {
         let words = search.split(separator: " "), current = isSearching ? nil : library.current?.id
-        let found = library.books.filter { book in book.id != current && words.allSatisfy { "\(book.title) \(book.author) \(book.series ?? "")".localizedStandardContains($0) } }
+        let found = library.books.filter { book in book.id != current && (isSearching || isShown(book)) && words.allSatisfy { "\(book.title) \(book.author) \(book.series ?? "")".localizedStandardContains($0) } }
         switch order {
         case .added: return found
         case .title: return found.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+        case .series:
+            // Those in a series first, then the rest.
+            func name(_ book: Book) -> String { book.inSeries.map { "0 \($0.name) \($0.number)" } ?? "1 \(book.title)" }
+            return found.sorted { name($0).localizedStandardCompare(name($1)) == .orderedAscending }
         case .author: return found.sorted { "\($0.author) \($0.title)".localizedStandardCompare("\($1.author) \($1.title)") == .orderedAscending }
+        }
+    }
+}
+
+private extension ShelfView {
+    func isShown(_ book: Book) -> Bool {
+        let place = library.place(in: book)
+        return switch which {
+        case .all: true
+        case .unread: place?.isStarted != true && place?.isFinished != true
+        case .reading: place?.isStarted == true
+        case .finished: place?.isFinished == true
+        case .onPhone: library.onPhone.contains(book.id)
+        }
+    }
+}
+
+private extension ShelfView.Shown {
+    var name: LocalizedStringKey {
+        switch self {
+        case .all: "All books"
+        case .unread: "Unread"
+        case .reading: "Reading"
+        case .finished: "Finished"
+        case .onPhone: "On this phone"
         }
     }
 }
@@ -144,6 +188,7 @@ private extension ShelfView.Order {
         case .added: "Newest"
         case .title: "Title"
         case .author: "Author"
+        case .series: "Series"
         }
     }
 }

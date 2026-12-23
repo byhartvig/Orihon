@@ -118,7 +118,7 @@ struct ReaderView: View {
         }
         .onAppear(perform: listen)
         .sheet(isPresented: $showsContents) {
-            ContentsView(page: page, bookmarks: library.bookmarks(in: book), lines: library.lines(in: book)) { target, isFound in
+            ContentsView(book: book, page: page, bookmarks: library.bookmarks(in: book), lines: library.lines(in: book)) { target, isFound in
                 showsContents = false
                 mode = .reading
                 jump { if isFound { page.show(target) } else { page.go(to: target) } }
@@ -597,6 +597,7 @@ private struct SearchField: ViewModifier {
 }
 
 private struct ContentsView: View {
+    let book: Book
     let page: ReaderPage
     let bookmarks: [Bookmark]
     let lines: [Underline]
@@ -639,6 +640,7 @@ private struct ContentsView: View {
                         }
                     }
                 }
+                .toolbar { if showsNotes || chapters.isEmpty, !lines.isEmpty, !isSearching { ToolbarItem(placement: .topBarTrailing) { ShareLink(item: notesText(of: book, lines), subject: Text(book.title)) } } }
                 .onChange(of: marks.isEmpty) { if marks.isEmpty { showsNotes = false } }
                 .navigationTitle("Contents").navigationBarTitleDisplayMode(.inline)
                 .modifier(SearchField(words: $words, isShown: page.canBeSearched))

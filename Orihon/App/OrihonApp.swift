@@ -2,7 +2,7 @@ import SwiftUI
 
 @main
 struct OrihonApp: App {
-    @State private var library = Library()
+    @State private var library = Library.shared
     @Environment(\.scenePhase) private var phase
 
     var body: some Scene {
