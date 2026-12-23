@@ -34,6 +34,7 @@ struct ReaderView: View {
     @State private var opened: Opened?
     @State private var isOpenBook = false
     @State private var footnote: ReaderPage.Footnote?
+    @State private var isAtEnd = false
     @State private var aloud = ReadAloud()
     /// The sentence that is read aloud, and when the place was last saved while the phone was locked.
     @State private var spoken: (spot: ReadAloud.Spot, sentence: ReadAloud.Sentence)?
@@ -121,7 +122,7 @@ struct ReaderView: View {
         }
         .onAppear(perform: listen)
         // Whatever lay over the page may have had the keys.
-        .onChange(of: page.isOpen && mode != .look && !showsContents && footnote == nil && opened == nil, initial: true) { _, isAlone in if isAlone { page.webView.becomeFirstResponder() } }
+        .onChange(of: page.isOpen && mode != .look && !showsContents && footnote == nil && opened == nil && !isAtEnd, initial: true) { _, isAlone in if isAlone { page.webView.becomeFirstResponder() } }
         .accessibilityAction(.escape) { if mode == .reading { show(.controls) } else { close() } }
         .accessibilityAction(.magicTap) { if aloud.isOn { aloud.toggle() } else if page.canBeSearched { readAloud() } }
         .onChange(of: page.isOpen) {
@@ -149,6 +150,19 @@ struct ReaderView: View {
             FootnoteSheet(text: note.text) {
                 footnote = nil
                 jump { page.go(to: note.target) }
+            }
+            .modifier(LikePhone(system: system))
+        }
+        .sheet(isPresented: $isAtEnd) {
+            EndView(book: book, next: library.next(after: book)) { next in
+                Task {
+                    guard await library.fetch(next) else { return }
+                    isAtEnd = false
+                    library.wanted = next.id
+                }
+            } close: {
+                isAtEnd = false
+                close()
             }
             .modifier(LikePhone(system: system))
         }
@@ -518,6 +532,12 @@ struct ReaderView: View {
             turnsLeft -= 1
             if turnsLeft < 0 { origin = nil }
             if mode == .controls { show(.reading) }
+        }
+        page.onEnd = {
+            save()
+            if library.place(in: book)?.isFinished != true { library.setFinished(true, book) }
+            aloud.stop()
+            isAtEnd = true
         }
         page.onStep = { if mode == .controls { show(.reading) } }
         page.onNote = { footnote = $0 }

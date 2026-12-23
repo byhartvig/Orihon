@@ -25,16 +25,29 @@ let search = 0, script = 0;
 
 const contents = (items) => (items ?? []).map((i) => ({ id: String(i.id ?? ""), label: i.label?.trim() ?? "", target: i.href ?? "", items: contents(i.subitems) }));
 
+/** Nothing comes after this page. */
+const atLast = () => (view.isFixedLayout ? view.lastLocation?.section?.current === view.book.sections.length - 1 : !!renderer.atEnd && (!renderer.scrolled || renderer.viewSize - renderer.end <= 2));
+
 /** `left` and `right` are sides of the page; `next` and `previous` follow the way the book is read. */
 function turn(way) {
   if (way === "next" || way === "previous") way = (way === "next") === (view.book.dir !== "rtl") ? "right" : "left";
-  if (guide.step((way === "right") === (view.book.dir !== "rtl") ? 1 : -1)) return post("stepped");
+  const isForward = (way === "right") === (view.book.dir !== "rtl");
+  if (guide.step(isForward ? 1 : -1)) return post("stepped");
+  if (isForward && atLast()) return post("ended");
   post("turned");
   return way === "left" ? view.goLeft() : view.goRight();
 }
 
 /** Presses at the sides turn the page; in the middle they show or hide the app's controls. */
 function presses(doc) {
+  // foliate turns the page after the finger, but says nothing when there is none to turn to. Asked before the page goes along.
+  let from = null;
+  doc.addEventListener("touchstart", (e) => (from = e.touches.length === 1 && atLast() ? e.touches[0] : null), { passive: true });
+  doc.addEventListener("touchend", (e) => {
+    if (!from || !doc.getSelection().isCollapsed) return;
+    const dx = e.changedTouches[0].screenX - from.screenX, dy = e.changedTouches[0].screenY - from.screenY;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > 2 * Math.abs(dy) && dx > 0 === (view.book.dir === "rtl")) post("ended");
+  });
   doc.addEventListener("click", (e) => {
     if (e.defaultPrevented || e.target.closest?.("a[href], button, input, audio, video") || !doc.getSelection().isCollapsed) return;
     const frame = doc.defaultView.frameElement;

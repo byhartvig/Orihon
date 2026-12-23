@@ -27,7 +27,7 @@ ANSWER = {
 FOUND = {"books": [{"id": "alice", "more": 13, "places": [
     {"section": 0, "label": "Down the Rabbit-Hole", "before": "The ", "match": "rabbit-hole", "after": " went straight on like a tunnel for some way, and then dipped suddenly down, so suddenly that Alice had not a moment to"},
     {"section": 3, "label": "The Rabbit Sends in a Little Bill", "before": "I almost wish I hadn’t gone down that ", "match": "rabbit-hole", "after": "—and yet—and yet—it’s rather curious, you know, this sort of life! I"}]}], "left": 0}
-SERIES = {"alice": "Alice #1", "dracula": "Gothic #1", "frankenstein": "Gothic #2", "jekyll": "Gothic #3"}
+SERIES = {"alice": "Adventures #1", "moby": "Adventures #2", "dracula": "Gothic #1", "frankenstein": "Gothic #2", "jekyll": "Gothic #3"}
 collections = {"gothic": {"name": "Gothic", "books": ["dracula", "frankenstein", "jekyll", "dorian"]}}
 # The code in books/code.jpg. A real one only works once; this one works for as many phones as there are tests.
 CODE = "only-for-the-test-000001"

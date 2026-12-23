@@ -424,6 +424,12 @@ final class Library {
         return books.filter { $0.id != book.id && $0.inSeries?.name == series.name }.sorted { ($0.inSeries?.number ?? "").localizedStandardCompare($1.inSeries?.number ?? "") == .orderedAscending }
     }
 
+    /// The first after this in its series that hasn't been read.
+    func next(after book: Book) -> Book? {
+        guard let number = book.inSeries?.number, !number.isEmpty else { return nil }
+        return series(of: book).first { ($0.inSeries?.number ?? "").localizedStandardCompare(number) == .orderedDescending && place(in: $0)?.isFinished != true && $0.isReadable }
+    }
+
     func removePaperBook(_ book: Book) {
         saved?.paper?.removeAll { $0.id == book.id }
         saved?.lines?[book.id] = nil

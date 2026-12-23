@@ -65,6 +65,8 @@ final class ReaderPage: NSObject {
     @ObservationIgnored var onMiddle: () -> Void = {}
     @ObservationIgnored var onTurn: () -> Void = {}
     @ObservationIgnored var onJump: () -> Void = {}
+    /// Turned past the last page.
+    @ObservationIgnored var onEnd: () -> Void = {}
     @ObservationIgnored var onUnderline: (Underline) -> Void = { _ in }
     /// The place of the line that was pressed, and whether it is in the left half of the screen.
     @ObservationIgnored var onLine: (String, Bool) -> Void = { _, _ in }
@@ -265,6 +267,7 @@ final class ReaderPage: NSObject {
             Testing.note("turned")
             onTurn()
         case "stepped": onStep()
+        case "ended": onEnd()
         case "jumped": onJump()
         case "note": if let note = value(Footnote.self) { onNote(note) }
         case "script":

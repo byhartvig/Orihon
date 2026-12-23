@@ -136,6 +136,25 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         press(app.buttons["Reading aloud"].exists ? app.buttons["Reading aloud"] : app.buttons["Read aloud"])
         try await Task.sleep(for: .seconds(2))
         try await picture("24b-oplæsning-menu")
+        press(app.buttons["Stop"])
+        try await Task.sleep(for: .seconds(2))
+
+        // From the last chapter past the last page: the next in the series lies ready.
+        if !app.buttons["Contents"].exists { tap(0.5) }
+        press(app.buttons["Contents"])
+        try await Task.sleep(for: .seconds(1))
+        let last = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Evidence'")).firstMatch
+        for _ in 0..<4 where !last.exists || !last.isHittable { app.swipeUp() }
+        press(last)
+        try await Task.sleep(for: .seconds(3))
+        let end = app.staticTexts["The end"].firstMatch
+        for _ in 0..<40 where !end.exists {
+            tap(0.92)
+            try await Task.sleep(for: .seconds(1))
+        }
+        XCTAssert(end.exists, "There is an end after the last page")
+        try await Task.sleep(for: .seconds(1))
+        try await picture("25-slut")
     }
 
     @MainActor func testReading() async throws {

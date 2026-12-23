@@ -240,7 +240,9 @@
     "%lld more in this book" : {},
     "Add a typeface" : {},
     "Your own" : {},
-    "The file isn’t a typeface" : {}
+    "The file isn’t a typeface" : {},
+    "The end" : {},
+    "Next in the series" : {}
   },
   "version" : "1.0"
 }
