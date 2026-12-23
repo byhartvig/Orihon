@@ -134,6 +134,8 @@ function moved({ detail: { reason } }) {
   }
   if (!["anchor", "navigation", "selection"].includes(reason)) kept = view.lastLocation.range ?? kept;
   const { fraction, tocItem, section, location: pages, time, range } = view.lastLocation;
+  // While the screen is being folded or is still being drawn there may be no room for a page. Then this is nowhere.
+  if (![fraction, pages?.current ?? 0, pages?.total ?? 1, time?.section ?? 0, time?.total ?? 0].every(Number.isFinite)) return;
   post("moved", {
     location: firstPlace(view.lastLocation),
     fraction: Math.min(1, fraction || 0),

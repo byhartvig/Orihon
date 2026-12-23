@@ -149,7 +149,9 @@ final class ReaderPage: NSObject {
     fileprivate func received(_ body: Any) {
         guard let body = body as? [String: Any], let type = body["type"] as? String else { return }
         func value<T: Decodable>(_ type: T.Type) -> T? {
-            (try? JSONSerialization.data(withJSONObject: body)).flatMap { try? JSONDecoder().decode(type, from: $0) }
+            // A number that isn't one, such as infinity, would stop the app here rather than fail.
+            guard JSONSerialization.isValidJSONObject(body) else { return nil }
+            return (try? JSONSerialization.data(withJSONObject: body)).flatMap { try? JSONDecoder().decode(type, from: $0) }
         }
         switch type {
         case "ready":
