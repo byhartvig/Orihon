@@ -1,23 +1,30 @@
 #!/bin/bash
 # Runs the test on a simulator, after xcodebuild build-for-testing into build/. Pictures end up in pictures/<device>.
-#   tests/run.sh "iPhone Duo" 27.1
+#   tests/run.sh "iPhone Duo" 27.3
 set -o pipefail
 cd "$(dirname "$0")/.."
-SIMULATOR=$(xcrun simctl list devices available -j | jq -r --arg d "$1" --arg r "iOS-${2/./-}" '.devices | to_entries[] | select(.key | contains($r)) | .value[] | select(.name == $d) | .udid' | head -1)
-[ -n "$SIMULATOR" ] || { echo "No $1 with iOS $2"; exit 1; }
-export SIMULATOR PICTURES="$PWD/pictures/$1"
-mkdir -p "$PICTURES"
 # A Mac has no timeout command, and a simulator can hang.
 limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }
 step() { echo "$(date +%T) $*"; }
+find_phone() { xcrun simctl list devices available -j | jq -r --arg d "$1" --arg r "iOS-${2/./-}" '.devices | to_entries[] | select(.key | contains($r)) | .value[] | select(.name == $d) | .udid' | head -1; }
+SIMULATOR=$(find_phone "$1" "$2")
+if [ -z "$SIMULATOR" ]; then
+  step "Fetching iOS $2"
+  limit 1200 xcodebuild -downloadPlatform iOS -buildVersion "$2" | tail -1
+  SIMULATOR=$(find_phone "$1" "$2")
+  [ -n "$SIMULATOR" ] || SIMULATOR=$(xcrun simctl create "$1" "com.apple.CoreSimulator.SimDeviceType.${1// /-}" "com.apple.CoreSimulator.SimRuntime.iOS-${2/./-}") || exit 1
+fi
+export SIMULATOR PICTURES="$PWD/pictures/$1"
+mkdir -p "$PICTURES"
 step "Starting $1"
 limit 120 xcrun simctl boot "$SIMULATOR"
 python3 -u tests/server.py > "$PICTURES/server.log" 2>&1 &
-# GitHub's Macs only have memory for one simulator, so this one must be gone before the next is started.
-trap 'kill %1; limit 120 xcrun simctl shutdown "$SIMULATOR"; pkill -9 -f launchd_sim; sleep 5' EXIT
-limit 300 xcrun simctl bootstatus "$SIMULATOR" | tail -1
+trap 'kill %1; limit 60 xcrun simctl shutdown "$SIMULATOR"' EXIT
+limit 600 xcrun simctl bootstatus "$SIMULATOR" | tail -1
+# Pictures of an iPhone Duo can be black for the first minutes.
+[ "$1" != "iPhone Duo" ] || sleep 120
 step "Testing"
-limit 960 xcodebuild test-without-building -test-timeouts-enabled YES -maximum-test-execution-time-allowance 900 -project Orihon.xcodeproj -scheme Orihon -destination "id=$SIMULATOR" -derivedDataPath build 2>&1 | tee "$PICTURES/test.log" | grep -E "error:|\*\* |passed|failed|^Pose"
+limit 1560 xcodebuild test-without-building -test-timeouts-enabled YES -maximum-test-execution-time-allowance 1500 -project Orihon.xcodeproj -scheme Orihon -destination "id=$SIMULATOR" -derivedDataPath build 2>&1 | tee "$PICTURES/test.log" | grep -E "error:|\*\* |passed|failed|^Pose"
 result=$?
 step "Done: $result"
 if [ $result != 0 ]; then

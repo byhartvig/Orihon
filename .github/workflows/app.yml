@@ -2,7 +2,7 @@ name: App
 on:
   push:
     branches: [main, "claude/**"]
-    paths-ignore: ["**.md", "tests/probe.sh", ".github/workflows/probe.yml"]
+    paths-ignore: ["**.md"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -10,8 +10,15 @@ concurrency:
   group: app-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  # One job for both phones, since free Macs with this Xcode are few.
   test:
+    name: ${{ matrix.phone }}
+    # GitHub's Macs only have memory for one simulator, so each phone gets its own.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {phone: iPhone Duo, ios: "27.3"}
+          - {phone: iPhone 17, ios: "27.2"}
     runs-on: xcode-27
     timeout-minutes: 75
     env:
@@ -20,19 +27,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build
-        id: build
         run: |
           set -o pipefail
           xcodebuild build-for-testing -project Orihon.xcodeproj -scheme Orihon -destination "generic/platform=iOS Simulator" -derivedDataPath build ARCHS=arm64 2>&1 | tee build.log | grep -E "error:|warning:|\*\* " | sort -u
-      # The pictures are saved after each phone, and each has its own limit: when the whole job runs out of time, GitHub keeps nothing.
-      - name: iPhone 17
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        timeout-minutes: 30
-        run: tests/run.sh "iPhone 17" 27.2
+      # With its own limit, because GitHub keeps no log or pictures when the whole job runs out of time.
+      - name: Test
+        timeout-minutes: 55
+        run: tests/run.sh "${{ matrix.phone }}" ${{ matrix.ios }}
       - uses: actions/upload-artifact@v4
         if: always()
         timeout-minutes: 3
         with:
-          name: iPhone 17
-          path: pictures/iPhone 17
+          name: ${{ matrix.phone }}
+          path: pictures/${{ matrix.phone }}
           if-no-files-found: ignore

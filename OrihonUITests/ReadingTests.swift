@@ -14,8 +14,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         continueAfterFailure = true
         app.launchArguments = ["-AppleLanguages", "(da)", "-AppleLocale", "da_DK"]
         _ = try await call("test/up")
-        canFold = try await Fold.works()
-        print("Pose can be set: \(canFold), \(Fold.angle ?? -1)")
+        canFold = Fold.angle != nil
         if canFold { try await pose(.closed) }
     }
 
