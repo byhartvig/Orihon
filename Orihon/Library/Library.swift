@@ -280,7 +280,10 @@ final class Library {
         setLines(in: book) { lines in
             guard let index = lines.firstIndex(where: { $0.id == id }) else { return }
             var line = lines.remove(at: index)
-            guard !lines.contains(where: { $0.id == place }) else { return }
+            if let here = lines.firstIndex(where: { $0.id == place }) {
+                if lines[here].note.isEmpty { lines[here].note = line.note }
+                return
+            }
             (line.place, line.chapter, line.fraction) = (place, chapter, fraction)
             lines = (lines + [line]).sorted { $0.fraction < $1.fraction }
         }
@@ -422,12 +425,12 @@ final class Library {
         }
     }
 
-    /// What came of the notes from a Kindle: how many are new, and the books that aren't here.
-    var fromKindle: (added: Int, strange: [String])?
+    /// What came of the notes from a Kindle: how many are new, how many aren't at a passage, and the books that aren't here.
+    var fromKindle: (added: Int, alone: Int, strange: [String])?
 
     func keep(_ clippings: [Clipping]) {
         var added = 0, strange: [String] = [], known: [String: Book?] = [:], mine: [Book.ID: [Underline]] = [:]
-        for clipping in clippings {
+        for clipping in clippings where !clipping.text.isEmpty {
             let name = "\(clipping.title) \(clipping.author)", book = known[name] ?? clipping.book(among: books)
             if known.updateValue(book, forKey: name) == nil, book == nil { strange.append(clipping.title) }
             if let book { mine[book.id, default: []].append(Underline(clipping)) }
@@ -435,12 +438,22 @@ final class Library {
         for (id, new) in mine {
             guard let book = book(id) else { continue }
             setLines(in: book) { lines in
-                let here = Set(lines.map(\.text)), fresh = new.filter { !here.contains($0.text) }
-                added += fresh.count
-                lines = (lines + fresh).sorted { $0.fraction < $1.fraction }
+                var here = Dictionary(lines.indices.map { (lines[$0].text, $0) }, uniquingKeysWith: { first, _ in first })
+                for line in new {
+                    if let known = here[line.text] {
+                        // The note may have been written after the passage came here.
+                        guard lines[known].note.isEmpty, !line.note.isEmpty else { continue }
+                        lines[known].note = line.note
+                    } else {
+                        here[line.text] = lines.count
+                        lines.append(line)
+                    }
+                    added += 1
+                }
+                lines = lines.sorted { $0.fraction < $1.fraction }
             }
         }
-        fromKindle = (added, strange)
+        fromKindle = (added, clippings.count { $0.text.isEmpty }, strange)
     }
 
     /// Answers with what went wrong, if anything did.

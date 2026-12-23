@@ -59,8 +59,9 @@ nonisolated enum PdfMargins {
     /// A little picture of the page is enough to see where there is something. `nil` when it is empty.
     private static func look(at page: PDFPage, _ whole: CGRect) -> CGRect? {
         guard whole.width > 0, whole.height > 0, let drawing = page.pageRef else { return whole }
-        let width = 200, scale = CGFloat(width) / whole.width, height = min(800, Int(whole.height * scale))
-        guard height > 4, let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return whole }
+        // One as long as a whole web page is left as it is.
+        let width = 200, scale = CGFloat(width) / whole.width, height = Int(min(10_000, whole.height * scale))
+        guard height > 4, height <= 800, let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return whole }
         context.setFillColor(gray: 1, alpha: 1)
         context.fill(CGRect(x: 0, y: 0, width: width, height: height))
         context.scaleBy(x: scale, y: scale)

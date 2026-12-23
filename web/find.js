@@ -25,8 +25,8 @@ export function* matches(text, query) {
 
 const BLOCKS = "p, div, li, h1, h2, h3, h4, h5, h6, blockquote, dt, dd, td, th, section, article, figure, body";
 
-/** The same in a page of a book. Each has its place as a range. */
-export function* findIn(doc, query) {
+/** The text of a page of a book, the nodes it is in, and where in it each of them begins. */
+function textIn(doc) {
   const walker = doc.createTreeWalker(doc.body ?? doc.documentElement, NodeFilter.SHOW_TEXT, (node) => (node.parentElement?.closest("script, style, title") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT));
   const nodes = [], starts = [];
   let text = "", block = null;
@@ -39,6 +39,12 @@ export function* findIn(doc, query) {
     starts.push(text.length);
     text += node.data;
   }
+  return { text, nodes, starts };
+}
+
+/** The same in a page of a book. Each has its place as a range. */
+export function* findIn(doc, query) {
+  const { text, nodes, starts } = textIn(doc);
   for (const { start, end, ...words } of matches(text, query)) {
     const first = starts.findLastIndex((s) => s <= start), last = starts.findLastIndex((s) => s < end);
     const range = doc.createRange();
@@ -140,42 +146,76 @@ export function lettersOf(text, { before, match, after }) {
 
 const letters = (text) => bare(lower(text)).replace(/[^\p{L}\p{N}]/gu, "");
 
-/** Finds where in the book some passages are, such as those from a Kindle: { index, place, label, fraction } for each that is there. */
-export async function* placesOf(view, texts) {
-  const { sections } = view.book, shares = view.getSectionFractions(), left = new Map(texts.map((text, index) => [index, letters(text)]).filter(([, all]) => all));
+/** How much of a book a Kindle counts as one, and how few letters may begin or end inside a word. */
+const COUNTED = 150, LONG = 12;
+
+/**
+ * Finds where in the book some passages are, such as those from a Kindle: { index, place, label, fraction } for each that is there.
+ * Each is { text, at }, where `at` is how far into the book the Kindle counted. That tells which one it is, when the words are there
+ * more than once.
+ */
+export async function* placesOf(view, passages) {
+  const { sections } = view.book, shares = view.getSectionFractions(), wanted = passages.map(({ text }) => letters(text)), found = passages.map(() => []);
   for (const [section, { createDocument, linear }] of sections.entries()) {
-    if (!left.size) return;
     if (!createDocument || linear === "no") continue;
-    const doc = await sections[section].createDocument(), whole = letters((doc.body ?? doc.documentElement).textContent);
-    for (const [index, all] of left) {
-      const at = whole.indexOf(all);
-      if (at < 0) continue;
+    const { text } = textIn(await sections[section].createDocument()), begins = new Set(), ends = new Set(), before = shares[section] ?? 0, share = (shares[section + 1] ?? 1) - before;
+    let whole = "";
+    for (const [word] of text.matchAll(/[\p{L}\p{N}\p{M}'’\u00ad]+/gu)) {
+      begins.add(whole.length);
+      whole += letters(word);
+      ends.add(whole.length);
+    }
+    for (const [index, all] of wanted.entries()) {
+      // "Ear" isn't in "Tears". Chinese and Japanese have no spaces between the words.
+      const isLoose = all.length >= LONG || /\p{Lo}/u.test(all);
+      for (let at = all ? whole.indexOf(all) : -1; at >= 0; at = whole.indexOf(all, at + 1)) {
+        const isWhole = begins.has(at) && ends.has(at + all.length);
+        if (isWhole || isLoose) found[index].push({ section, at, isWhole, fraction: before + (at / whole.length) * share });
+      }
+    }
+  }
+  const known = found.flatMap((all, index) => (all.length === 1 && passages[index].at ? [{ at: passages[index].at, fraction: all[0].fraction }] : []));
+  const speeds = known.map(({ at, fraction }) => fraction / at).sort((a, b) => a - b), speed = speeds[speeds.length >> 1] || COUNTED / (sections.reduce((sum, { size, linear }) => sum + (linear === "no" ? 0 : (size ?? 0)), 0) || Infinity);
+  const guess = (at) => {
+    const near = known.reduce((best, one) => (Math.abs(one.at - at) < Math.abs(best.at - at) ? one : best), { at: 0, fraction: 0 });
+    return near.fraction + (at - near.at) * speed;
+  };
+  const chosen = found.flatMap((all, index) => {
+    const whole = all.filter((one) => one.isWhole), some = whole.length ? whole : all, near = guess(passages[index].at || 0);
+    return some.length ? [{ index, ...some.reduce((best, one) => (Math.abs(one.fraction - near) < Math.abs(best.fraction - near) ? one : best)) }] : [];
+  });
+  for (const section of new Set(chosen.map((one) => one.section))) {
+    const doc = await sections[section].createDocument();
+    for (const { index, at, fraction } of chosen.filter((one) => one.section === section)) {
       // Another edition may have set the quotation marks or the dashes in another way, so the letters count.
-      const range = lettersIn(doc, at, at + all.length);
-      if (!range) continue;
-      left.delete(index);
-      const before = shares[section] ?? 0, share = (shares[section + 1] ?? 1) - before;
-      yield { index, place: view.getCFI(section, range), label: view.getProgressOf(section, range).tocItem?.label?.trim() ?? "", fraction: before + (at / whole.length) * share };
+      const range = lettersIn(doc, at, at + wanted[index].length, passages[index].text);
+      if (range) yield { index, place: view.getCFI(section, range), label: view.getProgressOf(section, range).tocItem?.label?.trim() ?? "", fraction };
     }
   }
 }
 
-/** The words from one letter to another, when only letters and numbers are counted. */
-function lettersIn(doc, from, to) {
-  const walker = doc.createTreeWalker(doc.body ?? doc.documentElement, NodeFilter.SHOW_TEXT), range = doc.createRange();
+/** The words from one letter to another, when only letters and numbers are counted. The signs at the ends of `passage` come along if they are there. */
+function lettersIn(doc, from, to, passage) {
+  const range = doc.createRange(), [, first, last] = lower(passage.trim()).match(/^([^\p{L}\p{N}]*).*?([^\p{L}\p{N}]*)$/su);
   let count = 0, hasStarted = false;
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+  for (const node of textIn(doc).nodes) {
     const own = letters(node.data).length;
-    if (count + own > from) {
-      let at = 0;
-      for (const c of node.data) {
-        const n = letters(c).length;
-        if (n && !hasStarted && count + n > from) (range.setStart(node, at), (hasStarted = true));
-        at += c.length;
-        count += n;
-        if (n && count >= to) return (range.setEnd(node, at), range);
+    if (count + own <= from) {
+      count += own;
+      continue;
+    }
+    const text = lower(node.data);
+    let at = 0;
+    for (const c of node.data) {
+      const n = letters(c).length;
+      if (n && !hasStarted && count + n > from) {
+        range.setStart(node, first && text.slice(0, at).endsWith(first) ? at - first.length : at);
+        hasStarted = true;
       }
-    } else count += own;
+      at += c.length;
+      count += n;
+      if (n && count >= to) return (range.setEnd(node, last && text.startsWith(last, at) ? at + last.length : at), range);
+    }
   }
   return null;
 }

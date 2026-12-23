@@ -183,6 +183,9 @@ nonisolated extension Underline {
     private static let unplaced = "words:"
     var isPlaced: Bool { !place.hasPrefix(Self.unplaced) }
 
+    /// How far into the book the Kindle counted, until it is found.
+    var counted: Int { Int((fraction * 1e9).rounded()) }
+
     init(_ clipping: Clipping) {
         self.init(place: Self.unplaced + clipping.text, text: clipping.text, before: "", after: "", chapter: "", fraction: Double(clipping.from) / 1e9, madeAt: Date.now.timeIntervalSince1970 * 1000, note: clipping.note)
     }

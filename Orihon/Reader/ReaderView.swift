@@ -591,7 +591,7 @@ struct ReaderView: View {
             Testing.note("moved to \(position.page) of \(position.pages), layout: \(position.byLayout), \(position.location), mode \(mode)")
             // Folding the phone moves the text around, but the reader is still at the same place.
             guard !position.byLayout else { return }
-            clock.turned(to: position)
+            clock.turned(to: position, byHand: !isHandsFree)
             if position.fraction > 0.85 { library.fetchNext(after: book) }
             unsaved = position
             saving?.cancel()

@@ -170,6 +170,7 @@ struct MarkList: View {
     private enum Mark: Identifiable {
         case page(Bookmark), line(Underline)
         var id: String { switch self { case .page(let bookmark): bookmark.id; case .line(let line): line.id } }
+        var isPlaced: Bool { if case .line(let line) = self { line.isPlaced } else { true } }
         var fraction: Double { switch self { case .page(let bookmark): bookmark.fraction; case .line(let line): line.fraction } }
     }
     private var marks: [Mark] { (bookmarks.map(Mark.page) + lines.map(Mark.line)).sorted { $0.fraction < $1.fraction } }
@@ -188,6 +189,8 @@ struct MarkList: View {
                     }
                 }
                 .buttonStyle(.plain).padding(.vertical, 9).contentShape(.rect)
+                // From a Kindle, and not found in this book.
+                .disabled(!mark.isPlaced)
                 .listRowSeparator(.hidden).listRowBackground(Color.clear)
             }
             .onDelete { remove($0.map { marks[$0].id }) }

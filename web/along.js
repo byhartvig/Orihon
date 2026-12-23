@@ -186,6 +186,8 @@ export class Guide {
   #timer = 0;
   #frame = 0;
   #touched = 0;
+  /** When it last turned the page by itself. */
+  #turned = 0;
   #isTurning = false;
   constructor(view) {
     this.#view = view;
@@ -199,9 +201,12 @@ export class Guide {
     this.#touched = performance.now();
     this.#wait();
   }
-  /** How long it takes to read what is lit now, or else the page, in milliseconds. */
+  /** How long it takes to read what is lit now, or else the page, in milliseconds. A page with nothing to light is looked at as a whole. */
+  get #isPage() {
+    return this.kind === "off" || !this.#units.length;
+  }
   #time() {
-    const { doc, index } = this.#content ?? {}, range = this.kind === "off" ? this.#view.lastLocation?.range : this.#units[this.#at]?.range;
+    const { doc, index } = this.#content ?? {}, range = this.#isPage ? this.#view.lastLocation?.range : this.#units[this.#at]?.range;
     if (!doc?.body || !range) return 0;
     const all = doc.body.textContent.length || 1, whole = this.#view.book.sections[index]?.size || all;
     return ((range.toString().length / all) * whole * this.#free.pace * 60_000) / LETTERS;
@@ -215,11 +220,19 @@ export class Guide {
     cancelAnimationFrame(this.#frame);
     if (!this.#free || this.#aloud || !this.#content) return;
     if (this.#view.renderer.scrolled && this.kind === "off") return this.#glide();
-    const go = () => (this.#isHeld ? (this.#timer = setTimeout(go, 1000)) : this.#turn());
-    this.#timer = setTimeout(go, Math.max(this.kind === "off" ? LEAST.page : LEAST.passage, this.#time()));
+    // Only the time the page can be read counts.
+    let left = Math.max(this.#isPage ? LEAST.page : LEAST.passage, this.#time());
+    const go = (passed) => {
+      if (!this.#isHeld) left -= passed;
+      if (left <= 0) return this.#turn();
+      const next = Math.min(left, 500);
+      this.#timer = setTimeout(go, next, next);
+    };
+    go(0);
   }
   #turn() {
     this.#isTurning = true;
+    this.#turned = performance.now();
     this.#free.turn();
     this.#isTurning = false;
   }
@@ -232,10 +245,11 @@ export class Guide {
       const passed = Math.min(100, now - before), here = renderer.containerPosition;
       before = now;
       // A finger has moved it meanwhile.
+      if (Math.abs(here - at) > 2) this.#touched = now;
       if (this.#isHeld || Math.abs(here - at) > 2) return void (at = here);
       const left = renderer.viewSize - renderer.end;
       // foliate only tells of a new place when the page stands still, or when it is asked to turn.
-      if (left > 20 && now - told > 2000) return void ((told = now), renderer.next(1));
+      if (left > 20 && now - told > 2000) return void ((told = this.#turned = now), renderer.next(1));
       if (left > 2) return void (renderer.containerPosition = at += way * speed * passed);
       cancelAnimationFrame(this.#frame);
       this.#timer = setTimeout(() => (this.#isHeld ? this.#wait() : this.#turn()), (renderer.size / speed) * 0.7);
@@ -266,6 +280,8 @@ export class Guide {
   }
   /** The page has been turned or set again. */
   settle() {
+    // Turned by a hand, unless it was done here a moment ago.
+    if (performance.now() - this.#turned > 3000) this.#touched = performance.now();
     this.#settle();
     this.#wait();
   }
@@ -313,6 +329,9 @@ export class Guide {
   async follow(sentence) {
     this.#aloud = sentence;
     if (!sentence) return this.settle();
+    // The voice turns the pages now.
+    clearTimeout(this.#timer);
+    cancelAnimationFrame(this.#frame);
     if (this.#content?.index !== sentence.section) await this.#view.renderer.goTo({ index: sentence.section, anchor: () => 0 });
     if (this.#aloud === sentence) await this.#follow();
   }

@@ -11,9 +11,11 @@ nonisolated struct Clipping: Equatable, Sendable {
     var from: Int
     var to: Int
 
-    /// Each passage. Empty for any other text.
+    private func isAt(_ other: Clipping) -> Bool { title == other.title && from <= other.to && to >= other.from }
+
+    /// Each passage, in the order they were made. A note that isn't at one has no text. Empty for any other text.
     static func read(_ file: String) -> [Clipping] {
-        var all: [Clipping] = []
+        var all: [Clipping] = [], notes: [Clipping] = []
         let text = file.replacing("\r\n", with: "\n").replacing("\u{FEFF}", with: "")
         guard text.contains("\n==========") else { return [] }
         for entry in text.split(separator: #/\n=+(?:\n|$)/#) {
@@ -28,23 +30,32 @@ nonisolated struct Clipping: Equatable, Sendable {
             var own = Clipping(title: named.map { String($0.1) } ?? head.trimmingCharacters(in: .whitespaces), author: named.map { String($0.2) } ?? "", text: passage, from: Int(first) ?? 0, to: Int(last) ?? 0)
             // A long passage may be written as 1234-38.
             if own.to < own.from { own.to = Int(first.dropLast(last.count) + last) ?? own.from }
-            let isSame = { (other: Clipping) in other.title == own.title && other.from <= own.to && other.to >= own.from }
             if isNote(about) {
-                if let line = all.lastIndex(where: isSame) { all[line].note = passage }
+                notes.append(own)
                 continue
             }
             // One that was made longer or shorter is there twice.
             let bare = words(passage)
-            if let again = all.firstIndex(where: { isSame($0) && (words($0.text).contains(bare) || bare.contains(words($0.text))) }) { own.note = all.remove(at: again).note }
+            if let again = all.firstIndex(where: { $0.isAt(own) && (words($0.text).contains(bare) || bare.contains(words($0.text))) }) { all.remove(at: again) }
             all.append(own)
         }
-        return all
+        // A note may be written before its passage gets its last form.
+        var alone: [Clipping] = []
+        for var note in notes {
+            if let line = all.lastIndex(where: { $0.isAt(note) }) {
+                all[line].note = note.text
+            } else {
+                (note.text, note.note) = ("", note.text)
+                alone.append(note)
+            }
+        }
+        return all + alone
     }
 
-    private static let notes: Set = ["note", "notiz", "nota", "notat", "notatet", "anteckning", "notitie", "muistiinpano", "メモ", "笔记", "筆記"]
+    private static let noted: Set = ["note", "notiz", "nota", "notat", "notatet", "anteckning", "notitie", "muistiinpano", "メモ", "笔记", "筆記"]
     /// Said in one of the first words: "Your Note on page 5".
     private static func isNote(_ about: String) -> Bool {
-        words(String(about.prefix { $0 != "|" })).split(separator: " ").prefix(4).contains { word in notes.contains { $0.allSatisfy(\.isASCII) ? word == $0 : word.contains($0) } }
+        words(String(about.prefix { $0 != "|" })).split(separator: " ").prefix(4).contains { word in noted.contains { $0.allSatisfy(\.isASCII) ? word == $0 : word.contains($0) } }
     }
 
     static func words(_ text: String) -> String {

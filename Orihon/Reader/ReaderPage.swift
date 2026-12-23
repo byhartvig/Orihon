@@ -182,7 +182,7 @@ final class ReaderPage: NSObject {
     }
 
     /// Looks for passages that only have their words.
-    func settle(_ lines: [Underline]) { if isOpen, !lines.isEmpty { run("reader.settle(value)", lines.map { ["id": $0.id, "text": $0.text] }) } }
+    func settle(_ lines: [Underline]) { if isOpen, !lines.isEmpty { run("reader.settle(value)", lines.map { ["id": $0.id, "text": $0.text, "at": $0.counted] as [String: Any] }) } }
 
     func wake() {
         Testing.note("wake, open: \(isOpen)")

@@ -337,7 +337,7 @@ window.reader = {
     guide.set(look.guide ?? "off");
   },
   /** The pages turn by themselves. `pace` is how many times longer than foliate's guess the reader takes, and nothing stops it. */
-  handsFree: (pace) => guide?.handsFree(pace ? { pace, turn: () => atLast() || turn("next") } : null),
+  handsFree: (pace) => guide?.handsFree(pace ? { pace, turn: () => (atLast() ? guide.step(1) : turn("next")) } : null),
   /** The book from this page on, as sentences to read aloud. All of it, since nothing here goes on while the app is away. */
   async readAloud() {
     const mine = ++script, from = guide.first();
@@ -408,9 +408,9 @@ window.reader = {
     }
     return parts;
   },
-  /** Finds passages that only have their words: { id, text }. */
+  /** Finds passages that only have their words: { id, text, at }. */
   async settle(lines) {
-    for await (const { index, ...found } of placesOf(view, lines.map(({ text }) => text))) post("settled", { id: lines[index].id, ...found });
+    for await (const { index, ...found } of placesOf(view, lines)) post("settled", { id: lines[index].id, ...found });
   },
   /** The same with words the server found, which only knows about where they are. */
   async showWords(words) {

@@ -12,6 +12,7 @@ final class ReadingClock {
     private var last: Date?
     private var left = Date.distantPast
     private var fraction: Double?
+    private var bits = 0.0
 
     init(book: Book.ID) { (self.book, pace) = (book, Pace(book: book)) }
 
@@ -42,9 +43,10 @@ final class ReadingClock {
     }
 
     /// Only the next page counts as read, not a jump.
-    func turned(to position: ReaderPage.Position) {
+    /// Turned by themselves, the pages tell nothing about the reader.
+    func turned(to position: ReaderPage.Position, byHand: Bool) {
         let read = turned(to: position.fraction, pages: position.pages)
-        pace.turned(position.minutesInBook, at: position.fraction, isRead: read)
+        pace.turned(position.minutesInBook, at: position.fraction, isRead: read && byHand)
     }
 
     /// How long this reader takes for what takes an ordinary one so many minutes.
@@ -56,7 +58,12 @@ final class ReadingClock {
         go()
         let steps = (now - (fraction ?? now)) * Double(pages)
         let isRead = steps > 0 && steps < 3
-        if isRead { sitting?.pages += 1 }
+        // Text that runs down the screen tells of every little bit of the way, and together they make a page.
+        bits = isRead ? bits + min(1, steps) : 0
+        if bits > 0.7 {
+            sitting?.pages += 1
+            bits = max(0, bits - 1)
+        }
         fraction = now
         if seconds - Double(sitting?.seconds ?? 0) > 60 { send() }
         return isRead

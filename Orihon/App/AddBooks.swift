@@ -21,8 +21,13 @@ struct AddBooks: ViewModifier {
             }
             .alert("Notes from your Kindle", isPresented: Binding { library.fromKindle != nil } set: { if !$0 { library.fromKindle = nil } }, presenting: library.fromKindle) { _ in
                 Button("OK") {}
-            } message: { added, strange in
-                strange.isEmpty ? Text("New: \(added)") : Text("New: \(added). Not on the shelf: \(strange.prefix(8).formatted(.list(type: .and).locale(.app)))")
+            } message: { added, alone, strange in
+                let parts = [
+                    String(localized: "New: \(added)"),
+                    alone > 0 ? String(localized: "Without a passage: \(alone)") : nil,
+                    strange.isEmpty ? nil : String(localized: "Not on the shelf: \(strange.prefix(8).formatted(.list(type: .and).locale(.app)))"),
+                ]
+                Text(verbatim: parts.compactMap(\.self).joined(separator: "\n"))
             }
     }
 }
