@@ -77,7 +77,7 @@ def item(i, book):
     metadata = {"title": book["title"], "subtitle": None, "authorName": book["author"], "seriesName": SERIES.get(book["id"], ""), "publisher": publisher, "publishedYear": year, "language": "en", "description": book["description"] if book["id"] in FACTS else None, "genres": genres}
     metadata |= {"lookedUpAt": NOW, "firstPublished": year} | ({"originalTitle": {"hunger": "Sult", "dracula": "The Un-Dead"}[book["id"]]} if book["id"] in ("hunger", "dracula") else {})
     # The one without a cover shows how the app sets a title by itself.
-    cover = None if book["id"] in ("time", "island") else "/cover.jpg"
+    cover = None if book["id"] in ("time", "island", "told") else "/cover.jpg"
     added = NOW - i * DAY if book["id"] in FACTS else NOW + DAY
     return {"id": book["id"], "addedAt": added, "updatedAt": added, "mediaType": "book", "media": {"metadata": metadata, "coverPath": cover, "ebookFormat": {"walden": "pdf", "rabbit": "cbz"}.get(book["id"], "epub"), "size": file.stat().st_size if file.exists() else 412_000}}
 
@@ -148,10 +148,11 @@ class Handler(BaseHTTPRequestHandler):
             collections.clear()
             collections.update(copy.deepcopy(START[2]))
             return self.answer({})
-        # A comic and a book with a map, which only their own test has on the shelf.
+        # A comic, a book with a map and one with sound, which only their own test has on the shelf.
         if path == "/test/comic":
             BOOKS.append({**BOOKS[0], "id": "rabbit", "title": "The Rabbit and the Moon", "author": "Nobody"})
             BOOKS.append({**BOOKS[0], "id": "island", "title": "The Island", "author": "Nobody"})
+            BOOKS.append({**BOOKS[0], "id": "told", "title": "Told aloud", "author": "Nobody"})
             return self.answer({})
         if path in ("/test/down", "/test/up"):
             Handler.down = path == "/test/down"

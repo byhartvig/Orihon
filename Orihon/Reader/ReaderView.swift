@@ -604,7 +604,7 @@ struct ReaderView: View {
 
     private func readAloud() {
         Task {
-            aloud.start(title: book.title, author: book.author, cover: await Covers.shared.image(of: book, from: library))
+            aloud.start(title: book.title, author: book.author, cover: await Covers.shared.image(of: book, from: library), file: Library.file(of: book))
             page.readAloud()
             show(.reading)
         }

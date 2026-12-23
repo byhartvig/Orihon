@@ -80,19 +80,55 @@ export function* sentencesIn(doc, lang = "") {
   }
 }
 
-/** The whole book as sentences, one chapter at a time: { section, sentences: [{ text, lang, isLast, place, fraction }] }. */
+/** In seconds: "0:01:02.5", "62.5s", "62500ms" or "62.5". */
+function seconds(clock) {
+  const [, number, unit] = clock?.trim().match(/^([\d.]+)(h|min|s|ms)$/) ?? [];
+  if (unit) return Number(number) * { h: 3600, min: 60, s: 1, ms: 0.001 }[unit];
+  return clock ? clock.split(":").reduce((sum, part) => sum * 60 + Number(part), 0) : null;
+}
+
+const read = new WeakMap();
+/** What a narrator has read of a chapter: [{ id, src, begin, end }], where `id` is what it is called on the page. Null when nothing has. */
+function narrationOf(book, index) {
+  const { mediaOverlay, id: page } = book.sections[index] ?? {};
+  if (!mediaOverlay || !book.loadText) return null;
+  if (!read.has(mediaOverlay)) read.set(mediaOverlay, (async () => {
+    const doc = new DOMParser().parseFromString((await book.loadText(mediaOverlay.href)) ?? "", "application/xml"), root = "book:/";
+    const target = (node) => new URL(node.getAttribute("src"), root + encodeURI(mediaOverlay.href)), path = ({ pathname }) => decodeURI(pathname).replace(/^\//, "");
+    return [...doc.getElementsByTagNameNS("*", "par")].flatMap((par) => {
+      const [text] = par.getElementsByTagNameNS("*", "text"), [audio] = par.getElementsByTagNameNS("*", "audio");
+      if (!text?.getAttribute("src") || !audio?.getAttribute("src") || path(target(text)) !== page) return [];
+      return [{ id: decodeURIComponent(target(text).hash.slice(1)), src: path(target(audio)), begin: seconds(audio.getAttribute("clipBegin")) ?? 0, end: seconds(audio.getAttribute("clipEnd")) }];
+    });
+  })().catch((e) => (console.warn("The narration of a chapter couldn’t be read", e), [])));
+  return read.get(mediaOverlay);
+}
+
+/** What is said of a chapter, one piece at a time: the sentences, or what the narrator read, each with its `clip` of the sound. */
+async function saidIn(view, index, doc, lang) {
+  const { sections } = view.book;
+  if (!sections.some((s) => s.mediaOverlay)) return [...sentencesIn(doc, lang)];
+  return ((await narrationOf(view.book, index)) ?? []).flatMap(({ id, ...clip }) => {
+    const el = doc.getElementById(id), range = doc.createRange();
+    if (!el) return [];
+    range.selectNodeContents(el);
+    return [{ range, text: tidy(el.textContent), lang: languageOf(el) || lang, isLast: false, clip }];
+  });
+}
+
+/** The whole book as sentences, one chapter at a time: { section, sentences: [{ text, lang, isLast, place, fraction, clip }] }. */
 export async function* sentencesOf(view, from = 0) {
   const { sections } = view.book, shares = view.getSectionFractions(), lang = view.language?.canonical ?? "";
   for (let section = from; section < sections.length; section++) {
     if (!sections[section].createDocument || sections[section].linear === "no") continue;
-    const all = [...sentencesIn(await sections[section].createDocument(), lang)], share = (shares[section + 1] ?? 1) - (shares[section] ?? 0);
+    const all = await saidIn(view, section, await sections[section].createDocument(), lang), share = (shares[section + 1] ?? 1) - (shares[section] ?? 0);
     const length = all.reduce((sum, { text }) => sum + text.length, 0) || 1;
     let before = 0;
-    yield { section, sentences: all.map(({ range, text, lang, isLast }) => {
+    yield { section, sentences: all.map(({ range, text, lang, isLast, clip }) => {
       const fraction = Math.min(1, (shares[section] ?? 0) + (before / length) * share);
       before += text.length;
       range.collapse(true);
-      return { text, lang, isLast, place: view.getCFI(section, range), fraction };
+      return { text, lang, isLast, place: view.getCFI(section, range), fraction, clip };
     }) };
   }
 }
@@ -315,10 +351,10 @@ export class Guide {
     return true;
   }
   /** The first sentence that begins on the page: { section, index }, as in `sentencesOf`. */
-  first() {
+  async first() {
     const { doc, index: section } = this.#content ?? {};
     if (!doc?.body) return null;
-    const shown = this.#isShown(doc), units = this.#all(doc, "sentence");
+    const shown = this.#isShown(doc), units = (await saidIn(this.#view, section, doc)).map(({ range }, index) => ({ range, index })).filter(({ range }) => [...range.getClientRects()].some(shown));
     const begins = units.find(({ range }) => {
       const rect = [...range.getClientRects()].find((r) => r.width > 0 && r.height > 0);
       return rect && shown(rect);
@@ -338,7 +374,11 @@ export class Guide {
   async #follow() {
     const { doc, index } = this.#content ?? {}, now = this.#aloud;
     if (!doc?.body || index !== now.section) return;
-    if (this.#spoken.doc !== doc) this.#spoken = { doc, ranges: [...sentencesIn(doc)].map((s) => s.range) };
+    if (this.#spoken.doc !== doc) {
+      const ranges = (await saidIn(this.#view, index, doc)).map((s) => s.range);
+      if (this.#aloud !== now || this.#content?.doc !== doc) return;
+      this.#spoken = { doc, ranges };
+    }
     const range = this.#spoken.ranges[now.index];
     if (!range) return;
     light(doc, range);

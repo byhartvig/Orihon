@@ -102,6 +102,30 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         press(app.buttons["Close the book"])
         try await Task.sleep(for: .seconds(2))
         goBack()
+        try await Task.sleep(for: .seconds(1))
+
+        // The sound in a book is played, and the page goes along from the first chapter into the second.
+        press(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Told aloud'")).firstMatch)
+        try await Task.sleep(for: .seconds(2))
+        press(app.buttons["Read"].firstMatch)
+        XCTAssert(app.webViews.firstMatch.staticTexts.firstMatch.waitForExistence(timeout: 60))
+        try await Task.sleep(for: .seconds(2))
+        tap(0.5)
+        press(app.buttons["Read aloud"])
+        try await Task.sleep(for: .seconds(6))
+        try await picture("26e-oplæser")
+        var heard = ""
+        for _ in 0..<60 where !heard.hasPrefix("epubcfi(/6/6") {
+            try await Task.sleep(for: .seconds(1))
+            heard = try await place("told")
+        }
+        XCTAssert(heard.hasPrefix("epubcfi(/6/6"), "The narrator has come to the next chapter: \(heard)")
+        try await Task.sleep(for: .seconds(10))
+        if !app.buttons["Close the book"].exists { tap(0.5) }
+        XCTAssert(app.buttons["Read aloud"].waitForExistence(timeout: 5), "It stops at the end of the book")
+        press(app.buttons["Close the book"])
+        try await Task.sleep(for: .seconds(2))
+        goBack()
         signOut()
         _ = try await call("test/forget")
     }

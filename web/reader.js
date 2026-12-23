@@ -340,10 +340,12 @@ window.reader = {
   handsFree: (pace) => guide?.handsFree(pace ? { pace, turn: () => (atLast() ? guide.step(1) : turn("next")) } : null),
   /** The book from this page on, as sentences to read aloud. All of it, since nothing here goes on while the app is away. */
   async readAloud() {
-    const mine = ++script, from = guide.first();
+    const mine = ++script, from = await guide.first();
     if (!from) return;
     for await (const { section, sentences } of sentencesOf(view, from.section)) {
       if (mine !== script) return;
+      // An empty one means that the book is over.
+      if (!sentences.length) continue;
       post("script", { section, sentences, from: section === from.section ? from.index : 0 });
     }
     if (mine === script) post("script", { section: -1, sentences: [], from: 0 });

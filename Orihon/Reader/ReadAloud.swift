@@ -3,11 +3,11 @@ import MediaPlayer
 import Observation
 import SwiftUI
 
-/// Reads a book aloud with the iPhone's own voices, one sentence at a time. The whole text is here from the start, so it goes on while
+/// Reads a book aloud with the iPhone's own voices, one sentence at a time, or with the narrator's when there is sound in the book. The whole text is here from the start, so it goes on while
 /// the phone is locked; the page can't follow then, and is told where it should be when the app is back.
 @Observable
 final class ReadAloud: NSObject {
-    struct Sentence: Decodable { var text, lang, place: String; var fraction: Double; var isLast: Bool }
+    struct Sentence: Decodable { var text, lang, place: String; var fraction: Double; var isLast: Bool; var clip: Narrator.Clip? }
     struct Spot: Equatable { var section: Int; var index: Int }
     enum Ending: Hashable, CaseIterable { case never, chapter, quarter, half, hour }
 
@@ -38,6 +38,10 @@ final class ReadAloud: NSObject {
     @ObservationIgnored private var lastSection: Int?
     @ObservationIgnored private lazy var synthesizer = makeSynthesizer()
     @ObservationIgnored private var watching: [any NSObjectProtocol] = []
+    @ObservationIgnored private var narrator: Narrator?
+    @ObservationIgnored private var narrating: Task<Void, Never>?
+    /// The narrator has come to the end of what is here so far.
+    @ObservationIgnored private var isWaiting = false
 
     override init() {
         let kept = UserDefaults.standard.double(forKey: "speed")
@@ -53,14 +57,14 @@ final class ReadAloud: NSObject {
     // MARK: From the reader
 
     /// The sentences follow, chapter by chapter, with `add`.
-    func start(title: String, author: String, cover: UIImage?) {
+    func start(title: String, author: String, cover: UIImage?, file: URL) {
         Self.speaking?.stop()
         Self.speaking = self
         stop()
         isOn = true
         isPlaying = true
         (lines, now, given, isWhole, said) = ([], 0, -1, false, [:])
-        isHeard = false
+        (isHeard, isWaiting, narrator) = (false, false, Narrator(book: file))
         Task {
             await Sound.shared.readAloud()
             isHeard = true
@@ -90,7 +94,11 @@ final class ReadAloud: NSObject {
         guard isPlaying else { return }
         isPlaying = false
         resuming?.cancel()
-        synthesizer.pauseSpeaking(at: .word)
+        if isNarrated {
+            stopNarrating()
+        } else {
+            synthesizer.pauseSpeaking(at: .word)
+        }
         tellSystem()
     }
 
@@ -100,7 +108,7 @@ final class ReadAloud: NSObject {
         tellSystem()
         resuming = Task {
             await Sound.shared.goOn()
-            if !Task.isCancelled, isPlaying, !synthesizer.continueSpeaking() { again() }
+            if !Task.isCancelled, isPlaying, isNarrated || !synthesizer.continueSpeaking() { again() }
         }
     }
 
@@ -109,7 +117,12 @@ final class ReadAloud: NSObject {
         isOn = false
         isPlaying = false
         said = [:]
-        synthesizer.stopSpeaking(at: .immediate)
+        if isNarrated {
+            stopNarrating()
+        } else {
+            synthesizer.stopSpeaking(at: .immediate)
+        }
+        narrator = nil
         for watcher in watching { NotificationCenter.default.removeObserver(watcher) }
         watching = []
         let commands = MPRemoteCommandCenter.shared()
@@ -138,6 +151,10 @@ final class ReadAloud: NSObject {
     /// Begins the sentence over again, as when the voice is another.
     private func again() {
         guard isOn, !lines.isEmpty else { return }
+        if isNarrated {
+            isWaiting = false
+            return isPlaying ? narrate() : tell(now)
+        }
         said = [:]
         synthesizer.stopSpeaking(at: .immediate)
         given = now - 1
@@ -147,6 +164,13 @@ final class ReadAloud: NSObject {
     /// One sentence is always waiting, so there is no pause between them.
     private func give() {
         guard isPlaying, isHeard else { return }
+        if isNarrated {
+            if isWaiting, lines.indices.contains(now + 1) {
+                (now, isWaiting) = (now + 1, false)
+                narrate()
+            } else if narrating == nil, !isWaiting { narrate() }
+            return
+        }
         while given < now + 1, lines.indices.contains(given + 1) {
             let line = lines[given + 1]
             if let lastSection, line.spot.section != lastSection { return }
@@ -198,6 +222,49 @@ final class ReadAloud: NSObject {
         let best = voices.first?.quality
         voice = voices.first { $0.identifier == kept } ?? voices.first { $0.quality == best && $0.language.lowercased() == wanted }
             ?? AVSpeechSynthesisVoice(language: wanted) ?? voices.first
+    }
+
+    // MARK: The narrator
+
+    private var isNarrated: Bool { lines.first?.sentence.clip != nil }
+
+    private func stopNarrating() {
+        narrating?.cancel()
+        narrating = nil
+        narrator?.pause()
+    }
+
+    /// From where the voice is in this sentence, or from its beginning.
+    private func narrate() {
+        guard let narrator, let clip = lines[now].sentence.clip else { return }
+        tell(now)
+        narrating?.cancel()
+        narrating = Task {
+            do { try await narrator.play(clip, speed: speed) } catch {
+                if !Task.isCancelled { stop() }
+                return
+            }
+            while !Task.isCancelled, !narrator.isPast(clip) { try? await Task.sleep(for: .milliseconds(40)) }
+            if !Task.isCancelled { narrated() }
+        }
+    }
+
+    private func narrated() {
+        if let end, end <= .now { return stop() }
+        var next = now + 1
+        // A phone that was busy may have let more than one go by.
+        while lines.indices.contains(next + 1), let clip = lines[next].sentence.clip, clip.src == lines[now].sentence.clip?.src, clip.end != nil, narrator?.isPast(clip) == true, lines[next + 1].sentence.clip?.src == clip.src { next += 1 }
+        let isHere = lines.indices.contains(next)
+        if let lastSection, !isHere || lines[next].spot.section != lastSection { return stop() }
+        guard isHere else {
+            if isWhole { return stop() }
+            // The rest of the book is still on its way.
+            stopNarrating()
+            isWaiting = true
+            return
+        }
+        now = next
+        narrate()
     }
 
     // MARK: When to stop
