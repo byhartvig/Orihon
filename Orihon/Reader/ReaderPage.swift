@@ -188,7 +188,7 @@ final class ReaderPage: NSObject {
             struct Drawn: Decodable { var place, text, before, after, chapter: String; var fraction: Double }
             guard let drawn = value(Drawn.self) else { return }
             lines.append(drawn.place)
-            onUnderline(Underline(place: drawn.place, text: drawn.text, before: drawn.before, after: drawn.after, chapter: drawn.chapter, fraction: drawn.fraction))
+            onUnderline(Underline(place: drawn.place, text: drawn.text, before: drawn.before, after: drawn.after, chapter: drawn.chapter, fraction: drawn.fraction, madeAt: Date.now.timeIntervalSince1970 * 1000))
         case "line":
             if let place = body["place"] as? String { onLine(place, body["onLeft"] as? Bool ?? true) }
         case "middle": onMiddle()

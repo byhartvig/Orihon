@@ -30,6 +30,9 @@ struct ReaderView: View {
     private struct Opened: Identifiable { let line: Underline; let onLeft: Bool; var id: String { line.id } }
     @State private var opened: Opened?
     @State private var isOpenBook = false
+    /// What is left of ten minutes of reading, from 1 to 0. The ribbon shows it, and nothing else does.
+    @State private var left = 0.0
+    private static let sitting = Testing.sitting ?? 600
     /// Follows the finger on the slider.
     @State private var sliding: Double?
 
@@ -80,6 +83,14 @@ struct ReaderView: View {
         .onChange(of: look) { if mode != .look { page.setLook(look, system) } }
         .onChange(of: system) { page.setLook(look, system) }
         .onChange(of: phase) { if phase == .active { page.wake() } else { save() } }
+        .task(id: left > 0) {
+            while left > 0 {
+                try? await Task.sleep(for: .seconds(4))
+                if Task.isCancelled { return }
+                // Only time spent here counts.
+                if UIApplication.shared.applicationState == .active { left = max(0, left - 4 / Self.sitting) }
+            }
+        }
         .onDisappear(perform: save)
         .onAppear(perform: listen)
         .sheet(isPresented: $showsContents) {
@@ -260,8 +271,8 @@ struct ReaderView: View {
         let x = isBetween ? space.size.width / 2 : space.size.width - frame.right - margin / 2
         return BookmarkRibbon(
             isMarked: !page.marked.isEmpty, isAway: false,
-            tip: max(30, space.safe.top - 8), long: space.safe.top + 80, width: min(14, margin / 2),
-            fraction: page.position?.fraction ?? 0, change: setBookmark
+            tip: max(30, space.safe.top - 8), long: space.safe.top + 80, deep: min(space.safe.top + 190, 290), left: left, width: min(14, margin / 2),
+            fraction: page.position?.fraction ?? 0, change: setBookmark, sit: { left = $0 ? 1 : 0 }
         )
         .position(x: x, y: BookmarkRibbon.size.height / 2)
         .frame(width: space.size.width, height: space.size.height)

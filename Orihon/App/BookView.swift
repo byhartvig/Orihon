@@ -6,6 +6,10 @@ struct BookView: View {
     let read: (Book) -> Void
     @State private var isWhole = false
     @State private var isAddingKey = false
+    @State private var isUnderlining = false
+    @State private var isRemoving = false
+    @State private var opened: Underline?
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         ScrollView {
@@ -16,7 +20,7 @@ struct BookView: View {
                     if let subtitle = book.subtitle { Text(subtitle).font(.book(17)).foregroundStyle(Color.quiet).lineLimit(3).padding(.top, 4) }
                     Text(book.author).font(.app(16)).foregroundStyle(Color.quiet).padding(.top, 6)
                     Group {
-                        if book.isReadable { ReadButton(book: book) { read(book) } } else { Text("PDFs can’t be opened here yet").foregroundStyle(Color.quiet) }
+                        if book.isPaper { Button("Underline") { isUnderlining = true }.buttonStyle(InkButton()) } else if book.isReadable { ReadButton(book: book) { read(book) } } else { Text("PDFs can’t be opened here yet").foregroundStyle(Color.quiet) }
                     }
                     .padding(.top, 22)
                     if library.downloads[book.id] == .failed {
@@ -35,7 +39,9 @@ struct BookView: View {
                 facts
                 if library.isIncomplete(book) { finding }
                 let lines = library.lines(in: book)
-                if !lines.isEmpty { VStack(alignment: .leading, spacing: 26) { ForEach(lines) { LineRow(line: $0) } }.padding(.top, 8) }
+                if !lines.isEmpty { VStack(alignment: .leading, spacing: 26) { ForEach(lines) { line in
+                    Button { opened = line } label: { LineRow(line: line).contentShape(.rect) }.buttonStyle(.plain)
+                } }.padding(.top, 8) }
             }
             .padding(.horizontal, 28).padding(.top, 8).padding(.bottom, 32)
             .frame(maxWidth: 520)
@@ -43,6 +49,20 @@ struct BookView: View {
         }
         .toolbar { ToolbarItem(placement: .topBarTrailing) { menu } }
         .navigationBarTitleDisplayMode(.inline)
+        .fullScreenCover(isPresented: $isUnderlining) { FromPaperView(start: book) }
+        .sheet(item: $opened) { line in
+            NoteSheet(book: book, line: line) {
+                opened = nil
+                library.removeLines([line.id], in: book)
+            }
+        }
+        .alert("Remove the book?", isPresented: $isRemoving) {
+            Button("Remove", role: .destructive) {
+                dismiss()
+                library.removePaperBook(book)
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("What you have underlined in it is deleted too.") }
         .sheet(isPresented: $isAddingKey) { KeyView { library.find(book) } }
         .onChange(of: library.finds[book.id]) { if library.finds[book.id] == .needsKey { isAddingKey = true } }
     }
@@ -83,7 +103,7 @@ struct BookView: View {
             fact("Original title", book.originalTitle)
             fact("Language", book.language.map { Locale.current.localizedString(forIdentifier: $0)?.localizedCapitalized ?? $0 })
             fact("Subjects", book.genres.isEmpty ? nil : book.genres.formatted(.list(type: .and)))
-            fact("File", "\(book.format.uppercased()), \(book.size.formatted(.byteCount(style: .file)))")
+            fact("File", book.isPaper ? nil : "\(book.format.uppercased()), \(book.size.formatted(.byteCount(style: .file)))")
         }
         .font(.app(15, .subheadline))
     }
@@ -100,8 +120,12 @@ struct BookView: View {
 
     private var menu: some View {
         Menu("More", systemImage: "ellipsis") {
-            let isFinished = library.place(in: book)?.isFinished == true
-            Button(isFinished ? "Mark as unread" : "Mark as finished", systemImage: isFinished ? "book.closed" : "checkmark") { library.setFinished(!isFinished, book) }
+            if book.isPaper {
+                Button("Remove the book", systemImage: "trash", role: .destructive) { isRemoving = true }
+            } else {
+                let isFinished = library.place(in: book)?.isFinished == true
+                Button(isFinished ? "Mark as unread" : "Mark as finished", systemImage: isFinished ? "book.closed" : "checkmark") { library.setFinished(!isFinished, book) }
+            }
             if library.onPhone.contains(book.id) {
                 Button("Remove from this phone", systemImage: "iphone.slash") { library.removeFile(of: book) }
             } else if book.isReadable {

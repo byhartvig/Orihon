@@ -18,6 +18,8 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Used to underline words in books on paper. The picture isn’t kept.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Used only when your server is on the same network.</string>
 </dict>

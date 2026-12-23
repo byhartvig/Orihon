@@ -7,7 +7,7 @@ struct Cloth {
     typealias Point = SIMD3<Double>
 
     private static let step = 1.0 / 240
-    private static let count = 36
+    private static let count = 54
     private static let length = 6.0
 
     /// Where it hangs, across.
@@ -16,6 +16,9 @@ struct Cloth {
     var tip: Double
     var long: Double
     var isMarked: Bool
+    /// How much is out when it was pulled all the way for ten minutes, and how much is left of them, from 1 to 0.
+    var deep: Double
+    var left = 0.0
     /// Drawn all the way into the book.
     var isAway = false
 
@@ -29,15 +32,18 @@ struct Cloth {
     private var still = 0
     private var held: Point?
 
-    init(x: Double, tip: Double, long: Double, isMarked: Bool) {
-        (self.x, self.tip, self.long, self.isMarked) = (x, tip, long, isMarked)
+    init(x: Double, tip: Double, long: Double, deep: Double, isMarked: Bool) {
+        (self.x, self.tip, self.long, self.deep, self.isMarked) = (x, tip, long, deep, isMarked)
         out = isMarked ? long : tip
         points = (0...Self.count).map { [x, (isMarked ? long : tip) - Double($0) * Self.length, 0] }
         before = points
         settle()
     }
 
-    private var target: Double { isAway ? -20 : isMarked ? long : tip }
+    private var target: Double {
+        let usual = isMarked ? long : tip
+        return isAway ? -20 : usual + (deep - usual) * left
+    }
     var isAsleep: Bool { still > 60 }
     var isHeld: Bool { held != nil }
 
@@ -45,7 +51,7 @@ struct Cloth {
 
     /// The end follows the finger. Cloth doesn't stretch, so far away it only follows a little.
     mutating func hold(at x: Double, _ y: Double) {
-        let across = x - self.x, distance = max(1, (across * across + y * y).squareRoot()), most = long + 26
+        let across = x - self.x, distance = max(1, (across * across + y * y).squareRoot()), most = deep + 26
         let reach = distance <= most ? distance : most + 26 * (1 - exp(-(distance - most) / 60))
         held = [self.x + across / distance * reach, y / distance * reach, 0]
         wake()
@@ -149,7 +155,7 @@ struct Cloth {
     /// Lets ribbon out of the book, or takes it in.
     private mutating func feed(_ h: Double) {
         if let held {
-            let wanted = max(isMarked ? long : tip, simd_length(held - Point(x, 0, 0)) * 1.01)
+            let wanted = max(target, simd_length(held - Point(x, 0, 0)) * 1.01)
             // Out at once, or the cloth would have to stretch; back in a little slower, so it hangs slack.
             let next = wanted > out ? wanted : out + (wanted - out) * 40 * h
             speed = min(1500, (next - out) / h)

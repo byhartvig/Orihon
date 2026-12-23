@@ -21,6 +21,8 @@ final class Library {
         var bookmarks: [String: [Bookmark]] = [:]
         /// Optional, so what older versions of the app saved can still be read.
         var lines: [String: [Underline]]?
+        /// Books on paper, known only to this phone.
+        var paper: [Book]?
         /// Books the server has already tried to fill in. They aren't suggested again.
         var asked: Set<String>?
     }
@@ -64,9 +66,12 @@ final class Library {
     var isSignedIn: Bool { saved != nil }
     var address: URL? { saved?.address }
     var username: String { saved?.username ?? "" }
-    var books: [Book] { saved?.books ?? [] }
+    var books: [Book] {
+        guard let paper = saved?.paper, !paper.isEmpty else { return saved?.books ?? [] }
+        return ((saved?.books ?? []) + paper).sorted { $0.addedAt > $1.addedAt }
+    }
     var unsentCount: Int { saved?.unsent.count ?? 0 }
-    var hasNotes: Bool { saved.map { $0.bookmarks.values.contains { !$0.isEmpty } || $0.lines?.values.contains { !$0.isEmpty } == true } ?? false }
+    var hasNotes: Bool { saved.map { $0.bookmarks.values.contains { !$0.isEmpty } || $0.lines?.values.contains { !$0.isEmpty } == true || $0.paper?.isEmpty == false } ?? false }
 
     func book(_ id: String?) -> Book? { books.first { $0.id == id } }
     func place(in book: Book) -> Place? { saved?.places[book.id] }
@@ -191,6 +196,27 @@ final class Library {
         write()
     }
 
+    /// One of the reader's own lines, the next one each day. Those drawn today are still remembered.
+    var lineOfTheDay: (book: Book, line: Underline)? {
+        let calendar = Calendar.current, today = calendar.startOfDay(for: calendar.date(byAdding: .day, value: Testing.days, to: .now) ?? .now)
+        let lines = books.flatMap { book in lines(in: book).map { (book: book, line: $0) } }.filter { ($0.line.madeAt ?? 0) < today.timeIntervalSince1970 * 1000 }
+        guard !lines.isEmpty, let day = calendar.ordinality(of: .day, in: .era, for: today) else { return nil }
+        return lines.sorted { ($0.line.madeAt ?? 0) < ($1.line.madeAt ?? 0) }[day % lines.count]
+    }
+
+    func addPaperBook(title: String, author: String) -> Book.ID {
+        let id = "paper:\(UUID().uuidString)", now = Date.now.timeIntervalSince1970 * 1000
+        saved?.paper = (saved?.paper ?? []) + [Book(id: id, title: title, author: author, genres: [], format: "paper", size: 0, addedAt: now, updatedAt: now, hasCover: false)]
+        write()
+        return id
+    }
+
+    func removePaperBook(_ book: Book) {
+        saved?.paper?.removeAll { $0.id == book.id }
+        saved?.lines?[book.id] = nil
+        write()
+    }
+
     // MARK: What the server can find out
 
     func lookUp(of line: Underline, in book: Book) -> Asking? { lookUps["\(book.id) \(line.id)"] }
@@ -202,7 +228,7 @@ final class Library {
         lookUps[name] = .asking
         Task {
             do {
-                let answer = try await server.lookUp((line.text, line.before, line.after), in: book.id, language: Bundle.main.preferredLocalizations.first ?? "en")
+                let answer = try await server.lookUp((line.text, line.before, line.after), in: book, language: Bundle.main.preferredLocalizations.first ?? "en")
                 change(line, in: book) { $0.answer = answer }
                 lookUps[name] = nil
             } catch {
@@ -211,7 +237,7 @@ final class Library {
         }
     }
 
-    func isIncomplete(_ book: Book) -> Bool { book.about == nil || !book.hasCover || book.isLookedUp != true }
+    func isIncomplete(_ book: Book) -> Bool { !book.isPaper && (book.about == nil || !book.hasCover || book.isLookedUp != true) }
     var incomplete: [Book] { books.filter { isIncomplete($0) && saved?.asked?.contains($0.id) != true } }
 
     /// Fills in what one book lacks.

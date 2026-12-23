@@ -66,6 +66,9 @@ class Handler(BaseHTTPRequestHandler):
             folder.mkdir(parents=True, exist_ok=True)
             (folder / pathlib.PurePath(unquote(path)).name).write_bytes(self.rfile.read(int(self.headers["content-length"])))
             return self.answer({})
+        # A page of a book on paper, since the simulator has no camera.
+        if path == "/test/page":
+            return self.answer((HERE / "page.jpg").read_bytes(), kind="image/jpeg")
         body = self.body()
         parts = path.strip("/").split("/")
         # What only the tests use: the state here and playing dead.

@@ -24,6 +24,8 @@ nonisolated struct Book: Codable, Identifiable, Hashable, Sendable {
 
     /// Only epubs can be opened so far.
     var isReadable: Bool { format == "epub" }
+    /// A book on paper. It is only known here, by the words underlined in it.
+    var isPaper: Bool { format == "paper" }
 }
 
 /// Where the reader is in a book. `place` is an epub CFI, the same text Audiobookshelf's other apps save.
@@ -56,7 +58,10 @@ struct Underline: Codable, Identifiable, Equatable {
     var before: String
     var after: String
     var chapter: String
+    /// How far into the book it is. On paper that isn't known, and it is when the line was drawn.
     var fraction: Double
+    /// In milliseconds since 1970.
+    var madeAt: Double?
     var note = ""
     var answer: Answer?
     var id: String { place }

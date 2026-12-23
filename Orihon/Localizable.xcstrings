@@ -61,6 +61,16 @@
         }
       }
     },
+    "Another page": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En anden side"
+          }
+        }
+      }
+    },
     "Appearance": {
       "localizations": {
         "da": {
@@ -211,6 +221,16 @@
         }
       }
     },
+    "Close": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Luk"
+          }
+        }
+      }
+    },
     "Close the book": {
       "localizations": {
         "da": {
@@ -277,6 +297,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Færdig"
+          }
+        }
+      }
+    },
+    "Draw over the words": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stryg over ordene"
           }
         }
       }
@@ -407,6 +437,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tåge"
+          }
+        }
+      }
+    },
+    "From paper": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fra papir"
           }
         }
       }
@@ -561,6 +601,16 @@
         }
       }
     },
+    "New book": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ny bog"
+          }
+        }
+      }
+    },
     "Newest": {
       "localizations": {
         "da": {
@@ -597,6 +647,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ingen bøger endnu"
+          }
+        }
+      }
+    },
+    "No words were found": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jeg fandt ingen ord"
           }
         }
       }
@@ -651,6 +711,16 @@
         }
       }
     },
+    "Open Settings": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Åbn Indstillinger"
+          }
+        }
+      }
+    },
     "Original": {
       "localizations": {
         "da": {
@@ -667,6 +737,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Originaltitel"
+          }
+        }
+      }
+    },
+    "Orihon may not use the camera": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Orihon må ikke bruge kameraet"
           }
         }
       }
@@ -781,12 +861,52 @@
         }
       }
     },
+    "Read for ten minutes": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Læs i ti minutter"
+          }
+        }
+      }
+    },
+    "Remove": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fjern"
+          }
+        }
+      }
+    },
     "Remove from this phone": {
       "localizations": {
         "da": {
           "stringUnit": {
             "state": "translated",
             "value": "Fjern fra telefonen"
+          }
+        }
+      }
+    },
+    "Remove the book": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fjern bogen"
+          }
+        }
+      }
+    },
+    "Remove the book?": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fjern bogen?"
           }
         }
       }
@@ -1011,6 +1131,16 @@
         }
       }
     },
+    "Take the picture": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tag billedet"
+          }
+        }
+      }
+    },
     "That isn’t a web address": {
       "localizations": {
         "da": {
@@ -1091,6 +1221,16 @@
         }
       }
     },
+    "There is no camera": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der er ikke noget kamera"
+          }
+        }
+      }
+    },
     "There was no answer. Try again later": {
       "localizations": {
         "da": {
@@ -1161,6 +1301,16 @@
         }
       }
     },
+    "Underline": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Streg under"
+          }
+        }
+      }
+    },
     "Untitled": {
       "localizations": {
         "da": {
@@ -1187,6 +1337,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tykkelse"
+          }
+        }
+      }
+    },
+    "What you have underlined in it is deleted too.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Det, du har streget under i den, bliver også slettet."
+          }
+        }
+      }
+    },
+    "Which book?": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hvilken bog?"
           }
         }
       }

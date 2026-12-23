@@ -9,6 +9,10 @@
 - `kept` in `web/reader.js` is the place the reader came to. Only turning a page or jumping changes it, never a new look or a press; otherwise the book slips back a little with each look.
 - Whether a bookmark is on the page shown is measured on the page, not by comparing CFIs. Otherwise it also shows on the page next to it.
 - The page is a thing that can be put down: read, it fills the screen; pressed, it lies on a table as a card with the controls around it (`ReaderView`); and beside it lie its other looks, with one wheel for every setting (`LookView`). A new setting is a new word on the wheel, not a new panel. What there is to choose on the shelf is behind its heading.
+- `Orihon/Paper` underlines in books on paper. The picture never leaves the phone and isn't kept, only the words are. A book on paper is a `Book` with the format `paper`, known only to this phone; the server is told its title when something is looked up.
+- Notes are only on this phone, and must not be sent to the server. Keeping them on several devices waits for a way that goes through Apple.
+- Ten minutes of reading is the ribbon pulled all the way out. It has no numbers, no streaks and no messages.
+- `Testing.swift` is all the app knows of the test, and only in debug builds.
 - Underlining has no menu: the line is drawn when the finger is lifted (`PageWebView`, `reader.underline`). What was found out about it has small raised numbers that open the sources, never a list of them (`NoteView`). Open like a book, the note lies on the page across from the line.
 - `look-up`, `find-facts`, `find-description`, `find-cover` and `deepseek-key` under `/api/bogreol/` are extra to Audiobookshelf's API, and the app is the only place they are used from. A server without them answers 404, and one without a key 412, which opens `KeyView`. Nothing is found out before the reader asks for it.
 - The book is set again while a chapter's typeface arrives. Only the last place told of is the right one (`arrived` in `web/reader.js`).

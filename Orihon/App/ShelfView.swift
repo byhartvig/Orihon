@@ -15,11 +15,15 @@ struct ShelfView: View {
     @State private var isSigningIn = false
     @State private var isLeaving = false
     @State private var isAddingKey = false
+    @State private var isUnderlining = false
+    private struct Opened: Identifiable { let book: Book; let line: Underline; var id: String { line.id } }
+    @State private var opened: Opened?
 
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 if !isSearching {
+                    if let (book, line) = library.lineOfTheDay { remembered(book, line).padding(.bottom, 40) }
                     if let current = library.current { CurrentBook(book: current, open: { open(current.id) }, read: { read(current) }).padding(.bottom, 60) }
                     heading.padding(.bottom, 8)
                     finding
@@ -50,6 +54,13 @@ struct ShelfView: View {
         .scrollDismissesKeyboard(.immediately)
         .safeAreaInset(edge: .bottom, spacing: 0) { searching }
         .toolbarVisibility(.hidden, for: .navigationBar)
+        .fullScreenCover(isPresented: $isUnderlining) { FromPaperView() }
+        .sheet(item: $opened) { opened in
+            NoteSheet(book: opened.book, line: opened.line) {
+                self.opened = nil
+                library.removeLines([opened.line.id], in: opened.book)
+            }
+        }
         .sheet(isPresented: $isAddingKey) { KeyView { library.findAll() } }
         .onChange(of: library.stopped) { if library.stopped == .needsKey { isAddingKey = true } }
         .sheet(isPresented: $isSigningIn) { SignInView(again: true) { isSigningIn = false } }
@@ -92,6 +103,18 @@ struct ShelfView: View {
         }
     }
 
+    /// Something the reader once underlined, met again.
+    private func remembered(_ book: Book, _ line: Underline) -> some View {
+        Button { opened = Opened(book: book, line: line) } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(line.text).font(.book(19)).underline(color: .ribbon).lineSpacing(6).lineLimit(4).multilineTextAlignment(.leading)
+                Text(book.title).font(.app(14, .subheadline)).foregroundStyle(Color.quiet).lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+
     /// Only there while the server fills in many books, or when it had to stop.
     @ViewBuilder private var finding: some View {
         Group {
@@ -113,6 +136,8 @@ struct ShelfView: View {
                     .padding(.horizontal, 20).frame(height: 52).glassEffect(.regular, in: .capsule)
             } else {
                 Spacer()
+                Button { isUnderlining = true } label: { Image(systemName: "text.viewfinder").font(.system(size: 19, weight: .medium)).frame(width: 52, height: 52).contentShape(.circle) }
+                    .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .circle).accessibilityLabel("From paper")
             }
             Button {
                 withAnimation(.snappy) { isSearching.toggle() }

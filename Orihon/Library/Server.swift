@@ -98,8 +98,11 @@ actor Server {
     }
 
     /// What can be found out about a passage. Only Bogreol can do this; another server answers 404.
-    func lookUp(_ line: (text: String, before: String, after: String), in book: String, language: String) async throws -> Answer {
-        try JSONDecoder().decode(Answer.self, from: await ask("look-up", ["id": book, "passage": line.text, "before": line.before, "after": line.after, "language": language]))
+    func lookUp(_ line: (text: String, before: String, after: String), in book: Book, language: String) async throws -> Answer {
+        // The server doesn't know the books on paper.
+        let which = book.isPaper ? ["title": book.title, "author": book.author] : ["id": book.id]
+        let question = ["passage": line.text, "before": line.before, "after": line.after, "language": language]
+        return try JSONDecoder().decode(Answer.self, from: await ask("look-up", question.merging(which) { $1 }))
     }
 
     enum Detail: String { case description = "find-description", facts = "find-facts", cover = "find-cover" }

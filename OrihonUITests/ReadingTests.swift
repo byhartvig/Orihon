@@ -30,6 +30,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
     }
 
     @MainActor func testReading() async throws {
+        app.launchEnvironment = ["ORIHON_SITTING": "40", "ORIHON_PAGE": "http://localhost:8377/test/page"]
         app.launch()
 
         // Signing in, with a wrong password first.
@@ -138,6 +139,21 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
             try await pose(.closed)
         }
 
+        // Pulled all the way it hangs far down, and rises while one reads.
+        try await turnTo("0", ribbon)
+        let short = ribbon.frame.height
+        pull(ribbon, 230)
+        try await Task.sleep(for: .seconds(2))
+        let deep = ribbon.frame.height
+        XCTAssertGreaterThan(deep, short + 60, "The ribbon hangs far down")
+        XCTAssertEqual(ribbon.value as? String, "0", "Ten minutes aren't a bookmark")
+        try await picture("10h-ti-minutter")
+        try await Task.sleep(for: .seconds(12))
+        XCTAssertLessThan(ribbon.frame.height, deep - 15, "It is rising")
+        for _ in 0..<20 where ribbon.frame.height > short + 4 { try await Task.sleep(for: .seconds(2)) }
+        XCTAssertEqual(ribbon.frame.height, short, accuracy: 4, "The ten minutes are over")
+        try await turnTo("1", ribbon)
+
         // Holding a word and drawing over the text underlines it, and a press on the line looks it up.
         let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.45))
         from.press(forDuration: 1, thenDragTo: from.withOffset(CGVector(dx: 60, dy: 60)), withVelocity: .slow, thenHoldForDuration: 0.2)
@@ -233,7 +249,11 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         let during = try await place("alice")
         XCTAssertEqual(during, returned)
         app.terminate()
+        app.launchEnvironment["ORIHON_DAYS"] = "1"
         app.launch()
+        // Tomorrow, one of the lines is met again.
+        XCTAssert(app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'serpent'")).firstMatch.waitForExistence(timeout: 10) || app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'serpent'")).firstMatch.exists, "The line of the day")
+        try await picture("14b-dagens-streg")
         XCTAssert(resume.waitForExistence(timeout: 10), "The shelf is there without a server")
         XCTAssert(app.buttons["Offline"].waitForExistence(timeout: 10))
         press(resume)
@@ -253,6 +273,30 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         }
         XCTAssertNotEqual(sent, during, "The page read offline has reached the server")
         try await picture("15-til-sidst")
+
+        // A book on paper: the words are found on the picture of a page, and a finger underlines them.
+        tap(0.5)
+        press(app.buttons["Luk bogen"])
+        press(app.buttons["Fra papir"])
+        XCTAssert(app.staticTexts["Stryg over ordene"].waitForExistence(timeout: 60), "The words on the page are found")
+        try await picture("16-fra-papir")
+        let words = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Dagny'")).firstMatch
+        print("Read from paper: \(words.exists ? words.label : "nothing")")
+        let onPage = app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.42))
+        onPage.press(forDuration: 0.1, thenDragTo: onPage.withOffset(CGVector(dx: 90, dy: 24)), withVelocity: .slow, thenHoldForDuration: 0.1)
+        try await picture("16b-streget")
+        press(app.buttons["Gem"])
+        type("Prøvesider", in: app.textFields["Titel"].firstMatch)
+        try await picture("16c-hvilken-bog")
+        press(app.buttons["Ny bog"])
+        try await Task.sleep(for: .seconds(1))
+        press(app.buttons["Luk"])
+        let paper = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Prøvesider'")).firstMatch
+        XCTAssert(paper.waitForExistence(timeout: 10), "The book on paper is on the shelf")
+        press(paper)
+        try await Task.sleep(for: .seconds(2))
+        try await picture("16d-bog-på-papir")
+        XCTAssert(app.buttons["Streg under"].exists)
     }
 
     // MARK: Helpers
@@ -301,6 +345,13 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
     /// Presses the page itself: near its right side is forward, in the middle is the controls.
     @MainActor private func tap(_ x: Double) {
         app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.45)).tap()
+    }
+
+    /// One page back or forward, until the page with or without the bookmark is there.
+    @MainActor private func turnTo(_ value: String, _ ribbon: XCUIElement) async throws {
+        tap(value == "0" ? 0.92 : 0.08)
+        try await Task.sleep(for: .seconds(2))
+        XCTAssertEqual(ribbon.value as? String, value)
     }
 
     @MainActor private func pull(_ ribbon: XCUIElement, _ distance: Double) {

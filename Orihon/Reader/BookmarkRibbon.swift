@@ -1,25 +1,32 @@
 import SwiftUI
 import UIKit
 
-/// The ribbon at the top of the page. Pulled down it marks the page; pushed up again it doesn't.
+/// The ribbon at the top of the page. Pulled down it marks the page; pushed up again it doesn't. Pulled all the way it hangs far
+/// down, and has risen again after ten minutes of reading.
 struct BookmarkRibbon: UIViewRepresentable {
-    static let size = CGSize(width: 160, height: 250)
+    static let size = CGSize(width: 160, height: 330)
 
     let isMarked: Bool
     let isAway: Bool
     let tip: Double
     let long: Double
+    let deep: Double
+    /// How much is left of the ten minutes, from 1 to 0.
+    let left: Double
     let width: Double
     /// How far into the book the page is. When it changes, a page was turned, and that moves the air.
     let fraction: Double
     let change: (Bool) -> Void
+    /// Starts the ten minutes, or ends them early.
+    let sit: (Bool) -> Void
 
-    func makeUIView(context: Context) -> RibbonView { RibbonView(tip: tip, long: long, isMarked: isMarked) }
+    func makeUIView(context: Context) -> RibbonView { RibbonView(tip: tip, long: long, deep: deep, isMarked: isMarked) }
 
     func updateUIView(_ view: RibbonView, context: Context) {
         view.change = change
+        view.sit = sit
         view.width = width
-        view.update(isMarked: isMarked, isAway: isAway, tip: tip, long: long)
+        view.update(isMarked: isMarked, isAway: isAway, tip: tip, long: long, deep: deep, left: left)
         view.turned(to: fraction)
     }
 
@@ -28,6 +35,7 @@ struct BookmarkRibbon: UIViewRepresentable {
 
 final class RibbonView: UIView {
     var change: (Bool) -> Void = { _ in }
+    var sit: (Bool) -> Void = { _ in }
     var width = 14.0 { didSet { if width != oldValue { setNeedsDisplay() } } }
 
     private var cloth: Cloth
@@ -36,13 +44,15 @@ final class RibbonView: UIView {
     private var isFalling = false
     /// Where the finger went down, and from there to the ribbon's end.
     private var touch: (start: CGPoint, grip: CGVector)?
-    private var isReady = false
+    /// What happens if the finger is lifted now.
+    private enum Will { case nothing, toggle, sit, rise }
+    private var will = Will.nothing
     private let click = UIImpactFeedbackGenerator(style: .medium)
     private let landing = UIImpactFeedbackGenerator(style: .soft)
     private static let picture = UIImage(resource: .cloth)
 
-    init(tip: Double, long: Double, isMarked: Bool) {
-        cloth = Cloth(x: BookmarkRibbon.size.width / 2, tip: tip, long: long, isMarked: isMarked)
+    init(tip: Double, long: Double, deep: Double, isMarked: Bool) {
+        cloth = Cloth(x: BookmarkRibbon.size.width / 2, tip: tip, long: long, deep: deep, isMarked: isMarked)
         super.init(frame: CGRect(origin: .zero, size: BookmarkRibbon.size))
         isOpaque = false
         backgroundColor = .clear
@@ -53,15 +63,25 @@ final class RibbonView: UIView {
         isAccessibilityElement = true
         accessibilityLabel = String(localized: "Bookmark")
         accessibilityTraits = .toggleButton
+        accessibilityCustomActions = [UIAccessibilityCustomAction(name: String(localized: "Read for ten minutes")) { [weak self] _ in
+            self?.finish(.sit)
+            return true
+        }]
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
     // MARK: From the reader
 
-    func update(isMarked: Bool, isAway: Bool, tip: Double, long: Double) {
-        guard touch == nil, (cloth.isMarked, cloth.isAway, cloth.tip, cloth.long) != (isMarked, isAway, tip, long) else { return }
-        (cloth.isMarked, cloth.isAway, cloth.tip, cloth.long) = (isMarked, isAway, tip, long)
+    func update(isMarked: Bool, isAway: Bool, tip: Double, long: Double, deep: Double, left: Double) {
+        guard touch == nil, (cloth.isMarked, cloth.isAway, cloth.tip, cloth.long, cloth.deep, cloth.left) != (isMarked, isAway, tip, long, deep, left) else { return }
+        let isOver = cloth.left > 0 && left == 0
+        (cloth.isMarked, cloth.isAway, cloth.tip, cloth.long, cloth.deep, cloth.left) = (isMarked, isAway, tip, long, deep, left)
+        if isOver {
+            // The ten minutes are over: a small tug, and nothing more.
+            landing.impactOccurred()
+            if !UIAccessibility.isReduceMotionEnabled { cloth.nudge() }
+        }
         move()
     }
 
@@ -126,7 +146,7 @@ final class RibbonView: UIView {
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         guard touch == nil, let start = touches.first?.location(in: self) else { return }
         touch = (start, CGVector(dx: end.x - start.x, dy: end.y - start.y))
-        isReady = false
+        will = .nothing
         click.prepare()
     }
 
@@ -134,25 +154,38 @@ final class RibbonView: UIView {
         guard let touch, let now = touches.first?.location(in: self) else { return }
         guard cloth.isHeld || hypot(now.x - touch.start.x, now.y - touch.start.y) > 4 else { return }
         cloth.hold(at: now.x + touch.grip.dx, max(8, now.y + touch.grip.dy))
-        let pulled = now.y - touch.start.y, isReady = cloth.isMarked ? pulled < -28 : pulled > 44
-        if isReady, !self.isReady { click.impactOccurred() }
-        self.isReady = isReady
+        let pulled = now.y - touch.start.y
+        let will: Will = if pulled > 44, now.y + touch.grip.dy > cloth.deep - 24 { .sit } else if cloth.left > 0 { pulled < -28 ? .rise : .nothing } else if cloth.isMarked ? pulled < -28 : pulled > 44 { .toggle } else { .nothing }
+        // It clicks into place twice on the way down: at the bookmark, and all the way out.
+        if will != self.will, will != .nothing { click.impactOccurred(intensity: will == .sit ? 1 : 0.7) }
+        self.will = will
         run()
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
         guard touch != nil else { return }
         if !cloth.isHeld { cloth.nudge() }
-        release(changes: isReady)
+        release(will)
     }
 
-    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { release(changes: false) }
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { release(.nothing) }
 
-    private func release(changes: Bool) {
+    private func release(_ will: Will) {
         touch = nil
         if cloth.isHeld { cloth.letGo() }
-        if changes { toggle() }
+        finish(will)
         run()
+    }
+
+    private func finish(_ will: Will) {
+        switch will {
+        case .nothing: break
+        case .toggle: toggle()
+        case .sit, .rise:
+            cloth.left = will == .sit ? 1 : 0
+            move()
+            sit(will == .sit)
+        }
     }
 
     private func toggle() {
