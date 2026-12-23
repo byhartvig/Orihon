@@ -128,6 +128,7 @@ final class PdfPaper {
     private(set) var count = 0
     private(set) var contents: [Line] = []
     private(set) var isMissing = false
+    @ObservationIgnored private var isLaidOut = false
     @ObservationIgnored var onTap: () -> Void = {}
 
     /// The last heading at or before this page.
@@ -148,6 +149,14 @@ final class PdfPaper {
         contents = lines(document.outlineRoot, 0, document).enumerated().map { Line(id: $0, label: $1.0, page: $1.1, depth: $1.2) }
         go(to: place ?? Int((fraction * Double(count)).rounded()))
         page = max(1, min(count, place ?? Int((fraction * Double(count)).rounded())))
+        // Before PDFKit has laid the pages out it may begin at the first of them, and that must not count as turning back to it.
+        Task {
+            try? await Task.sleep(for: .milliseconds(200))
+            go(to: page)
+            try? await Task.sleep(for: .milliseconds(200))
+            isLaidOut = true
+            turned()
+        }
     }
 
     private func lines(_ outline: PDFOutline?, _ depth: Int, _ document: PDFDocument) -> [(String, Int, Int)] {
@@ -165,7 +174,7 @@ final class PdfPaper {
     }
 
     func turned() {
-        guard let document = view.document, let shown = view.currentPage else { return }
+        guard isLaidOut, let document = view.document, let shown = view.currentPage else { return }
         let now = document.index(for: shown) + 1
         if now != page { page = now }
     }
