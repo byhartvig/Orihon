@@ -49,12 +49,12 @@ struct ScanBookView: View {
         .onChange(of: isLit) { camera.light(isLit) }
         .onChange(of: desk.taken) { sweep() }
         .onAppear {
-            desk.listen()
+            Task { await Sound.shared.guide() }
             UIApplication.shared.isIdleTimerDisabled = true
         }
         .onDisappear {
             camera.stop()
-            desk.hush()
+            Task { await Sound.shared.hush() }
             UIApplication.shared.isIdleTimerDisabled = false
         }
         .task { await look() }

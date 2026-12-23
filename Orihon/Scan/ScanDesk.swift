@@ -1,4 +1,3 @@
-import AVFoundation
 import NaturalLanguage
 import SwiftUI
 
@@ -17,7 +16,6 @@ final class ScanDesk {
     @ObservationIgnored private var tries = 0
     @ObservationIgnored private var few: Set<String> = []
     @ObservationIgnored private var writing: Task<Void, Never>?
-    @ObservationIgnored private let voice = AVSpeechSynthesizer()
 
     nonisolated private static let folder = URL.applicationSupportDirectory.appending(path: "Orihon/Scan")
     nonisolated private static let bookFile = folder.appending(path: "book.json"), coverFile = folder.appending(path: "cover.jpg")
@@ -91,26 +89,7 @@ final class ScanDesk {
         return "Pages \(first) to \(last) are"
     }
 
-    // MARK: The voice
-
-    private func say(_ words: String) {
-        voice.stopSpeaking(at: .immediate)
-        let words = AVSpeechUtterance(string: words)
-        words.voice = AVSpeechSynthesisVoice(language: "en-US")
-        words.rate = 0.52
-        voice.speak(words)
-    }
-
-    /// It is heard also when the phone is silent, since one is looking at the book. Music only becomes lower.
-    func listen() {
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .voicePrompt, options: [.duckOthers])
-    }
-
-    func hush() {
-        voice.stopSpeaking(at: .immediate)
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-        try? AVAudioSession.sharedInstance().setCategory(.ambient)
-    }
+    private func say(_ words: String) { Task { await Sound.shared.say(words) } }
 
     // MARK: On disk, and off to the shelf
 

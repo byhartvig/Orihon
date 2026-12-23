@@ -28,6 +28,8 @@ final class ReadAloud: NSObject {
     @ObservationIgnored private var now = 0
     @ObservationIgnored private var given = -1
     @ObservationIgnored private var isWhole = false
+    /// The phone's sound is on.
+    @ObservationIgnored private var isHeard = false
     @ObservationIgnored private var said: [ObjectIdentifier: Int] = [:]
     @ObservationIgnored private var end: Date?
     @ObservationIgnored private var lastSection: Int?
@@ -53,9 +55,12 @@ final class ReadAloud: NSObject {
         isOn = true
         isPlaying = true
         (lines, now, given, isWhole, said) = ([], 0, -1, false, [:])
-        let session = AVAudioSession.sharedInstance()
-        try? session.setCategory(.playback, mode: .spokenAudio)
-        try? session.setActive(true)
+        isHeard = false
+        Task {
+            await Sound.shared.readAloud()
+            isHeard = true
+            give()
+        }
         watch()
         var info: [String: Any] = [MPMediaItemPropertyTitle: title, MPMediaItemPropertyArtist: author, MPNowPlayingInfoPropertyPlaybackRate: 1.0]
         if let cover { info[MPMediaItemPropertyArtwork] = Self.artwork(cover) }
@@ -83,9 +88,11 @@ final class ReadAloud: NSObject {
     func play() {
         guard isOn, !isPlaying else { return }
         isPlaying = true
-        try? AVAudioSession.sharedInstance().setActive(true)
-        if !synthesizer.continueSpeaking() { again() }
         tellSystem()
+        Task {
+            await Sound.shared.goOn()
+            if isPlaying, !synthesizer.continueSpeaking() { again() }
+        }
     }
 
     func stop() {
@@ -99,7 +106,7 @@ final class ReadAloud: NSObject {
         let commands = MPRemoteCommandCenter.shared()
         for command in [commands.playCommand, commands.pauseCommand, commands.togglePlayPauseCommand, commands.nextTrackCommand, commands.previousTrackCommand] { command.removeTarget(nil) }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        Task { await Sound.shared.rest() }
         ending = .never
         onSentence(nil)
     }
@@ -130,7 +137,7 @@ final class ReadAloud: NSObject {
 
     /// One sentence is always waiting, so there is no pause between them.
     private func give() {
-        guard isPlaying else { return }
+        guard isPlaying, isHeard else { return }
         while given < now + 1, lines.indices.contains(given + 1) {
             let line = lines[given + 1]
             if let lastSection, line.spot.section != lastSection { return }

@@ -1,4 +1,3 @@
-import AVFoundation
 import SwiftUI
 
 /// The book from the icon lies there when the app opens. It is raised, its cover is turned, and its blank page becomes the app.
@@ -6,7 +5,6 @@ struct Opening: ViewModifier {
     /// From 0 to 1.
     @State private var time = Testing.opening ?? 0
     @State private var isOver = Testing.showsWidgets
-    @State private var sound: AVAudioPlayer?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
@@ -29,18 +27,8 @@ struct Opening: ViewModifier {
             withAnimation(.easeOut(duration: 0.4)) { isOver = true }
             return
         }
-        rustle()
-        withAnimation(.linear(duration: 1.9)) { time = 1 } completion: { (isOver, sound) = (true, nil) }
-    }
-
-    /// Paper, very quietly. It obeys the phone's silent mode, and says nothing at all when something else is playing.
-    private func rustle() {
-        let session = AVAudioSession.sharedInstance()
-        guard !session.isOtherAudioPlaying, let file = Bundle.main.url(forResource: "paper", withExtension: "m4a") else { return }
-        try? session.setCategory(.ambient)
-        sound = try? AVAudioPlayer(contentsOf: file)
-        sound?.volume = 0.4
-        sound?.play()
+        Task { await Sound.shared.rustle() }
+        withAnimation(.linear(duration: 1.9)) { time = 1 } completion: { isOver = true }
     }
 }
 
