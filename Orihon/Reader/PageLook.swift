@@ -126,6 +126,8 @@ struct PageLook: Equatable {
     var typeface = Typeface.book
     var paper = Paper.auto
     var isBold = false
+    /// More air between the letters and the words, which some read better with.
+    var isSpaced = false
     var spacing = Spacing.book
     var margins = Margins.normal
     var edges = Edges.book
@@ -137,7 +139,7 @@ struct PageLook: Equatable {
     func values(_ system: ColorScheme) -> [String: Any] {
         let print = paper.print(system)
         return [
-            "size": size, "font": typeface.css ?? "", "own": typeface == .own ? OwnTypeface.shared.values : [], "bold": isBold, "text": String(format: "#%06x", print.text), "dark": print.isDark,
+            "size": size, "font": typeface.css ?? "", "own": typeface == .own ? OwnTypeface.shared.values : [], "bold": isBold, "spaced": isSpaced, "text": String(format: "#%06x", print.text), "dark": print.isDark,
             "line": ["tight": 1.35, "normal": 1.6, "airy": 1.9][spacing.rawValue] ?? 0,
             "align": ["straight": "justify", "loose": "start"][edges.rawValue] ?? "", "turning": turning.rawValue, "guide": guide.rawValue,
         ]
@@ -172,7 +174,7 @@ struct Theme: Identifiable {
 
 private extension PageLook {
     mutating func set(_ typeface: Typeface, _ paper: Paper, _ size: Int, spacing: Spacing, margins: Margins, edges: Edges) {
-        (self.typeface, self.paper, self.size, isBold, self.spacing, self.margins, self.edges) = (typeface, paper, size, false, spacing, margins, edges)
+        (self.typeface, self.paper, self.size, isBold, isSpaced, self.spacing, self.margins, self.edges) = (typeface, paper, size, false, false, spacing, margins, edges)
     }
 }
 
@@ -181,22 +183,22 @@ extension PageLook: RawRepresentable {
     /// Without this, Swift compares the stored texts, and those needn't be the same for the same look.
     static func == (a: PageLook, b: PageLook) -> Bool {
         (a.size, a.typeface, a.paper, a.isBold, a.spacing) == (b.size, b.typeface, b.paper, b.isBold, b.spacing)
-            && (a.margins, a.edges, a.turning, a.foot) == (b.margins, b.edges, b.turning, b.foot) && a.guide == b.guide
+            && (a.margins, a.edges, a.turning, a.foot) == (b.margins, b.edges, b.turning, b.foot) && (a.guide, a.isSpaced) == (b.guide, b.isSpaced)
     }
 
     private struct Stored: Codable {
         var size: Int, typeface: Typeface, paper: Paper, isBold: Bool, spacing: Spacing, margins: Margins, edges: Edges, turning: Turning, foot: Foot
         /// Optional, so a look kept by an older version can still be read.
-        var guide: Guide?
+        var guide: Guide?, isSpaced: Bool?
     }
 
     init?(rawValue: String) {
         guard let s = try? JSONDecoder().decode(Stored.self, from: Data(rawValue.utf8)) else { return nil }
-        self.init(size: s.size, typeface: s.typeface, paper: s.paper, isBold: s.isBold, spacing: s.spacing, margins: s.margins, edges: s.edges, turning: s.turning, foot: s.foot, guide: s.guide ?? .off)
+        self.init(size: s.size, typeface: s.typeface, paper: s.paper, isBold: s.isBold, isSpaced: s.isSpaced ?? false, spacing: s.spacing, margins: s.margins, edges: s.edges, turning: s.turning, foot: s.foot, guide: s.guide ?? .off)
     }
 
     var rawValue: String {
-        let stored = Stored(size: size, typeface: typeface, paper: paper, isBold: isBold, spacing: spacing, margins: margins, edges: edges, turning: turning, foot: foot, guide: guide)
+        let stored = Stored(size: size, typeface: typeface, paper: paper, isBold: isBold, spacing: spacing, margins: margins, edges: edges, turning: turning, foot: foot, guide: guide, isSpaced: isSpaced)
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         return (try? encoder.encode(stored)).flatMap { String(data: $0, encoding: .utf8) } ?? ""

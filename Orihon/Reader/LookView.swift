@@ -92,6 +92,7 @@ struct LookForm: View {
                     Button("Add a typeface") { isAddingTypeface = true }
                     Picker("Paper", selection: $look.paper) { ForEach(Paper.allCases, id: \.self) { Text($0.name) } }
                     Toggle("Bold text", isOn: $look.isBold)
+                    Toggle("Spaced letters", isOn: $look.isSpaced)
                 }
                 Section {
                     Picker("Guide", selection: $look.guide) {
@@ -198,7 +199,7 @@ private struct PrintedText: UIViewRepresentable {
         for (index, paragraph) in text.enumerated() {
             // A hint of the guide, not the exact line.
             all.append(NSAttributedString(string: (index > 0 ? "\n" : "") + paragraph, attributes: [
-                .font: look.typeface.uiFont(size, isBold: look.isBold), .foregroundColor: UIColor(hex: color).withAlphaComponent(look.guide != .off && index > 0 ? 0.32 : 1), .paragraphStyle: index > 0 ? style : first,
+                .font: look.typeface.uiFont(size, isBold: look.isBold), .foregroundColor: UIColor(hex: color).withAlphaComponent(look.guide != .off && index > 0 ? 0.32 : 1), .paragraphStyle: index > 0 ? style : first, .kern: look.isSpaced ? size * 0.05 : 0,
             ]))
         }
         guard view.text != all else { return }

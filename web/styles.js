@@ -4,11 +4,11 @@ import { DIM } from "./along.js";
 const PARAGRAPHS = "p, li, blockquote, dd";
 
 /**
- * `look` is { size, font, bold, line, align, text, dark, turning, guide }. An empty font or align, and a line of 0, are the book's own.
+ * `look` is { size, font, bold, spaced, line, align, text, dark, turning, guide }. An empty font or align, and a line of 0, are the book's own.
  * `faces` is the @font-face rules for the typefaces. The first sheet goes before the book's, so the book decides when it says
  * something; the second goes after.
  */
-export const styles = (faces, { size, font, bold, line, align, text, dark }) => [
+export const styles = (faces, { size, font, bold, spaced, line, align, text, dark }) => [
   `${faces}
   html { font-family: "Literata", Georgia, serif; line-height: 1.55; } a { color: inherit; }`,
   // --theme-bg-color is what foliate paints behind the text. The paper is the page's, so the book's own is left out.
@@ -18,6 +18,7 @@ export const styles = (faces, { size, font, bold, line, align, text, dark }) => 
   body, body * { color: inherit !important; background-color: transparent !important; }
   ${font ? `html, body, body *:not(pre, code, pre *, code *) { font-family: ${font} !important; }` : ""}
   ${bold ? `${PARAGRAPHS} { font-weight: 600 !important; }` : ""}
+  ${spaced ? `body, body *:not(pre, code, pre *, code *) { letter-spacing: 0.05em !important; word-spacing: 0.14em !important; }` : ""}
   ${line ? `${PARAGRAPHS} { line-height: ${line} !important; }` : ""}
   ${align ? `${PARAGRAPHS} { text-align: ${align}${align === "start" ? "; hyphens: manual !important; -webkit-hyphens: manual" : "; hyphens: auto !important; -webkit-hyphens: auto"} !important; }` : ""}
   ${DIM(text)}`,
