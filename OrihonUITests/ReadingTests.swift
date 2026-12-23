@@ -110,6 +110,14 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         press(app.buttons["Slate"])
         try await Task.sleep(for: .seconds(2))
         try await picture("22d-pdf-mørk")
+        // The words are in the upper part of the page. They get their line as soon as the finger is lifted.
+        tap(0.5)
+        try await Task.sleep(for: .seconds(1))
+        let word = app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.42))
+        word.press(forDuration: 1, thenDragTo: word.withOffset(CGVector(dx: 70, dy: 20)), withVelocity: .slow, thenHoldForDuration: 0.2)
+        try await Task.sleep(for: .seconds(2))
+        try await picture("22e-pdf-understreget")
+        tap(0.5)
         if canFold {
             try await pose(.open)
             try await picture("22c-pdf-åben")

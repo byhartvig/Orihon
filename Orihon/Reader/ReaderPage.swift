@@ -374,32 +374,32 @@ private final class PageWebView: WKWebView {
         }
         return true
     }
+}
 
-    /// Only watches, and never takes a touch from the page.
-    private final class Release: UIGestureRecognizer {
-        private let action: () -> Void
-        private var start: TimeInterval = 0
+/// Tells when a finger that has chosen words is lifted. It only watches, and never takes a touch from the page.
+final class Release: UIGestureRecognizer {
+    private let action: () -> Void
+    private var start: TimeInterval = 0
 
-        init(_ action: @escaping () -> Void) {
-            self.action = action
-            super.init(target: nil, action: nil)
-            (cancelsTouchesInView, delaysTouchesBegan, delaysTouchesEnded) = (false, false, false)
-        }
-
-        override func canPrevent(_ other: UIGestureRecognizer) -> Bool { false }
-        override func canBePrevented(by other: UIGestureRecognizer) -> Bool { false }
-        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) { start = event.timestamp }
-        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
-            state = .failed
-            // A word is only chosen after a while. The page hears about it a moment later.
-            guard event.timestamp - start > 0.3 else { return }
-            Task { [action] in
-                try? await Task.sleep(for: .milliseconds(60))
-                action()
-            }
-        }
-        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { state = .failed }
+    init(_ action: @escaping () -> Void) {
+        self.action = action
+        super.init(target: nil, action: nil)
+        (cancelsTouchesInView, delaysTouchesBegan, delaysTouchesEnded) = (false, false, false)
     }
+
+    override func canPrevent(_ other: UIGestureRecognizer) -> Bool { false }
+    override func canBePrevented(by other: UIGestureRecognizer) -> Bool { false }
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) { start = event.timestamp }
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+        state = .failed
+        // A word is only chosen after a while. The page hears about it a moment later.
+        guard event.timestamp - start > 0.3 else { return }
+        Task { [action] in
+            try? await Task.sleep(for: .milliseconds(60))
+            action()
+        }
+    }
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { state = .failed }
 }
 
 struct ReaderWebView: UIViewRepresentable {

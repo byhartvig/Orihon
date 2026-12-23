@@ -24,6 +24,8 @@ struct PdfReaderView: View {
     @State private var left = 0.0
     @State private var showsMarks = false
     @State private var isAtEnd = false
+    /// The underlined passage that is looked at.
+    @State private var opened: Underline?
 
     init(book: Book) {
         self.book = book
@@ -38,6 +40,7 @@ struct PdfReaderView: View {
         .statusBarHidden(!showsControls)
         .persistentSystemOverlays(showsControls ? .automatic : .hidden)
         .sheet(isPresented: $showsContents) { contents.modifier(LikePhone(system: system)) }
+        .sheet(item: $opened) { line in NoteSheet(book: book, line: line) { remove([line.id]) }.modifier(LikePhone(system: system)) }
         .sheet(isPresented: $isAtEnd) {
             EndView(book: book, next: library.next(after: book)) { next in
                 Task {
@@ -61,9 +64,15 @@ struct PdfReaderView: View {
                 isAtEnd = true
             }
             paper.onTap = { withAnimation(.smooth(duration: 0.3)) { showsControls.toggle() } }
+            paper.onUnderline = { line in
+                library.add(line, in: book)
+                paper.draw(lines)
+            }
+            paper.onLine = { place in opened = lines.first { $0.id == place } }
             let place = library.place(in: book)
             paper.print(on: print)
             paper.open(Library.file(of: book), at: place?.place.flatMap(Int.init), or: place?.fraction ?? 0)
+            paper.draw(lines)
             if paper.count > 0 { library.setPages(paper.count, in: book) }
         }
         .onChange(of: choice) { paper.print(on: print) }
@@ -112,7 +121,7 @@ struct PdfReaderView: View {
                     Menu("Paper", systemImage: "circle.lefthalf.filled") {
                         Picker("Paper", selection: $choice) { ForEach(Paper.allCases, id: \.self) { Text($0.name) } }
                     }
-                    if !paper.contents.isEmpty || !bookmarks.isEmpty { Button("Contents", systemImage: "list.bullet") { showsContents = true } }
+                    if !paper.contents.isEmpty || hasMarks { Button("Contents", systemImage: "list.bullet") { showsContents = true } }
                     Button("Search the book", systemImage: "magnifyingglass") { paper.view.findInteraction.presentFindNavigator(showingReplace: false) }
                 }
             }
@@ -127,6 +136,8 @@ struct PdfReaderView: View {
     private var fraction: Double { paper.count == 0 ? 0 : Double(paper.shown.last ?? 1) / Double(paper.count) }
     private var print: Paper.Print { choice.print(system) }
     private var bookmarks: [Bookmark] { library.bookmarks(in: book) }
+    private var lines: [Underline] { library.lines(in: book) }
+    private var hasMarks: Bool { !bookmarks.isEmpty || !lines.isEmpty }
     private var marked: [String] { paper.shown.map(String.init).filter { number in bookmarks.contains { $0.id == number } } }
 
     /// Between two pages as in a printed book, and otherwise at the right.
@@ -154,9 +165,11 @@ struct PdfReaderView: View {
 
     private var contents: some View {
         NavigationStack {
-            Group { if showsMarks || paper.contents.isEmpty { marks } else { headings } }
+            Group {
+                if showsMarks || paper.contents.isEmpty { MarkList(bookmarks: bookmarks, lines: lines, choose: { open(PdfPlace($0)?.page ?? 1) }, remove: remove) } else { headings }
+            }
                 .toolbar {
-                    if !bookmarks.isEmpty, !paper.contents.isEmpty {
+                    if hasMarks, !paper.contents.isEmpty {
                         ToolbarItem(placement: .principal) {
                             Picker("Show", selection: $showsMarks) {
                                 Text("Chapters").tag(false)
@@ -166,31 +179,18 @@ struct PdfReaderView: View {
                         }
                     }
                 }
-                .onChange(of: bookmarks.isEmpty) { if bookmarks.isEmpty { showsMarks = false } }
+                .toolbar { if showsMarks || paper.contents.isEmpty, !lines.isEmpty { ToolbarItem(placement: .topBarTrailing) { ShareLink(item: notesText(of: book, lines), subject: Text(book.title)) } } }
+                .onChange(of: hasMarks) { if !hasMarks { showsMarks = false } }
                 .navigationTitle("Contents").navigationBarTitleDisplayMode(.inline)
         }
         .presentationDetents([.medium, .large])
     }
 
-    private var marks: some View {
-        List {
-            ForEach(bookmarks) { mark in
-                Button { open(Int(mark.id) ?? 1) } label: {
-                    HStack(alignment: .top, spacing: 16) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            if !mark.text.isEmpty { Text(mark.text).font(.book(17)).lineSpacing(3).lineLimit(2) }
-                            Text("Page \(mark.id)").font(.app(14, .subheadline)).foregroundStyle(Color.quiet)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        Ribbon(height: 32)
-                    }
-                    .contentShape(.rect)
-                }
-                .buttonStyle(.plain).padding(.vertical, 9).listRowSeparator(.hidden).listRowBackground(Color.clear)
-            }
-            .onDelete { library.removeBookmarks($0.map { bookmarks[$0].id }, in: book) }
-        }
-        .listStyle(.plain).onPaper()
+    private func remove(_ ids: [String]) {
+        library.removeBookmarks(ids, in: book)
+        library.removeLines(ids, in: book)
+        if let opened, ids.contains(opened.id) { self.opened = nil }
+        paper.draw(lines)
     }
 
     private func open(_ page: Int) {
@@ -252,9 +252,15 @@ final class PdfPaper {
     /// This page, and how it begins.
     var bookmark: Bookmark {
         let words = view.document?.page(at: page - 1)?.string?.split(whereSeparator: \.isWhitespace).joined(separator: " ") ?? ""
-        return Bookmark(location: "\(page)", fraction: Double(page) / Double(max(1, count)), chapter: "", text: String(words.prefix(140)))
+        return Bookmark(location: "\(page)", fraction: Double(page) / Double(max(1, count)), chapter: String(localized: "Page \(page)"), text: String(words.prefix(140)))
     }
     @ObservationIgnored var onTap: () -> Void = {}
+    /// Words were chosen, and now have a line under them.
+    @ObservationIgnored var onUnderline: (Underline) -> Void = { _ in }
+    /// A line was tapped.
+    @ObservationIgnored var onLine: (String) -> Void = { _ in }
+    /// Whether the finger on the page, or the last there was, has chosen words. Searching also chooses some.
+    @ObservationIgnored var hasChosen = false
     /// Turned past the last page.
     @ObservationIgnored var onEnd: () -> Void = {}
 
@@ -319,6 +325,56 @@ final class PdfPaper {
         }
     }
 
+    // MARK: Lines under the words
+
+    func underline() {
+        guard hasChosen, let selection = view.currentSelection, let sheet = selection.pages.first as? PdfSheet, let text = sheet.string as NSString? else { return }
+        view.clearSelection()
+        let ranges = (0..<selection.numberOfTextRanges(on: sheet)).map { selection.range(at: $0, on: sheet) }.filter { $0.length > 0 && NSMaxRange($0) <= text.length }
+        guard let first = ranges.first else { return }
+        var chosen = ranges.reduce(first, NSUnionRange)
+        let isBlank = { (at: Int) in Unicode.Scalar(text.character(at: at)).map(CharacterSet.whitespacesAndNewlines.contains) ?? false }
+        while chosen.length > 0, isBlank(chosen.location) { chosen = NSRange(location: chosen.location + 1, length: chosen.length - 1) }
+        while chosen.length > 0, isBlank(NSMaxRange(chosen) - 1) { chosen.length -= 1 }
+        guard chosen.length > 0, let document = view.document else { return }
+        let number = document.index(for: sheet) + 1, end = NSMaxRange(chosen), before = max(0, chosen.location - 400)
+        onUnderline(Underline(
+            place: PdfPlace(page: number, letters: chosen).text, text: Self.oneLine(text.substring(with: chosen)),
+            before: Self.oneLine(text.substring(with: NSRange(location: before, length: chosen.location - before))), after: Self.oneLine(text.substring(with: NSRange(location: end, length: min(400, text.length - end)))),
+            chapter: contents.last { $0.page <= number }?.label ?? String(localized: "Page \(number)"), fraction: (Double(number - 1) + Double(chosen.location) / Double(text.length)) / Double(max(1, count)), madeAt: Date.now.timeIntervalSince1970 * 1000
+        ))
+    }
+
+    /// A word divided at the end of a line is whole again.
+    private static func oneLine(_ text: String) -> String {
+        text.replacing(/(\p{L})[-\u{2010}\u{AD}]\s*\n\s*(\p{Ll})/) { $0.1 + $0.2 }.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
+
+    /// `lines` are all there should be now.
+    func draw(_ lines: [Underline]) {
+        guard let document = view.document else { return }
+        let places = Dictionary(grouping: lines.compactMap { PdfPlace($0.place) }.filter { $0.letters != nil }, by: \.page)
+        for number in Set(places.keys).union(drawn) {
+            guard let sheet = document.page(at: number - 1) as? PdfSheet else { continue }
+            sheet.lines.withLock { $0 = (places[number] ?? []).map { place in (place.text, Self.rows(place, on: sheet)) } }
+            view.annotationsChanged(on: sheet)
+        }
+        drawn = Set(places.keys)
+    }
+    @ObservationIgnored private var drawn: Set<Int> = []
+
+    private static func rows(_ place: PdfPlace, on sheet: PDFPage) -> [CGRect] {
+        guard let letters = place.letters, let words = sheet.selection(for: letters) else { return [] }
+        return words.selectionsByLine().map { $0.bounds(for: sheet) }.filter { $0.width > 0.5 && $0.height > 0.5 }
+    }
+
+    /// The line under a finger.
+    func line(at point: CGPoint) -> String? {
+        guard let sheet = view.page(for: point, nearest: false) as? PdfSheet else { return nil }
+        let at = view.convert(point, to: sheet)
+        return sheet.lines.withLock { lines in lines.first { $0.rows.contains { $0.insetBy(dx: -4, dy: -4).contains(at) } }?.place }
+    }
+
     func print(on paper: Paper.Print) {
         PdfSheet.paper.withLock { $0 = (paper.background, paper.isDark) }
         layOut()
@@ -358,6 +414,21 @@ final class PdfPaper {
     }
 }
 
+/// A page counted from 1, and perhaps letters on it: "12" or "12:340-395".
+nonisolated struct PdfPlace {
+    var page: Int
+    var letters: NSRange?
+
+    var text: String { letters.map { "\(page):\($0.location)-\(NSMaxRange($0))" } ?? "\(page)" }
+
+    init(page: Int, letters: NSRange? = nil) { (self.page, self.letters) = (page, letters) }
+    init?(_ text: String) {
+        guard let found = text.wholeMatch(of: /(\d+)(?::(\d+)-(\d+))?/), let page = Int(found.1) else { return nil }
+        self.page = page
+        if let from = found.2.flatMap({ Int($0) }), let to = found.3.flatMap({ Int($0) }), to > from { letters = NSRange(location: from, length: to - from) }
+    }
+}
+
 /// Says that the pages are to be drawn by `PdfSheet`.
 private nonisolated final class PdfSheets: NSObject, PDFDocumentDelegate {
     func classForPage() -> AnyClass { PdfSheet.self }
@@ -366,9 +437,12 @@ private nonisolated final class PdfSheets: NSObject, PDFDocumentDelegate {
 /// A page whose white is the paper it is read on. In the dark, black and white change places. PDFKit draws away from the main thread.
 private nonisolated final class PdfSheet: PDFPage {
     static let paper = Mutex<(color: UInt32, isDark: Bool)>((0xFFFFFF, false))
+    /// What is underlined here: its place, and where its rows are on the page.
+    let lines = Mutex<[(place: String, rows: [CGRect])]>([])
 
     override func draw(with box: PDFDisplayBox, to context: CGContext) {
         let (color, isDark) = Self.paper.withLock { $0 }
+        defer { underline(for: box, in: context, isDark) }
         let area = context.boundingBoxOfClipPath, white = CGColor(red: 1, green: 1, blue: 1, alpha: 1)
         guard color != 0xFFFFFF, !area.isInfinite, !area.isNull else { return super.draw(with: box, to: context) }
         func cover(_ color: CGColor, _ mode: CGBlendMode) {
@@ -385,6 +459,22 @@ private nonisolated final class PdfSheet: PDFPage {
         if isDark { cover(white, .difference) }
         cover(CGColor(red: CGFloat(color >> 16 & 0xFF) / 255, green: CGFloat(color >> 8 & 0xFF) / 255, blue: CGFloat(color & 0xFF) / 255, alpha: 1), isDark ? .screen : .multiply)
     }
+
+    /// The same line as in other books: just under the words, and in the colour of the ribbon.
+    private func underline(for box: PDFDisplayBox, in context: CGContext, _ isDark: Bool) {
+        let rows = lines.withLock { $0.flatMap(\.rows) }
+        guard !rows.isEmpty else { return }
+        context.saveGState()
+        // From the paper's own measures to those of the box that is shown, also when the page is turned.
+        transform(context, for: box)
+        context.setFillColor(isDark ? CGColor(red: 0.898, green: 0.098, blue: 0.114, alpha: 1) : CGColor(red: 0.847, green: 0.031, blue: 0.047, alpha: 1))
+        for row in rows {
+            let thick = max(0.9, row.height * 0.065)
+            context.addPath(CGPath(roundedRect: CGRect(x: row.minX, y: row.minY + row.height * 0.12 - thick, width: row.width, height: thick), cornerWidth: min(thick, row.width) / 2, cornerHeight: thick / 2, transform: nil))
+        }
+        context.fillPath()
+        context.restoreGState()
+    }
 }
 
 final class PdfPageView: PDFView {
@@ -392,6 +482,8 @@ final class PdfPageView: PDFView {
     override var canBecomeFirstResponder: Bool { true }
     override var keyCommands: [UIKeyCommand]? { (super.keyCommands ?? []) + PageKey.commands(#selector(pressed)) }
     @objc private func pressed(_ command: UIKeyCommand) { if let key = PageKey(command) { onKey(key) } }
+    /// Words that are chosen are underlined, without a menu in between.
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool { action == #selector(pressed) }
 }
 
 private struct PdfPages: UIViewRepresentable {
@@ -399,6 +491,7 @@ private struct PdfPages: UIViewRepresentable {
 
     func makeUIView(context: Context) -> PDFView {
         let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tapped))
+        paper.view.addGestureRecognizer(Release { [weak paper] in paper?.underline() })
         tap.delegate = context.coordinator
         paper.view.addGestureRecognizer(tap)
         for way in [UISwipeGestureRecognizer.Direction.left, .right] {
@@ -408,6 +501,7 @@ private struct PdfPages: UIViewRepresentable {
             paper.view.addGestureRecognizer(swipe)
         }
         NotificationCenter.default.addObserver(context.coordinator, selector: #selector(Coordinator.turned), name: .PDFViewPageChanged, object: paper.view)
+        NotificationCenter.default.addObserver(context.coordinator, selector: #selector(Coordinator.chosen), name: .PDFViewSelectionChanged, object: paper.view)
         return paper.view
     }
 
@@ -419,17 +513,20 @@ private struct PdfPages: UIViewRepresentable {
         /// Asked before the finger moves, since the last page may come with it.
         private var wasAtEnd = false
         init(paper: PdfPaper) { self.paper = paper }
-        @objc func tapped() { paper.onTap() }
+        @objc func tapped(_ tap: UITapGestureRecognizer) {
+            if let line = paper.line(at: tap.location(in: paper.view)) { paper.onLine(line) } else { paper.onTap() }
+        }
+        @objc func chosen() { if paper.view.currentSelection != nil { paper.hasChosen = true } }
         @objc func turned() { paper.turned() }
         /// Enlarged, a finger moves the page instead.
         @objc func swiped(_ swipe: UISwipeGestureRecognizer) {
-            guard paper.view.scaleFactor <= paper.view.scaleFactorForSizeToFit * 1.05 else { return }
+            guard !paper.hasChosen, paper.view.scaleFactor <= paper.view.scaleFactorForSizeToFit * 1.05 else { return }
             let isForward = swipe.direction == .left
             // Apple's page view turns by itself, but it can't go past the last page.
             if isForward && paper.isAtEnd ? wasAtEnd : paper.isSpread { paper.turn(isForward ? 1 : -1) }
         }
         func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-            if touch.phase == .began { wasAtEnd = paper.isAtEnd }
+            if touch.phase == .began { (wasAtEnd, paper.hasChosen) = (paper.isAtEnd, false) }
             return true
         }
         func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }

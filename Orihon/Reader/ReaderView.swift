@@ -651,19 +651,13 @@ private struct ContentsView: View {
         return flat(chapters, 0).enumerated().map { Entry(id: $0, chapter: $1.0, depth: $1.1) }
     }
 
-    /// Bookmarks and underlined passages together, in the order of the book.
-    private enum Mark: Identifiable {
-        case page(Bookmark), line(Underline)
-        var id: String { switch self { case .page(let bookmark): bookmark.id; case .line(let line): line.id } }
-        var fraction: Double { switch self { case .page(let bookmark): bookmark.fraction; case .line(let line): line.fraction } }
-    }
-    private var marks: [Mark] { (bookmarks.map(Mark.page) + lines.map(Mark.line)).sorted { $0.fraction < $1.fraction } }
+    private var hasMarks: Bool { !bookmarks.isEmpty || !lines.isEmpty }
 
     var body: some View {
         NavigationStack {
-            Group { if isSearching { found } else if showsNotes || chapters.isEmpty { notes } else { all } }
+            Group { if isSearching { found } else if showsNotes || chapters.isEmpty { MarkList(bookmarks: bookmarks, lines: lines, choose: { choose($0, false) }, remove: remove) } else { all } }
                 .toolbar {
-                    if !marks.isEmpty, !chapters.isEmpty, !isSearching {
+                    if hasMarks, !chapters.isEmpty, !isSearching {
                         ToolbarItem(placement: .principal) {
                             Picker("Show", selection: $showsNotes) {
                                 Text("Chapters").tag(false)
@@ -674,7 +668,7 @@ private struct ContentsView: View {
                     }
                 }
                 .toolbar { if showsNotes || chapters.isEmpty, !lines.isEmpty, !isSearching { ToolbarItem(placement: .topBarTrailing) { ShareLink(item: notesText(of: book, lines), subject: Text(book.title)) } } }
-                .onChange(of: marks.isEmpty) { if marks.isEmpty { showsNotes = false } }
+                .onChange(of: hasMarks) { if !hasMarks { showsNotes = false } }
                 .navigationTitle("Contents").navigationBarTitleDisplayMode(.inline)
                 .modifier(SearchField(words: $words, isShown: page.canBeSearched))
                 .task(id: wanted) {
@@ -704,27 +698,6 @@ private struct ContentsView: View {
         .overlay {
             if page.found.chapters.isEmpty { if page.found.isDone, page.found.words == wanted { ContentUnavailableView.search(text: wanted) } else { ProgressView() } }
         }
-    }
-
-    private var notes: some View {
-        List {
-            ForEach(marks) { mark in
-                Button { choose(mark.id, false) } label: {
-                    switch mark {
-                    case .line(let line): LineRow(line: line)
-                    case .page(let bookmark):
-                        HStack(alignment: .top, spacing: 16) {
-                            Text(bookmark.text.isEmpty ? bookmark.chapter : bookmark.text).font(.book(17)).lineSpacing(3).lineLimit(2).foregroundStyle(Color.quiet).frame(maxWidth: .infinity, alignment: .leading)
-                            Ribbon(height: 32)
-                        }
-                    }
-                }
-                .buttonStyle(.plain).padding(.vertical, 9).contentShape(.rect)
-                .listRowSeparator(.hidden).listRowBackground(Color.clear)
-            }
-            .onDelete { remove($0.map { marks[$0].id }) }
-        }
-        .listStyle(.plain).onPaper()
     }
 
     private var all: some View {

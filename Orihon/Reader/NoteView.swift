@@ -142,6 +142,42 @@ struct FootnoteSheet: View {
     }
 }
 
+/// Bookmarks and underlined passages together, in the order of the book.
+struct MarkList: View {
+    let bookmarks: [Bookmark]
+    let lines: [Underline]
+    let choose: (String) -> Void
+    let remove: ([String]) -> Void
+
+    private enum Mark: Identifiable {
+        case page(Bookmark), line(Underline)
+        var id: String { switch self { case .page(let bookmark): bookmark.id; case .line(let line): line.id } }
+        var fraction: Double { switch self { case .page(let bookmark): bookmark.fraction; case .line(let line): line.fraction } }
+    }
+    private var marks: [Mark] { (bookmarks.map(Mark.page) + lines.map(Mark.line)).sorted { $0.fraction < $1.fraction } }
+
+    var body: some View {
+        List {
+            ForEach(marks) { mark in
+                Button { choose(mark.id) } label: {
+                    switch mark {
+                    case .line(let line): LineRow(line: line)
+                    case .page(let bookmark):
+                        HStack(alignment: .top, spacing: 16) {
+                            Text(bookmark.text.isEmpty ? bookmark.chapter : bookmark.text).font(.book(17)).lineSpacing(3).lineLimit(2).foregroundStyle(Color.quiet).frame(maxWidth: .infinity, alignment: .leading)
+                            Ribbon(height: 32)
+                        }
+                    }
+                }
+                .buttonStyle(.plain).padding(.vertical, 9).contentShape(.rect)
+                .listRowSeparator(.hidden).listRowBackground(Color.clear)
+            }
+            .onDelete { remove($0.map { marks[$0].id }) }
+        }
+        .listStyle(.plain).onPaper()
+    }
+}
+
 /// An underlined passage in a list of them, with what was written or found below.
 struct LineRow: View {
     let line: Underline
