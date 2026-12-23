@@ -52,7 +52,14 @@ struct ShelfView: View {
                 } else if library.isRefreshing {
                     ProgressView()
                 } else {
-                    ContentUnavailableView(library.isOffline ? "The server can’t be reached" : "No books yet", systemImage: library.isOffline ? "wifi.slash" : "books.vertical", description: library.isOffline ? nil : Text("Add the first one with +"))
+                    ContentUnavailableView {
+                        Label(library.isOffline ? "The server can’t be reached" : "No books yet", systemImage: library.isOffline ? "wifi.slash" : "books.vertical")
+                    } description: {
+                        if !library.isOffline { Text("Add the first one with +") }
+                    } actions: {
+                        // Downloaded there, a book is opened in Orihon with the share button.
+                        if !library.isOffline { Link("Find free classics", destination: URL(string: "https://standardebooks.org/ebooks")!) }
+                    }
                 }
             }
         }
