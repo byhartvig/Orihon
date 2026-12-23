@@ -7,7 +7,7 @@ import SwiftUI
 /// the phone is locked; the page can't follow then, and is told where it should be when the app is back.
 @Observable
 final class ReadAloud: NSObject {
-    struct Sentence: Decodable { var text, lang, place: String; var fraction: Double }
+    struct Sentence: Decodable { var text, lang, place: String; var fraction: Double; var isLast: Bool }
     struct Spot: Equatable { var section: Int; var index: Int }
     enum Ending: Hashable, CaseIterable { case never, chapter, quarter, half, hour }
 
@@ -151,6 +151,8 @@ final class ReadAloud: NSObject {
             utterance.voice = voice
             // Apple's scale isn't a number of times: 0.5 is normal and 0.6 about half as fast again.
             utterance.rate = AVSpeechUtteranceDefaultSpeechRate + Float(speed < 1 ? (speed - 1) * 0.28 : (speed - 1) * 0.16)
+            // A paragraph is followed by a breath.
+            utterance.postUtteranceDelay = line.sentence.isLast ? 0.35 : 0
             said[ObjectIdentifier(utterance)] = given
             recent = recent.suffix(8) + [utterance]
             synthesizer.speak(utterance)

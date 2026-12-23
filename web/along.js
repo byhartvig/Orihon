@@ -63,7 +63,7 @@ function segmenter(lang) {
   return segmenters.get(lang);
 }
 
-/** The sentences of a page of a book: { range, text, lang }. `lang` is the book's own, for pages that don't say. */
+/** The sentences of a page of a book: { range, text, lang, isLast }, where the last is that of its paragraph. `lang` is the book's own, for pages that don't say. */
 export function* sentencesIn(doc, lang = "") {
   for (const paragraph of paragraphs(doc.body ?? doc.documentElement)) {
     const own = languageOf(paragraph.block) || lang, ends = [];
@@ -75,12 +75,12 @@ export function* sentencesIn(doc, lang = "") {
     ends.push([from, paragraph.text.length]);
     for (const [start, end] of ends) {
       const range = rangeIn(paragraph, start, end), text = tidy(paragraph.text.slice(start, end));
-      if (range && /[\p{L}\p{N}]/u.test(text)) yield { range, text, lang: own };
+      if (range && /[\p{L}\p{N}]/u.test(text)) yield { range, text, lang: own, isLast: end === paragraph.text.length };
     }
   }
 }
 
-/** The whole book as sentences, one chapter at a time: { section, sentences: [{ text, lang, place, fraction }] }. */
+/** The whole book as sentences, one chapter at a time: { section, sentences: [{ text, lang, isLast, place, fraction }] }. */
 export async function* sentencesOf(view, from = 0) {
   const { sections } = view.book, shares = view.getSectionFractions(), lang = view.language?.canonical ?? "";
   for (let section = from; section < sections.length; section++) {
@@ -88,11 +88,11 @@ export async function* sentencesOf(view, from = 0) {
     const all = [...sentencesIn(await sections[section].createDocument(), lang)], share = (shares[section + 1] ?? 1) - (shares[section] ?? 0);
     const length = all.reduce((sum, { text }) => sum + text.length, 0) || 1;
     let before = 0;
-    yield { section, sentences: all.map(({ range, text, lang }) => {
+    yield { section, sentences: all.map(({ range, text, lang, isLast }) => {
       const fraction = Math.min(1, (shares[section] ?? 0) + (before / length) * share);
       before += text.length;
       range.collapse(true);
-      return { text, lang, place: view.getCFI(section, range), fraction };
+      return { text, lang, isLast, place: view.getCFI(section, range), fraction };
     }) };
   }
 }
