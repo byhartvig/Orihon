@@ -16,6 +16,7 @@ if [ -z "$SIMULATOR" ]; then
 fi
 export SIMULATOR PICTURES="$PWD/pictures/$1"
 mkdir -p "$PICTURES"
+touch "$PICTURES/started"
 step "Starting $1"
 limit 120 xcrun simctl boot "$SIMULATOR"
 python3 -u tests/server.py > "$PICTURES/server.log" 2>&1 &
@@ -35,7 +36,9 @@ limit 1560 xcodebuild test-without-building -test-timeouts-enabled YES -maximum-
 result=$?
 step "Done: $result"
 if [ $result != 0 ]; then
-  find ~/Library/Logs/DiagnosticReports -name "Orihon*" -newer "$PICTURES/server.log" -exec cp {} "$PICTURES" \;
+  # A busy Mac takes a while to write a crash down.
+  sleep 30
+  find ~/Library/Logs/DiagnosticReports -name "Orihon*" -newer "$PICTURES/started" -exec cp {} "$PICTURES" \;
   top -l 2 -n 15 -o cpu | tail -28 > "$PICTURES/top.log"
   limit 60 xcrun simctl io "$SIMULATOR" screenshot "$PICTURES/zz-last.png"
   grep -E "    t = " "$PICTURES/test.log" | tail -40
