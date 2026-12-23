@@ -2,6 +2,7 @@
  * Shows one book and talks to the app. The app calls the functions on `window.reader`; everything that happens
  * here is sent back with `post`. See ReaderPage.swift for the other end.
  */
+import { atLastSpread, openSpreads, readComicInfo } from "./comics.js";
 import { makeBook } from "./foliate/view.js";
 import { collapse } from "./foliate/epubcfi.js";
 import { Guide, noteBehind, sentencesOf } from "./along.js";
@@ -26,7 +27,7 @@ let search = 0, script = 0;
 const contents = (items) => (items ?? []).map((i) => ({ id: String(i.id ?? ""), label: i.label?.trim() ?? "", target: i.href ?? "", items: contents(i.subitems) }));
 
 /** Nothing comes after this page. */
-const atLast = () => (view.isFixedLayout ? view.lastLocation?.section?.current === view.book.sections.length - 1 : !!renderer.atEnd && (!renderer.scrolled || renderer.viewSize - renderer.end <= 2));
+const atLast = () => (view.isFixedLayout ? atLastSpread(view) : !!renderer.atEnd && (!renderer.scrolled || renderer.viewSize - renderer.end <= 2));
 
 /** `left` and `right` are sides of the page; `next` and `previous` follow the way the book is read. */
 function turn(way) {
@@ -128,7 +129,7 @@ function moved({ detail: { reason } }) {
   chapter = section?.current ?? null;
   post("moved", {
     location: firstPlace(view.lastLocation),
-    fraction: Math.min(1, fraction || 0),
+    fraction: view.isFixedLayout && atLast() ? 1 : Math.min(1, fraction || 0),
     chapter: tocItem?.label?.trim() ?? "",
     chapterId: String(tocItem?.id ?? ""),
     // The first words on the page, to know a bookmark by.
@@ -137,7 +138,7 @@ function moved({ detail: { reason } }) {
     pages: pages?.total ?? 1,
     minutesInChapter: Math.round(time?.section ?? 0),
     minutesInBook: Math.round(time?.total ?? 0),
-    atEnd: view.isFixedLayout ? section?.current === view.book.sections.length - 1 : !!renderer.atEnd,
+    atEnd: view.isFixedLayout ? atLast() : !!renderer.atEnd,
     // True when only the layout changed, as when the phone is folded: the reader is still at the same place. A chapter just
     // turned to is still finding its layout, and only the last place it tells of is the right one.
     byLayout: reason === "anchor" && performance.now() - arrived > 1500,
@@ -194,17 +195,16 @@ window.reader = {
       this.frame(frame);
       const file = await fetch("/book");
       if (!file.ok) throw new Error(`book ${file.status}`);
-      const book = await makeBook(new File([await file.blob()], `book.${format}`));
-      // A comic's contents would only be the names of its pictures.
-      if (format === "cbz") book.toc = [];
+      const bytes = new File([await file.blob()], `book.${format}`), book = await makeBook(bytes);
+      if (format === "cbz") await readComicInfo(book, bytes);
       book.transformTarget?.addEventListener("data", ({ detail }) => {
         if (detail.type === "text/css") detail.data = Promise.resolve(detail.data).then(scalable);
       });
       view = document.createElement("foliate-view");
       mount.append(view);
-      if (book.rendition && innerHeight > innerWidth) book.rendition.spread = "none";
-      await view.open(book);
-      renderer = view.renderer;
+      const opened = () => (renderer = view.renderer).addEventListener("relocate", moved);
+      if (book.rendition?.layout === "pre-paginated") await openSpreads(view, book, opened);
+      else await view.open(book).then(opened);
       guide = new Guide(view);
       view.addEventListener("load", ({ detail: { doc } }) => {
         presses(doc);
@@ -235,7 +235,6 @@ window.reader = {
         e.preventDefault();
         post("link", { href: String(e.detail.href) });
       });
-      renderer.addEventListener("relocate", moved);
       presses(document);
       if (!view.isFixedLayout) {
         const jump = renderer.scrollToAnchor.bind(renderer);
