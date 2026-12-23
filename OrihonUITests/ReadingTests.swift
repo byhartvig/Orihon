@@ -61,9 +61,11 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
             try await picture("04-bogreol-åben")
             try await pose(.half)
             try await picture("05-bogreol-halvt-foldet")
+            try await pose(.table)
+            try await picture("05b-bogreol-på-bordet")
             try await pose(.closed)
         }
-        press(app.navigationBars.buttons.firstMatch)
+        goBack()
 
         // Reading.
         XCTAssert(resume.waitForExistence(timeout: 5))
@@ -199,6 +201,14 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         element.tap()
     }
 
+    /// Closed, an iPhone Duo has the back button at the right side and not in a bar at the top.
+    @MainActor private func goBack() {
+        for button in [app.navigationBars.buttons["BackButton"], app.buttons["BackButton"], app.buttons["Tilbage"], app.buttons["Back"]] where button.firstMatch.exists {
+            return button.firstMatch.tap()
+        }
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
+    }
+
     /// The first press at a theme outside the screen may only bring it into view.
     @MainActor private func choose(_ name: String) {
         let theme = app.buttons[name].firstMatch
@@ -244,16 +254,18 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
 
     private enum Pose { case closed, open, half, table }
 
-    /// Open is held sideways, as a book. On a table the phone is half folded too, but turned, so the fold lies across.
+    /// A phone held upright and opened is wide, as a book. On a table it is half folded too, but turned, so the fold lies across.
     @MainActor private func pose(_ pose: Pose) async throws {
-        XCUIDevice.shared.orientation = pose == .open || pose == .half ? .landscapeLeft : .portrait
+        XCUIDevice.shared.orientation = pose == .table ? .landscapeLeft : .portrait
         let degrees: Double = switch pose {
         case .closed: 0
         case .open: 180
         case .half, .table: 108
         }
         try await Fold.set(degrees)
-        try await Task.sleep(for: .seconds(1))
+        // The app moves to the other screen in its own time, and a picture before that is black.
+        for _ in 0..<20 where app.exists && (app.frame.width > 600) != (pose != .closed) { try await Task.sleep(for: .seconds(1)) }
+        try await Task.sleep(for: .seconds(4))
         print("Pose \(pose): \(Fold.angle ?? -1), \(XCUIDevice.shared.orientation.rawValue), \(app.exists ? app.frame : .zero)")
     }
 

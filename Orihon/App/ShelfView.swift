@@ -124,7 +124,7 @@ private struct CurrentBook: View {
                     Text(library.place(in: book)?.fraction ?? 0, format: .percent.precision(.fractionLength(0))).font(.app(14, .subheadline)).foregroundStyle(Color.quiet).monospacedDigit()
                 }
             }
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(minHeight: 126)
     }

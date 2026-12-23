@@ -16,7 +16,7 @@ struct BookView: View {
                         if let subtitle = book.subtitle { Text(subtitle).font(.book(16)).foregroundStyle(Color.quiet).lineLimit(3) }
                         Text(book.author).font(.app(16)).foregroundStyle(Color.quiet)
                     }
-                    Spacer(minLength: 0)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 14) {
