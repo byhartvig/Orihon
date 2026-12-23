@@ -240,10 +240,7 @@ struct ReaderView: View {
                         LookView(look: $look)
                             .environment(\.colorScheme, system)
                             .frame(minWidth: 340, idealWidth: 360, idealHeight: 470)
-                            .presentationBackground(Color.surface)
                             .presentationCompactAdaptation(.sheet)
-                            .presentationDetents([.height(410), .large]).presentationCornerRadius(32)
-                            .presentationBackgroundInteraction(.enabled(upThrough: .height(410)))
                     }
             }
         }
@@ -367,15 +364,19 @@ private struct ContentsView: View {
     var body: some View {
         NavigationStack {
             Group { if showsBookmarks || chapters.isEmpty { marks } else { all } }
-                .safeAreaInset(edge: .top) {
+                .toolbar {
                     if !bookmarks.isEmpty, !chapters.isEmpty {
-                        Choice(label: "Show", selection: $showsBookmarks, options: [(false, "Chapters"), (true, "Bookmarks")]).padding(.horizontal, 20).padding(.bottom, 8)
+                        ToolbarItem(placement: .principal) {
+                            Choice(label: "Show", selection: $showsBookmarks, options: [(false, "Chapters"), (true, "Bookmarks")]).frame(width: 260)
+                        }
                     }
                 }
                 .onChange(of: bookmarks.isEmpty) { if bookmarks.isEmpty { showsBookmarks = false } }
                 .navigationTitle("Contents").navigationBarTitleDisplayMode(.inline)
         }
         .presentationDetents([.medium, .large])
+        .presentationBackground(Color.surface)
+        .presentationCornerRadius(32)
     }
 
     private var marks: some View {

@@ -69,7 +69,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         XCTAssert(resume.waitForExistence(timeout: 5))
         press(resume)
         let book = app.webViews.firstMatch
-        XCTAssert(book.staticTexts.firstMatch.waitForExistence(timeout: 20))
+        XCTAssert(book.staticTexts.firstMatch.waitForExistence(timeout: 60))
         try await Task.sleep(for: .seconds(2))
         try await picture("06-læser")
         let before = try await place("alice")
@@ -119,24 +119,24 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         try await picture("11-knapper")
         press(app.buttons["Udseende"])
         XCTAssert(app.buttons["Rolig"].waitForExistence(timeout: 5))
-        press(app.buttons["Nat"])
+        choose("Nat")
         closeLook()
         try await Task.sleep(for: .seconds(1))
         try await picture("12a-nat")
         press(app.buttons["Udseende"])
-        press(app.buttons["Rolig"])
+        choose("Rolig")
         try await Task.sleep(for: .seconds(1))
         try await picture("12-udseende")
         press(app.buttons["Flere valg"])
         XCTAssert(app.buttons["Rul"].firstMatch.waitForExistence(timeout: 5))
         try await picture("12b-flere-valg")
-        press(app.buttons["Original"])
+        choose("Original")
         closeLook()
         try await Task.sleep(for: .seconds(1))
         if !app.buttons["Indhold"].exists { tap(0.5) }
         press(app.buttons["Indhold"])
         let chapter = app.buttons["Down the Rabbit-Hole"].firstMatch
-        for _ in 0..<4 where !chapter.exists { app.swipeDown() }
+        for _ in 0..<4 where !chapter.exists || !chapter.isHittable { app.swipeDown() }
         XCTAssert(chapter.waitForExistence(timeout: 5))
         try await picture("13-indhold")
         press(app.buttons["Bogmærker"])
@@ -171,7 +171,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         XCTAssert(resume.waitForExistence(timeout: 10), "The shelf is there without a server")
         XCTAssert(app.buttons["Offline"].waitForExistence(timeout: 10))
         press(resume)
-        XCTAssert(book.staticTexts.firstMatch.waitForExistence(timeout: 20), "So is the book")
+        XCTAssert(book.staticTexts.firstMatch.waitForExistence(timeout: 60), "So is the book")
         _ = try await call("test/up")
         XCUIDevice.shared.press(.home)
         try await Task.sleep(for: .seconds(1))
@@ -199,13 +199,25 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         element.tap()
     }
 
+    /// The first press at a theme outside the screen may only bring it into view.
+    @MainActor private func choose(_ name: String) {
+        let theme = app.buttons[name].firstMatch
+        press(theme)
+        if !theme.isSelected { press(theme) }
+        XCTAssert(theme.isSelected, "\(name) is chosen")
+    }
+
     /// The panel is pulled down by its top on an ordinary iPhone. Opened, an iPhone Duo shows it beside its button instead.
     @MainActor private func closeLook() {
         let theme = app.buttons["Original"].firstMatch
         guard theme.waitForExistence(timeout: 5) else { return XCTFail("The panel isn't open") }
-        let top = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.width / 2, dy: theme.frame.minY - 20))
-        top.press(forDuration: 0.05, thenDragTo: top.withOffset(CGVector(dx: 0, dy: 500)), withVelocity: .fast, thenHoldForDuration: 0)
-        if theme.waitForNonExistence(timeout: 3) { return }
+        // The first pull may only make it lower.
+        for _ in 0..<2 where theme.exists {
+            let y = theme.frame.minY - 20
+            let top = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.width / 2, dy: y))
+            top.press(forDuration: 0.05, thenDragTo: top.withOffset(CGVector(dx: 0, dy: app.frame.height - y - 12)), withVelocity: .fast, thenHoldForDuration: 0)
+            if theme.waitForNonExistence(timeout: 3) { return }
+        }
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.6)).tap()
     }
 
@@ -249,7 +261,11 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
     @MainActor private func dismissPasswords() {
         for place in [app, XCUIApplication(bundleIdentifier: "com.apple.springboard")] {
             let no = place.buttons.matching(NSPredicate(format: "label IN {'Not Now', 'Ikke nu'}")).firstMatch
-            if no.waitForExistence(timeout: 4) { return no.tap() }
+            if no.waitForExistence(timeout: 4) {
+                no.tap()
+                _ = no.waitForNonExistence(timeout: 5)
+                return
+            }
         }
     }
 

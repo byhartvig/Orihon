@@ -53,7 +53,9 @@ final class ReaderPage: NSObject {
     @ObservationIgnored var onJump: () -> Void = {}
     @ObservationIgnored var onLink: (URL) -> Void = { _ in }
 
-    @ObservationIgnored let webView: WKWebView
+    /// Made when it is first shown: SwiftUI may make a `ReaderPage` and throw it away each time the shelf is drawn.
+    @ObservationIgnored private(set) lazy var webView = makeWebView()
+    @ObservationIgnored private let book: URL
     @ObservationIgnored private var frame: PageFrame?
     @ObservationIgnored private var look: [String: Any] = [:]
     @ObservationIgnored private var start: Place?
@@ -61,14 +63,17 @@ final class ReaderPage: NSObject {
     @ObservationIgnored private var isReady = false
 
     init(book: URL) {
+        self.book = book
+    }
+
+    private func makeWebView() -> WKWebView {
         let configuration = WKWebViewConfiguration()
         configuration.setURLSchemeHandler(ReaderFiles(book: book), forURLScheme: ReaderFiles.scheme)
         configuration.websiteDataStore = .nonPersistent()
         configuration.allowsInlineMediaPlayback = true
         configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
-        webView = WKWebView(frame: .zero, configuration: configuration)
-        super.init()
         configuration.userContentController.add(Messages(page: self), name: "reader")
+        let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = self
         webView.isOpaque = false
         webView.backgroundColor = .clear
@@ -79,6 +84,7 @@ final class ReaderPage: NSObject {
         #if DEBUG
         webView.isInspectable = true
         #endif
+        return webView
     }
 
     // MARK: What the app asks for

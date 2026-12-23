@@ -7,6 +7,7 @@
 - What needs iOS 27.1 (the fold) is behind `#available`, in `Fold.swift`. The app runs from iOS 26 and on ordinary iPhones.
 - The place in a book and its bookmarks are CFIs, and begin at a page's first word, not the space before it. Otherwise the book opens a page too early.
 - Whether a bookmark is on the page shown is measured on the page, not by comparing CFIs. Otherwise it also shows on the page next to it.
+- `PageLook` needs its own `==`. It is kept as text, and Swift would otherwise compare the texts, which made the reader set the book again and again.
 - Colours are white, greys and near-black, in `Look.swift`. The red is only for how far you have read and for marked places, never for errors.
 - As little text as possible, no borders, rounded corners. Texts are in `Localizable.xcstrings`, in English and Danish; Danish is short and in sentence case.
 - `Cloth.swift` is the ribbon's fall, with fixed steps, so it falls alike on all screens. With Reduce Motion it doesn't swing.

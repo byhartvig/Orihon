@@ -140,6 +140,12 @@ private extension PageLook {
 
 /// Lets a `PageLook` be kept with `@AppStorage`. It is not `Codable` itself: that would make the two call each other for ever.
 extension PageLook: RawRepresentable {
+    /// Without this, Swift compares the stored texts, and those needn't be the same for the same look.
+    static func == (a: PageLook, b: PageLook) -> Bool {
+        (a.size, a.typeface, a.paper, a.isBold, a.spacing) == (b.size, b.typeface, b.paper, b.isBold, b.spacing)
+            && (a.margins, a.edges, a.turning, a.foot) == (b.margins, b.edges, b.turning, b.foot)
+    }
+
     private struct Stored: Codable {
         var size: Int, typeface: Typeface, paper: Paper, isBold: Bool, spacing: Spacing, margins: Margins, edges: Edges, turning: Turning, foot: Foot
     }
@@ -151,7 +157,9 @@ extension PageLook: RawRepresentable {
 
     var rawValue: String {
         let stored = Stored(size: size, typeface: typeface, paper: paper, isBold: isBold, spacing: spacing, margins: margins, edges: edges, turning: turning, foot: foot)
-        return (try? JSONEncoder().encode(stored)).flatMap { String(data: $0, encoding: .utf8) } ?? ""
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        return (try? encoder.encode(stored)).flatMap { String(data: $0, encoding: .utf8) } ?? ""
     }
 }
 

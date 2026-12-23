@@ -5,6 +5,9 @@ struct LookView: View {
     @Environment(\.colorScheme) private var system
     @Binding var look: PageLook
     @State private var showsMore = false
+    /// How tall the panel is where it comes up from below. It starts low, so the page can be seen changing.
+    @State private var height = Self.low
+    private static let low = PresentationDetent.height(410)
 
     var body: some View {
         ScrollView {
@@ -14,7 +17,10 @@ struct LookView: View {
                 typefaces
                 papers
                 if showsMore { more } else {
-                    Button("More choices") { withAnimation(.snappy) { showsMore = true } }
+                    Button("More choices") { withAnimation(.snappy) {
+                        showsMore = true
+                        height = .large
+                    } }
                         .font(.app(15, .subheadline)).fontWeight(.medium).foregroundStyle(Color.ink).frame(minHeight: 44).contentShape(.rect).buttonStyle(.plain)
                 }
             }
@@ -24,6 +30,10 @@ struct LookView: View {
         .foregroundStyle(Color.ink)
         .font(.app(15, .subheadline))
         .sensoryFeedback(.selection, trigger: look)
+        .presentationDetents([Self.low, .large], selection: $height)
+        .presentationBackgroundInteraction(.enabled(upThrough: Self.low))
+        .presentationBackground(Color.surface)
+        .presentationCornerRadius(32)
     }
 
     private func row(spacing: CGFloat, @ViewBuilder _ content: () -> some View) -> some View {
