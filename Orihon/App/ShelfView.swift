@@ -14,6 +14,7 @@ struct ShelfView: View {
     @FocusState private var isTyping: Bool
     @State private var isSigningIn = false
     @State private var isLeaving = false
+    @State private var isAddingKey = false
 
     var body: some View {
         ScrollView {
@@ -21,6 +22,7 @@ struct ShelfView: View {
                 if !isSearching {
                     if let current = library.current { CurrentBook(book: current, open: { open(current.id) }, read: { read(current) }).padding(.bottom, 60) }
                     heading.padding(.bottom, 8)
+                    finding
                 }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 96, maximum: 150), spacing: 18)], spacing: 18) {
                     ForEach(books) { book in
@@ -48,6 +50,8 @@ struct ShelfView: View {
         .scrollDismissesKeyboard(.immediately)
         .safeAreaInset(edge: .bottom, spacing: 0) { searching }
         .toolbarVisibility(.hidden, for: .navigationBar)
+        .sheet(isPresented: $isAddingKey) { KeyView { library.findAll() } }
+        .onChange(of: library.stopped) { if library.stopped == .needsKey { isAddingKey = true } }
         .sheet(isPresented: $isSigningIn) { SignInView(again: true) { isSigningIn = false } }
         .alert("Sign out?", isPresented: $isLeaving) {
             Button("Sign out", role: .destructive) { Task { await library.signOut() } }
@@ -63,6 +67,9 @@ struct ShelfView: View {
         HStack {
             Menu {
                 Picker("Sort by", selection: $order) { ForEach(Order.allCases, id: \.self) { Text($0.name) } }
+                if !library.incomplete.isEmpty, library.booksLeft == 0 {
+                    Button("Find details for \(library.incomplete.count) books", systemImage: "text.magnifyingglass") { library.findAll() }
+                }
                 Section(library.address?.host() ?? "") {
                     if library.needsLogin { Button("Sign in again", systemImage: "person.crop.circle.badge.exclamationmark") { isSigningIn = true } }
                     Button("Sign out", systemImage: "rectangle.portrait.and.arrow.right") { isLeaving = true }
@@ -83,6 +90,18 @@ struct ShelfView: View {
                 .font(.app(15, .subheadline)).foregroundStyle(Color.quiet).frame(minHeight: 44).buttonStyle(.plain)
             }
         }
+    }
+
+    /// Only there while the server fills in many books, or when it had to stop.
+    @ViewBuilder private var finding: some View {
+        Group {
+            if library.booksLeft > 0 {
+                Text("Finding details… \(library.booksLeft) left").monospacedDigit()
+            } else if case .failed(let reason) = library.stopped {
+                Text(reason)
+            }
+        }
+        .font(.app(15, .subheadline)).foregroundStyle(Color.quiet).padding(.bottom, 16)
     }
 
     /// A round button within reach of the thumb. Pressed, it becomes the field.

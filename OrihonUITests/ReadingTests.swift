@@ -66,6 +66,22 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
             try await pose(.closed)
             XCTAssert(app.staticTexts["Constable"].waitForExistence(timeout: 5), "The same book is still there when the phone is closed")
         }
+
+        // What the book lacks is found from its page. The first time a key is needed.
+        let find = app.buttons["Find oplysninger"].firstMatch
+        for _ in 0..<5 where !find.exists || !find.isHittable { app.swipeUp() }
+        try await picture("05e-find")
+        press(find)
+        let key = app.secureTextFields["Nøgle"].firstMatch
+        XCTAssert(key.waitForExistence(timeout: 10), "The key is asked for")
+        type("wrong", in: key)
+        press(app.buttons["Gem"])
+        XCTAssert(app.staticTexts["DeepSeek afviser nøglen"].waitForExistence(timeout: 10))
+        try await picture("05f-nøgle")
+        type("sk-only-for-the-test", in: key)
+        press(app.buttons["Gem"])
+        XCTAssert(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'The Un-Dead'")).firstMatch.waitForExistence(timeout: 15), "What was found is on the page")
+        try await picture("05g-fundet")
         goBack()
 
         // Reading.
@@ -228,8 +244,13 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         XCUIDevice.shared.press(.home)
         try await Task.sleep(for: .seconds(1))
         app.activate()
-        try await Task.sleep(for: .seconds(4))
-        let sent = try await place("alice")
+        // A slow Mac may need more than a moment to send it.
+        var sent = during
+        for _ in 0..<20 {
+            try await Task.sleep(for: .seconds(1))
+            sent = try await place("alice")
+            if sent != during { break }
+        }
         XCTAssertNotEqual(sent, during, "The page read offline has reached the server")
         try await picture("15-til-sidst")
     }
@@ -317,12 +338,16 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
 
     /// iOS may offer to save the password on top of the app.
     @MainActor private func dismissPasswords() {
-        for place in [app, XCUIApplication(bundleIdentifier: "com.apple.springboard")] {
-            let no = place.buttons.matching(NSPredicate(format: "label IN {'Not Now', 'Ikke nu'}")).firstMatch
-            if no.waitForExistence(timeout: 4) {
-                no.tap()
-                _ = no.waitForNonExistence(timeout: 5)
-                return
+        let places = [app, XCUIApplication(bundleIdentifier: "com.apple.springboard")]
+        // It comes in its own time, and then lies on top of everything.
+        for _ in 0..<8 {
+            for place in places {
+                let no = place.buttons.matching(NSPredicate(format: "label IN {'Not Now', 'Ikke nu'}")).firstMatch
+                if no.waitForExistence(timeout: 1) {
+                    no.tap()
+                    _ = no.waitForNonExistence(timeout: 5)
+                    return
+                }
             }
         }
     }

@@ -92,7 +92,7 @@ struct SignInView: View {
     }
 }
 
-private struct FieldLook: ViewModifier {
+struct FieldLook: ViewModifier {
     func body(content: Content) -> some View {
         content.padding(.horizontal, 16).frame(height: 54).background(Color.surface, in: .rect(cornerRadius: 18, style: .continuous))
     }

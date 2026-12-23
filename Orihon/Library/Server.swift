@@ -102,15 +102,20 @@ actor Server {
         try JSONDecoder().decode(Answer.self, from: await ask("look-up", ["id": book, "passage": line.text, "before": line.before, "after": line.after, "language": language]))
     }
 
-    /// Has Bogreol fill in what a book's file doesn't say. True when something was found.
-    func findFacts(_ book: String) async throws -> Bool {
+    enum Detail: String { case description = "find-description", facts = "find-facts", cover = "find-cover" }
+
+    /// Has Bogreol fill in what a book lacks. True when something was found.
+    func find(_ detail: Detail, for book: String) async throws -> Bool {
         struct Found: Decodable { var found: Bool }
-        return try JSONDecoder().decode(Found.self, from: await ask("find-facts", ["id": book])).found
+        return try JSONDecoder().decode(Found.self, from: await ask(detail.rawValue, ["id": book])).found
     }
 
-    private func ask(_ path: String, _ body: [String: String]) async throws -> Data {
+    /// The server tries the key first, and answers 400 when DeepSeek turns it away.
+    func setKey(_ key: String) async throws { _ = try await ask("deepseek-key", ["key": key], method: "PUT") }
+
+    private func ask(_ path: String, _ body: [String: String], method: String = "POST") async throws -> Data {
         var request = request("api/bogreol/\(path)")
-        request.httpMethod = "POST"
+        request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "content-type")
         request.httpBody = try JSONEncoder().encode(body)
         // It searches the web and reads what it finds.

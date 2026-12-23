@@ -115,6 +115,8 @@ function isHere(place) {
  * looks the book would be pages back.
  */
 let kept = null, still = "", isSettling = false;
+/** The chapter shown, and when it was turned to. Its first pages are set before its typeface is there, and then set again. */
+let chapter = null, arrived = -Infinity;
 const pageNow = () => [view.lastLocation?.section?.current, renderer.page, renderer.pages].join();
 
 function settle() {
@@ -138,6 +140,8 @@ function moved({ detail: { reason } }) {
   const { fraction, tocItem, section, location: pages, time, range } = view.lastLocation;
   // While the screen is being folded or is still being drawn there may be no room for a page. Then this is nowhere.
   if (![fraction, pages?.current ?? 0, pages?.total ?? 1, time?.section ?? 0, time?.total ?? 0].every(Number.isFinite)) return;
+  if (chapter !== null && section?.current !== chapter) arrived = performance.now();
+  chapter = section?.current ?? null;
   post("moved", {
     location: firstPlace(view.lastLocation),
     fraction: Math.min(1, fraction || 0),
@@ -150,8 +154,9 @@ function moved({ detail: { reason } }) {
     minutesInChapter: Math.round(time?.section ?? 0),
     minutesInBook: Math.round(time?.total ?? 0),
     atEnd: view.isFixedLayout ? section?.current === view.book.sections.length - 1 : !!renderer.atEnd,
-    // True when only the layout changed, as when the phone is folded: the reader is still at the same place.
-    byLayout: reason === "anchor",
+    // True when only the layout changed, as when the phone is folded: the reader is still at the same place. A chapter just
+    // turned to is still finding its layout, and only the last place it tells of is the right one.
+    byLayout: reason === "anchor" && performance.now() - arrived > 1500,
   });
   marked();
 }

@@ -34,7 +34,7 @@ def item(i, book):
     file = HERE / f"{book['id']}.epub"
     metadata = {"title": book["title"], "subtitle": None, "authorName": book["author"], "seriesName": "Alice #1" if book["id"] == "alice" else "", "publisher": publisher, "publishedYear": year, "language": "en", "description": book["description"], "genres": genres}
     if book["id"] in known:
-        metadata |= {"lookedUpAt": NOW, "firstPublished": year} | ({"originalTitle": "Sult"} if book["id"] == "hunger" else {})
+        metadata |= {"lookedUpAt": NOW, "firstPublished": year} | ({"originalTitle": {"hunger": "Sult", "dracula": "The Un-Dead"}[book["id"]]} if book["id"] in ("hunger", "dracula") else {})
     # The one without a cover shows how the app sets a title by itself.
     cover = None if book["id"] == "time" else "/cover.jpg"
     return {"id": book["id"], "addedAt": NOW - i * DAY, "updatedAt": NOW - i * DAY, "mediaType": "book", "media": {"metadata": metadata, "coverPath": cover, "ebookFormat": "pdf" if book["id"] == "walden" else "epub", "size": file.stat().st_size if file.exists() else 412_000}}
@@ -43,6 +43,7 @@ def item(i, book):
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     down = False
+    has_key = False
 
     def answer(self, body, status=200, kind="application/json"):
         data = body if isinstance(body, bytes) else json.dumps(body).encode()
@@ -90,12 +91,20 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer({"libraries": [{"id": "lib", "mediaType": "book"}, {"id": "pods", "mediaType": "podcast"}]})
         if path == "/api/libraries/lib/items":
             return self.answer({"results": [item(i, b) for i, b in enumerate(BOOKS)]})
+        if path == "/api/bogreol/deepseek-key":
+            Handler.has_key = body["key"].startswith("sk-")
+            return self.answer(b"OK", 200 if self.has_key else 400, "text/plain")
+        if path in ("/api/bogreol/find-facts", "/api/bogreol/look-up") and not self.has_key:
+            return self.answer(b"No key", 412, "text/plain")
         if path == "/api/bogreol/find-facts":
+            time.sleep(1)
             known.add(body["id"])
             return self.answer({"found": True})
+        if path in ("/api/bogreol/find-description", "/api/bogreol/find-cover"):
+            return self.answer({"found": False})
         if path == "/api/bogreol/look-up":
             time.sleep(1)
-            return self.answer(ANSWER if body["passage"] else {"sentences": [], "sources": []})
+            return self.answer(ANSWER)
         if path.startswith("/api/me/progress/") and self.command == "PATCH":
             progress[parts[3]] = {"libraryItemId": parts[3], **progress.get(parts[3], {}), **body}
             return self.answer(b"OK", kind="text/plain")
@@ -105,7 +114,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.answer(file.read_bytes(), kind="image/jpeg" if parts[3] == "cover" else "application/epub+zip")
         self.answer(b"Not Found", 404, "text/plain")
 
-    do_GET = do_POST = do_PATCH = handle_call
+    do_GET = do_POST = do_PUT = do_PATCH = handle_call
 
 
 if __name__ == "__main__":

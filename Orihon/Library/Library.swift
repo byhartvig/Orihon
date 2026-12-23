@@ -21,17 +21,23 @@ final class Library {
         var bookmarks: [String: [Bookmark]] = [:]
         /// Optional, so what older versions of the app saved can still be read.
         var lines: [String: [Underline]]?
-        /// Books the server has been asked to find out more about.
+        /// Books the server has already tried to fill in. They aren't suggested again.
         var asked: Set<String>?
     }
 
-    enum LookUp: Equatable { case asking, failed(LocalizedStringResource) }
+    /// How it goes with something the server was asked to find out. Without an entry it wasn't asked, or has answered.
+    enum Asking: Equatable { case asking, nothing, needsKey, failed(LocalizedStringResource) }
 
     private var saved: Saved?
     private(set) var downloads: [String: Download] = [:]
     private(set) var onPhone: Set<String> = []
-    /// The passages being looked up, and those that couldn't be.
-    private(set) var lookUps: [String: LookUp] = [:]
+    /// The passages being looked up, by book and place.
+    private var lookUps: [String: Asking] = [:]
+    /// The books being filled in, by id.
+    private(set) var finds: [String: Asking] = [:]
+    /// How many are left when many books are filled in, and why it stopped if it did.
+    private(set) var booksLeft = 0
+    private(set) var stopped: Asking?
     private(set) var isRefreshing = false
     /// The last attempt to reach the server failed.
     private(set) var isOffline = false
@@ -39,7 +45,7 @@ final class Library {
     private(set) var needsLogin = false
 
     @ObservationIgnored private var server: Server?
-    @ObservationIgnored private var asking: Set<String> = []
+    @ObservationIgnored private var writing: Task<Void, Never>?
     @ObservationIgnored private var sending: Task<Void, Never>?
 
     private static let folder = URL.applicationSupportDirectory.appending(path: "Orihon")
@@ -160,7 +166,16 @@ final class Library {
 
     func add(_ line: Underline, in book: Book) { setLines(in: book) { $0 = ($0.filter { $0.id != line.id } + [line]).sorted { $0.fraction < $1.fraction } } }
     func removeLines(_ ids: [String], in book: Book) { setLines(in: book) { $0.removeAll { ids.contains($0.id) } } }
-    func setNote(_ note: String, for line: Underline, in book: Book) { change(line, in: book) { $0.note = note } }
+    /// Kept at once and written a moment later, so nothing is lost and not every letter is written.
+    func setNote(_ note: String, for line: Underline, in book: Book) {
+        guard let index = saved?.lines?[book.id]?.firstIndex(where: { $0.id == line.id }), saved?.lines?[book.id]?[index].note != note else { return }
+        saved?.lines?[book.id]?[index].note = note
+        writing?.cancel()
+        writing = Task {
+            try? await Task.sleep(for: .milliseconds(400))
+            if !Task.isCancelled { write() }
+        }
+    }
 
     private func change(_ line: Underline, in book: Book, _ change: (inout Underline) -> Void) {
         setLines(in: book) { lines in
@@ -176,43 +191,90 @@ final class Library {
         write()
     }
 
+    // MARK: What the server can find out
+
+    func lookUp(of line: Underline, in book: Book) -> Asking? { lookUps["\(book.id) \(line.id)"] }
+
     /// Goes on also when the note is closed, so the answer is there the next time.
     func lookUp(_ line: Underline, in book: Book) {
-        guard let server, lookUps[line.id] != .asking else { return }
-        lookUps[line.id] = .asking
+        let name = "\(book.id) \(line.id)"
+        guard let server, lookUps[name] != .asking else { return }
+        lookUps[name] = .asking
         Task {
             do {
                 let answer = try await server.lookUp((line.text, line.before, line.after), in: book.id, language: Bundle.main.preferredLocalizations.first ?? "en")
-                lookUps[line.id] = nil
                 change(line, in: book) { $0.answer = answer }
-            } catch ServerError.status(404) {
-                lookUps[line.id] = .failed("Your server can’t look things up")
-            } catch ServerError.status(412) {
-                lookUps[line.id] = .failed("Your server needs a key for DeepSeek first")
-            } catch ServerError.status(402) {
-                lookUps[line.id] = .failed("Your DeepSeek account is empty")
-            } catch let error as URLError where error.code != .timedOut {
-                lookUps[line.id] = .failed("It can be looked up when you are online")
+                lookUps[name] = nil
             } catch {
-                if error as? ServerError == .signedOut { needsLogin = true }
-                lookUps[line.id] = .failed("It couldn’t be looked up")
+                lookUps[name] = reason(error)
             }
         }
     }
 
-    /// Once for each book: what its file doesn't say is found by the server, and is there for all apps.
-    func findFacts(_ book: Book) {
-        guard let server, book.isLookedUp != true, saved?.asked?.contains(book.id) != true, !asking.contains(book.id) else { return }
-        asking.insert(book.id)
+    func isIncomplete(_ book: Book) -> Bool { book.about == nil || !book.hasCover || book.isLookedUp != true }
+    var incomplete: [Book] { books.filter { isIncomplete($0) && saved?.asked?.contains($0.id) != true } }
+
+    /// Fills in what one book lacks.
+    func find(_ book: Book) {
+        guard finds[book.id] != .asking else { return }
+        Task { await fill(book) }
+    }
+
+    /// Fills in one book after the other: the catalogues turn away those who ask for many at once.
+    func findAll() {
+        guard booksLeft == 0 else { return }
+        let books = incomplete
+        booksLeft = books.count
+        stopped = nil
         Task {
-            defer { asking.remove(book.id) }
-            // Without a key, or on another server, there is nothing to say: the book is as it was.
-            guard let isFound = try? await server.findFacts(book.id), saved != nil else { return }
-            saved!.asked = (saved!.asked ?? []).union([book.id])
-            write()
-            if isFound { await refresh() }
+            defer { booksLeft = 0 }
+            for book in books where finds[book.id] != .asking {
+                await fill(book)
+                switch finds[book.id] {
+                case .needsKey, .failed:
+                    stopped = finds[book.id]
+                    finds[book.id] = nil
+                    return
+                default: booksLeft -= 1
+                }
+            }
         }
     }
+
+    private func fill(_ book: Book) async {
+        guard let server else { return }
+        finds[book.id] = .asking
+        var isFound = false, result: Asking?
+        do {
+            if book.about == nil { isFound = try await server.find(.description, for: book.id) }
+            if book.isLookedUp != true { isFound = try await server.find(.facts, for: book.id) || isFound }
+            if !book.hasCover { isFound = try await server.find(.cover, for: book.id) || isFound }
+            saved?.asked = (saved?.asked ?? []).union([book.id])
+            write()
+            if !isFound { result = .nothing }
+        } catch {
+            result = reason(error)
+        }
+        if isFound { await refresh() }
+        finds[book.id] = result
+    }
+
+    func setKey(_ key: String) async throws { try await server?.setKey(key) }
+
+    private func reason(_ error: Error) -> Asking {
+        switch error {
+        case ServerError.status(412): return .needsKey
+        case ServerError.status(404): return .failed("Your server can’t do this")
+        case ServerError.status(402): return .failed("Your DeepSeek account is empty")
+        case ServerError.signedOut:
+            needsLogin = true
+            return .failed("Sign in again")
+        case let error as URLError where error.code != .timedOut: return .failed("You have to be online for this")
+        default: return .failed("There was no answer. Try again later")
+        }
+    }
+
+    // MARK: Finished
 
     func setFinished(_ isFinished: Bool, _ book: Book) {
         var place = place(in: book) ?? Place(place: nil, fraction: 0, isFinished: false, updatedAt: 0)

@@ -6,6 +6,7 @@ An e-book reader for iPhone, made for iPhone Duo. It reads the books on your own
 - Themes, papers, typefaces, size, line spacing, margins, and pages or scrolling.
 - Pull the red ribbon down to bookmark a page. Bookmarks and notes are kept on the phone.
 - Hold a word and draw over the text to underline it. Press the line to write a note, and to have it looked up if the server can: two or three sentences, each with its source.
+- "Find details" on a book's page has the server find what the book lacks: a description, a cover, its series, subjects, original title and when it first came out. This and looking things up need Bogreol as the server and a key for DeepSeek, which the app asks for once and the server keeps.
 - Books on the phone can be read without a network. The page you reached is sent when there is one again.
 
 Needs iOS 26. It reads epub.

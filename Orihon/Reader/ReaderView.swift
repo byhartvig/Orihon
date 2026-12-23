@@ -93,8 +93,9 @@ struct ReaderView: View {
                 removeLines(ids)
             }
         }
-        .sheet(item: Binding { isOpenBook ? nil : opened } set: { opened = $0 }) { opened in
-            NoteSheet(book: book, line: opened.line) { removeLines([opened.id]) }
+        // Folding the phone moves the note between the sheet and the other page, and doesn't close it.
+        .sheet(item: Binding { isOpenBook ? nil : opened } set: { if !isOpenBook { opened = $0 } }) { opened in
+            NoteSheet(book: book, line: now(opened)) { removeLines([opened.id]) }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: library.lines(in: book).count)
     }
@@ -126,7 +127,7 @@ struct ReaderView: View {
                 Color.clear.contentShape(.rect).onTapGesture(perform: closeNote)
                     .accessibilityElement().accessibilityLabel("Continue").accessibilityAddTraits(.isButton).accessibilityAction(.default, closeNote)
                 ScrollView {
-                    NoteView(book: book, line: opened.line) { removeLines([opened.id]) }
+                    NoteView(book: book, line: now(opened)) { removeLines([opened.id]) }
                         .id(opened.id).padding(.horizontal, 48).padding(.vertical, 72)
                 }
                 .scrollBounceBehavior(.basedOnSize)
@@ -139,6 +140,9 @@ struct ReaderView: View {
         }
         .ignoresSafeArea(.container)
     }
+
+    /// The line with what has been written since it was opened.
+    private func now(_ opened: Opened) -> Underline { library.lines(in: book).first { $0.id == opened.id } ?? opened.line }
 
     private func closeNote() { withAnimation(.easeOut(duration: 0.25)) { opened = nil } }
 

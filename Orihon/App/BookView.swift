@@ -5,6 +5,7 @@ struct BookView: View {
     let book: Book
     let read: (Book) -> Void
     @State private var isWhole = false
+    @State private var isAddingKey = false
 
     var body: some View {
         ScrollView {
@@ -32,6 +33,7 @@ struct BookView: View {
                     }
                 }
                 facts
+                if library.isIncomplete(book) { finding }
                 let lines = library.lines(in: book)
                 if !lines.isEmpty { VStack(alignment: .leading, spacing: 26) { ForEach(lines) { LineRow(line: $0) } }.padding(.top, 8) }
             }
@@ -41,7 +43,8 @@ struct BookView: View {
         }
         .toolbar { ToolbarItem(placement: .topBarTrailing) { menu } }
         .navigationBarTitleDisplayMode(.inline)
-        .onChange(of: book.id, initial: true) { library.findFacts(book) }
+        .sheet(isPresented: $isAddingKey) { KeyView { library.find(book) } }
+        .onChange(of: library.finds[book.id]) { if library.finds[book.id] == .needsKey { isAddingKey = true } }
     }
 
     private var isStarted: Bool { library.place(in: book)?.isStarted == true }
@@ -52,6 +55,22 @@ struct BookView: View {
         guard place.fraction > 0 else { return nil }
         guard let pages = library.pages(in: book) else { return place.fraction.formatted(.percent.precision(.fractionLength(0))) }
         return String(localized: "Page \(max(1, Int((place.fraction * Double(pages)).rounded()))) of \(pages)")
+    }
+
+    /// Finds what the book lacks: a description, its cover, series, subjects and when it first came out.
+    private var finding: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            let state = library.finds[book.id]
+            if state == .asking {
+                Text("Finding details…").foregroundStyle(Color.quiet).frame(minHeight: 44)
+            } else {
+                if case .failed(let reason) = state { Text(reason).foregroundStyle(Color.quiet) }
+                if state == .nothing { Text("Nothing more was found").foregroundStyle(Color.quiet).frame(minHeight: 44) } else {
+                    Button { library.find(book) } label: { Text("Find details").fontWeight(.medium).frame(minHeight: 44).contentShape(.rect) }.buttonStyle(.plain)
+                }
+            }
+        }
+        .font(.app(15, .subheadline)).padding(.top, -12)
     }
 
     private var facts: some View {

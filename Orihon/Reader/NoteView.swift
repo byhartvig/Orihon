@@ -8,6 +8,7 @@ struct NoteView: View {
     /// Takes the line away again.
     let remove: () -> Void
     @State private var note: String
+    @State private var isAddingKey = false
 
     init(book: Book, line: Underline, remove: @escaping () -> Void) {
         (self.book, self.line, self.remove) = (book, line, remove)
@@ -27,22 +28,21 @@ struct NoteView: View {
             TextField("Write a note", text: $note, axis: .vertical).font(.app(17)).lineLimit(1...8).padding(.top, 4)
         }
         .animation(.easeOut(duration: 0.25), value: now.answer)
-        .animation(.easeOut(duration: 0.25), value: library.lookUps[line.id])
+        .animation(.easeOut(duration: 0.25), value: library.lookUp(of: line, in: book))
+        .sheet(isPresented: $isAddingKey) { KeyView { library.lookUp(line, in: book) } }
         .onAppear { if now.answer == nil { library.lookUp(line, in: book) } }
-        .task(id: note) {
-            try? await Task.sleep(for: .milliseconds(600))
-            if !Task.isCancelled { save() }
-        }
-        .onDisappear(perform: save)
+        .onChange(of: note) { library.setNote(note.trimmingCharacters(in: .whitespacesAndNewlines), for: line, in: book) }
     }
 
     @ViewBuilder private var found: some View {
-        switch library.lookUps[line.id] {
+        switch library.lookUp(of: line, in: book) {
         case .asking:
             Text("Looking it up…").font(.app(16)).foregroundStyle(Color.quiet).transition(.opacity)
         case .failed(let reason):
             Text(reason).font(.app(16)).foregroundStyle(Color.quiet).transition(.opacity)
-        case nil:
+        case .needsKey:
+            Button { isAddingKey = true } label: { Text("Add a key for DeepSeek to look it up").font(.app(16)).fontWeight(.medium).frame(minHeight: 44).contentShape(.rect) }.buttonStyle(.plain)
+        case .nothing, nil:
             if let answer = now.answer {
                 if answer.sentences.isEmpty {
                     Text("Nothing was found").font(.app(16)).foregroundStyle(Color.quiet).transition(.opacity)
@@ -59,8 +59,9 @@ struct NoteView: View {
         for sentence in answer.sentences {
             if !text.characters.isEmpty { text += AttributedString(" ") }
             text += AttributedString(sentence.text)
-            for source in sentence.sources where answer.sources.indices.contains(source) {
-                var number = AttributedString("\u{2009}\(source + 1)")
+            for source in sentence.sources.sorted() where answer.sources.indices.contains(source) {
+                // A space between two numbers, or 1 and 2 would be read as 12.
+                var number = AttributedString("\u{2009}\(source + 1)" + (source == sentence.sources.max() ? "" : "\u{2009}"))
                 number.swiftUI.font = .app(12)
                 number.swiftUI.baselineOffset = 6
                 number.swiftUI.foregroundColor = .quiet
@@ -74,17 +75,12 @@ struct NoteView: View {
     private var menu: some View {
         Menu {
             Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = line.text }
-            if library.lookUps[line.id] != .asking { Button("Look up again", systemImage: "arrow.clockwise") { library.lookUp(line, in: book) } }
+            if library.lookUp(of: line, in: book) != .asking { Button("Look up again", systemImage: "arrow.clockwise") { library.lookUp(line, in: book) } }
             Button("Remove the line", systemImage: "trash", role: .destructive, action: remove)
         } label: {
             Image(systemName: "ellipsis").font(.system(size: 16, weight: .medium)).foregroundStyle(Color.quiet).frame(width: 44, height: 44).contentShape(.rect)
         }
         .buttonStyle(.plain).accessibilityLabel("More").padding(.top, -8).padding(.trailing, -12)
-    }
-
-    private func save() {
-        let words = note.trimmingCharacters(in: .whitespacesAndNewlines)
-        if now.note != words { library.setNote(words, for: line, in: book) }
     }
 }
 

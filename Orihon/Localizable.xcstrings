@@ -31,6 +31,16 @@
         }
       }
     },
+    "Add a key for DeepSeek to look it up": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tilføj en nøgle til DeepSeek for at slå op"
+          }
+        }
+      }
+    },
     "Add them on the server": {
       "localizations": {
         "da": {
@@ -251,6 +261,16 @@
         }
       }
     },
+    "DeepSeek doesn’t accept the key": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DeepSeek afviser nøglen"
+          }
+        }
+      }
+    },
     "Done": {
       "localizations": {
         "da": {
@@ -291,6 +311,76 @@
         }
       }
     },
+    "Find details": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find oplysninger"
+          }
+        }
+      }
+    },
+    "Find details for %lld books": {
+      "localizations": {
+        "da": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Find oplysninger til %lld bog"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Find oplysninger til %lld bøger"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Find details for %lld book"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Find details for %lld books"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Finding details…": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finder oplysninger…"
+          }
+        }
+      }
+    },
+    "Finding details… %lld left": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finder oplysninger… %lld tilbage"
+          }
+        }
+      }
+    },
     "Finished": {
       "localizations": {
         "da": {
@@ -321,32 +411,32 @@
         }
       }
     },
-    "It can be looked up when you are online": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Det kan slås op, når du er online"
-          }
-        }
-      }
-    },
-    "It couldn’t be looked up": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Det kunne ikke slås op"
-          }
-        }
-      }
-    },
     "Keep on this phone": {
       "localizations": {
         "da": {
           "stringUnit": {
             "state": "translated",
             "value": "Behold på telefonen"
+          }
+        }
+      }
+    },
+    "Key": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nøgle"
+          }
+        }
+      }
+    },
+    "Key for DeepSeek": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nøgle til DeepSeek"
           }
         }
       }
@@ -407,6 +497,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Løs"
+          }
+        }
+      }
+    },
+    "Make a key at [platform.deepseek.com](https://platform.deepseek.com/api_keys) and paste it here.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lav en nøgle på [platform.deepseek.com](https://platform.deepseek.com/api_keys), og indsæt den her."
           }
         }
       }
@@ -517,6 +617,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Noter"
+          }
+        }
+      }
+    },
+    "Nothing more was found": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jeg fandt ikke mere"
           }
         }
       }
@@ -697,6 +807,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sand"
+          }
+        }
+      }
+    },
+    "Save": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gem"
           }
         }
       }
@@ -931,6 +1051,26 @@
         }
       }
     },
+    "The key couldn’t be saved": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nøglen kunne ikke gemmes"
+          }
+        }
+      }
+    },
+    "The key is kept on your own server. The book’s title and author, and what you look up, are sent to DeepSeek.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nøglen gemmes på din egen server. Bogens titel og forfatter, og det du slår op, sendes til DeepSeek."
+          }
+        }
+      }
+    },
     "The server can’t be reached": {
       "localizations": {
         "da": {
@@ -947,6 +1087,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Der er ingen Bogreol eller Audiobookshelf på den adresse"
+          }
+        }
+      }
+    },
+    "There was no answer. Try again later": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der kom ikke noget svar. Prøv igen senere"
           }
         }
       }
@@ -1081,6 +1231,16 @@
         }
       }
     },
+    "You have to be online for this": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du skal være online for at gøre det"
+          }
+        }
+      }
+    },
     "Your DeepSeek account is empty": {
       "localizations": {
         "da": {
@@ -1101,22 +1261,12 @@
         }
       }
     },
-    "Your server can’t look things up": {
+    "Your server can’t do this": {
       "localizations": {
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Din server kan ikke slå op"
-          }
-        }
-      }
-    },
-    "Your server needs a key for DeepSeek first": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Din server mangler en nøgle til DeepSeek"
+            "value": "Din server kan ikke gøre det"
           }
         }
       }
