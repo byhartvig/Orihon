@@ -10,12 +10,10 @@ extension Font {
 extension Color {
     static let page = Color(light: 0xFFFFFF, dark: 0x0D0D0D)
     static let surface = Color(light: 0xF4F4F4, dark: 0x1C1C1C)
-    static let track = Color(light: 0xE4E4E4, dark: 0x333333)
     static let ink = Color(light: 0x141414, dark: 0xF2F2F2)
     static let quiet = Color(light: 0x6B6B6B, dark: 0xA0A0A0)
-    /// Where the page lies when it isn't being read, and the round buttons on it.
+    /// Where the page lies when it isn't being read.
     static let table = Color(light: 0xE7E7E7, dark: 0x181818)
-    static let raised = Color(light: 0xFFFFFF, dark: 0x2E2E2E)
     static let ribbon = Color(light: 0xD8080C, dark: 0xE5191D)
 
     /// SwiftUI may ask for the colour on another thread while something moves. Bound to the main thread, the app would stop there.
@@ -51,67 +49,32 @@ extension View {
     }
 }
 
-/// The one strong button on a page: solid ink with the page's colour for its text.
-struct InkButton: ButtonStyle {
-    @Environment(\.isEnabled) private var isEnabled
-
+/// The one strong button on a page: Apple's own in Liquid Glass, tinted with ink.
+struct InkButton: PrimitiveButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.app(16)).fontWeight(.semibold).foregroundStyle(Color.page)
-            .padding(.horizontal, 24).frame(minHeight: 48)
-            .background(Color.ink, in: .capsule)
-            .opacity(!isEnabled ? 0.35 : configuration.isPressed ? 0.75 : 1)
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
-            .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
+        Button(role: configuration.role, action: configuration.trigger) { configuration.label.font(.app(16)).fontWeight(.semibold).foregroundStyle(Color.page) }
+            .buttonStyle(.glassProminent).buttonBorderShape(.capsule).controlSize(.large).tint(.ink)
     }
 }
 
-/// A round button on the table beside the page.
+/// A cover gives a little under the finger.
+struct CoverButton: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.scaleEffect(configuration.isPressed ? 0.95 : 1).animation(.spring(duration: 0.3, bounce: 0.4), value: configuration.isPressed)
+    }
+}
+
+/// A round button of Liquid Glass, for the places iOS has no bar for.
 struct RoundButton: View {
     let label: LocalizedStringKey
     let symbol: String
-    /// As iOS draws its own buttons at the side of a closed iPhone Duo.
-    let isInBar: Bool
     let action: () -> Void
 
-    init(_ label: LocalizedStringKey, _ symbol: String, isInBar: Bool = false, action: @escaping () -> Void) { (self.label, self.symbol, self.isInBar, self.action) = (label, symbol, isInBar, action) }
+    init(_ label: LocalizedStringKey, _ symbol: String, action: @escaping () -> Void) { (self.label, self.symbol, self.action) = (label, symbol, action) }
 
     var body: some View {
-        Button(action: action) {
-            if isInBar {
-                Image(systemName: symbol).font(.system(size: 19, weight: .medium)).frame(width: 48, height: 48).glassEffect(.regular.interactive(), in: .circle).contentShape(.circle)
-            } else {
-                Image(systemName: symbol).font(.system(size: 16, weight: .medium)).frame(width: 44, height: 44).background(Color.raised, in: .circle).contentShape(.circle)
-            }
-        }
-        .buttonStyle(.plain).accessibilityLabel(label)
-    }
-}
-
-/// One of a few choices, side by side in a rounded tray.
-struct Choice<Value: Hashable>: View {
-    let label: LocalizedStringKey
-    @Binding var selection: Value
-    let options: [(Value, LocalizedStringKey)]
-    @Namespace private var space
-
-    var body: some View {
-        HStack(spacing: 0) {
-            ForEach(options, id: \.0) { value, name in
-                Button { withAnimation(.snappy(duration: 0.22)) { selection = value } } label: {
-                    Text(name).font(.app(14, .subheadline)).fontWeight(selection == value ? .semibold : .regular)
-                        .lineLimit(1).minimumScaleFactor(0.75)
-                        .foregroundStyle(selection == value ? Color.ink : Color.quiet)
-                        .padding(.horizontal, 6).frame(maxWidth: .infinity, minHeight: 36)
-                        .background { if selection == value { Capsule().fill(Color(light: 0xFFFFFF, dark: 0x3D3D3D)).matchedGeometryEffect(id: "chosen", in: space) } }
-                        .contentShape(.capsule)
-                }
-                .buttonStyle(.plain).accessibilityAddTraits(selection == value ? .isSelected : [])
-            }
-        }
-        .padding(4)
-        .background(Color.track, in: .capsule)
-        .accessibilityElement(children: .contain).accessibilityLabel(label)
+        Button(action: action) { Image(systemName: symbol).fontWeight(.medium).frame(width: 22, height: 22) }
+            .buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.large).accessibilityLabel(label)
     }
 }
 

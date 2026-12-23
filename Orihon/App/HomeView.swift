@@ -11,6 +11,7 @@ struct HomeView: View {
     /// The line pressed in a widget.
     private struct Noted: Identifiable { let book: Book; let line: Underline; var id: String { line.id } }
     @State private var noted: Noted?
+    @Namespace private var covers
 
     var body: some View {
         // The size is read inside the safe area, so the insets are known, and used outside it.
@@ -19,9 +20,9 @@ struct HomeView: View {
             let half = space.size.width / 2
             HStack(spacing: 0) {
                 NavigationStack {
-                    ShelfView(shown: space.isSpread ? shown?.id : nil, open: { if space.isSpread { chosen = $0 } else { opened = $0 } }, read: read)
+                    ShelfView(shown: space.isSpread ? shown?.id : nil, covers: covers, open: { if space.isSpread { chosen = $0 } else { opened = $0 } }, read: read)
                         .navigationDestination(item: $opened) { id in
-                            BookPage(id: id, read: read)
+                            BookPage(id: id, read: read).navigationTransition(.zoom(sourceID: id, in: covers))
                         }
                 }
                 .frame(width: space.isSpread ? half - gutter(space) - space.safe.leading : nil)

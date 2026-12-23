@@ -6,12 +6,13 @@ struct ShelfView: View {
     @Environment(Library.self) private var library
     /// The book on the other page, marked here.
     let shown: Book.ID?
+    /// The cover grows into the page of its book.
+    let covers: Namespace.ID
     let open: (Book.ID) -> Void
     let read: (Book) -> Void
     @AppStorage("order") private var order = Order.added
     @State private var search = ""
     @State private var isSearching = false
-    @FocusState private var isTyping: Bool
     @State private var isSigningIn = false
     @State private var isLeaving = false
     @State private var isAddingKey = false
@@ -24,14 +25,15 @@ struct ShelfView: View {
             LazyVStack(alignment: .leading, spacing: 0) {
                 if !isSearching {
                     if let (book, line) = library.lineOfTheDay { remembered(book, line).padding(.bottom, 40) }
-                    if let current = library.current { CurrentBook(book: current, open: { open(current.id) }, read: { read(current) }).padding(.bottom, 60) }
+                    if let current = library.current { CurrentBook(book: current, covers: covers, open: { open(current.id) }, read: { read(current) }).padding(.bottom, 60) }
                     heading.padding(.bottom, 8)
                     finding
                 }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 96, maximum: 150), spacing: 18)], spacing: 18) {
                     ForEach(books) { book in
-                        Button { open(book.id) } label: { Cover(book: book).modifier(Ring(isChosen: book.id == shown, radius: Cover.radius)).contentShape(.rect) }
-                            .buttonStyle(.plain)
+                        Button { open(book.id) } label: { Cover(book: book).modifier(Ring(isChosen: book.id == shown, radius: Cover.radius)).matchedTransitionSource(id: book.id, in: covers).contentShape(.rect) }
+                            .buttonStyle(CoverButton())
+                            .scrollTransition { cover, phase in cover.scaleEffect(phase.isIdentity ? 1 : 0.94) }
                             .accessibilityLabel("\(book.title), \(book.author)").accessibilityAddTraits(book.id == shown ? .isSelected : [])
                     }
                 }
@@ -52,8 +54,16 @@ struct ShelfView: View {
         }
         .refreshable { await library.refresh() }
         .scrollDismissesKeyboard(.immediately)
-        .safeAreaInset(edge: .bottom, spacing: 0) { searching }
-        .toolbarVisibility(.hidden, for: .navigationBar)
+        // On a closed iPhone Duo iOS puts all of this down the side.
+        .searchable(text: $search, isPresented: $isSearching, prompt: "Title or author")
+        .searchToolbarBehavior(.minimize)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) { menu }
+            ToolbarItem(placement: .bottomBar) { Button("From paper", systemImage: "text.viewfinder") { isUnderlining = true } }
+            ToolbarSpacer(.flexible, placement: .bottomBar)
+            DefaultToolbarItem(kind: .search, placement: .bottomBar)
+        }
+        .navigationBarTitleDisplayMode(.inline)
         .fullScreenCover(isPresented: $isUnderlining) { FromPaperView() }
         .sheet(item: $opened) { opened in
             NoteSheet(book: opened.book, line: opened.line) {
@@ -74,25 +84,22 @@ struct ShelfView: View {
     }
 
     /// What the books are sorted by, and the way to everything else there is to choose here.
+    private var menu: some View {
+        Menu("Sort and more", systemImage: "line.3.horizontal.decrease") {
+            Picker("Sort by", selection: $order.animation(.smooth)) { ForEach(Order.allCases, id: \.self) { Text($0.name) } }
+            if !library.incomplete.isEmpty, library.booksLeft == 0 {
+                Button("Find details for \(library.incomplete.count) books", systemImage: "text.magnifyingglass") { library.findAll() }
+            }
+            Section(library.address?.host() ?? "") {
+                if library.needsLogin { Button("Sign in again", systemImage: "person.crop.circle.badge.exclamationmark") { isSigningIn = true } }
+                Button("Sign out", systemImage: "rectangle.portrait.and.arrow.right") { isLeaving = true }
+            }
+        }
+    }
+
     private var heading: some View {
         HStack {
-            Menu {
-                Picker("Sort by", selection: $order) { ForEach(Order.allCases, id: \.self) { Text($0.name) } }
-                if !library.incomplete.isEmpty, library.booksLeft == 0 {
-                    Button("Find details for \(library.incomplete.count) books", systemImage: "text.magnifyingglass") { library.findAll() }
-                }
-                Section(library.address?.host() ?? "") {
-                    if library.needsLogin { Button("Sign in again", systemImage: "person.crop.circle.badge.exclamationmark") { isSigningIn = true } }
-                    Button("Sign out", systemImage: "rectangle.portrait.and.arrow.right") { isLeaving = true }
-                }
-            } label: {
-                HStack(spacing: 6) {
-                    Text(order.name).font(.app(18, .headline)).fontWeight(.semibold)
-                    Image(systemName: "chevron.down").font(.system(size: 11, weight: .bold)).foregroundStyle(Color.quiet)
-                }
-                .frame(minHeight: 44).contentShape(.rect)
-            }
-            .buttonStyle(.plain)
+            Text(order.name).font(.app(18, .headline)).fontWeight(.semibold).contentTransition(.opacity).frame(minHeight: 44).accessibilityAddTraits(.isHeader)
             Spacer()
             if library.isOffline || library.needsLogin {
                 Button(library.needsLogin ? "Sign in again" : "Offline", systemImage: library.needsLogin ? "person.crop.circle.badge.exclamationmark" : "wifi.slash") {
@@ -127,30 +134,6 @@ struct ShelfView: View {
         .font(.app(15, .subheadline)).foregroundStyle(Color.quiet).padding(.bottom, 16)
     }
 
-    /// A round button within reach of the thumb. Pressed, it becomes the field.
-    private var searching: some View {
-        HStack(spacing: 10) {
-            if isSearching {
-                TextField("Title or author", text: $search)
-                    .font(.app(17)).focused($isTyping).autocorrectionDisabled().submitLabel(.search)
-                    .padding(.horizontal, 20).frame(height: 52).glassEffect(.regular, in: .capsule)
-            } else {
-                Spacer()
-                Button { isUnderlining = true } label: { Image(systemName: "text.viewfinder").font(.system(size: 19, weight: .medium)).frame(width: 52, height: 52).contentShape(.circle) }
-                    .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .circle).accessibilityLabel("From paper")
-            }
-            Button {
-                withAnimation(.snappy) { isSearching.toggle() }
-                search = ""
-                isTyping = isSearching
-            } label: {
-                Image(systemName: isSearching ? "xmark" : "magnifyingglass").font(.system(size: 19, weight: .medium)).contentTransition(.symbolEffect(.replace)).frame(width: 52, height: 52).contentShape(.circle)
-            }
-            .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .circle).accessibilityLabel(isSearching ? "Close the search" : "Search")
-        }
-        .padding(.horizontal, 24).padding(.vertical, 8)
-    }
-
     /// The book being read has its own place at the top.
     private var books: [Book] {
         let words = search.split(separator: " "), current = isSearching ? nil : library.current?.id
@@ -177,12 +160,13 @@ private extension ShelfView.Order {
 private struct CurrentBook: View {
     @Environment(Library.self) private var library
     let book: Book
+    let covers: Namespace.ID
     let open: () -> Void
     let read: () -> Void
 
     var body: some View {
         HStack(alignment: .top, spacing: 22) {
-            Button(action: open) { Cover(book: book).frame(width: 132).ribbon(true) }.buttonStyle(.plain).accessibilityLabel(book.title)
+            Button(action: open) { Cover(book: book).matchedTransitionSource(id: book.id, in: covers).frame(width: 132).ribbon(true) }.buttonStyle(CoverButton()).accessibilityLabel(book.title)
             VStack(alignment: .leading, spacing: 6) {
                 Text(book.title).font(.book(25, .title2)).lineLimit(3).minimumScaleFactor(0.8)
                 Text(book.author).font(.app(15, .subheadline)).foregroundStyle(Color.quiet).lineLimit(1)

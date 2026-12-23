@@ -209,34 +209,37 @@ private struct PaperBooks: View {
     @State private var author = ""
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                ForEach(library.books.filter(\.isPaper)) { book in
-                    Button { choose(book.id) } label: {
-                        HStack(spacing: 12) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(book.title).font(.book(18))
-                                if !book.author.isEmpty { Text(book.author).font(.app(14, .subheadline)).foregroundStyle(Color.quiet) }
+        NavigationStack {
+            Form {
+                let books = library.books.filter(\.isPaper)
+                if !books.isEmpty {
+                    Section {
+                        ForEach(books) { book in
+                            Button { choose(book.id) } label: {
+                                HStack(spacing: 12) {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(book.title).font(.book(18))
+                                        if !book.author.isEmpty { Text(book.author).font(.app(14, .subheadline)).foregroundStyle(Color.quiet) }
+                                    }
+                                    Spacer(minLength: 0)
+                                    if book.id == chosen { Image(systemName: "checkmark").fontWeight(.semibold) }
+                                }
+                                .contentShape(.rect)
                             }
-                            Spacer(minLength: 0)
-                            if book.id == chosen { Ribbon(height: 32) }
+                            .accessibilityAddTraits(book.id == chosen ? .isSelected : [])
                         }
-                        .frame(minHeight: 52).contentShape(.rect)
                     }
-                    .buttonStyle(.plain)
                 }
-                TextField("Title", text: $title).submitLabel(.next).modifier(FieldLook()).padding(.top, 8)
-                TextField("Author", text: $author).textInputAutocapitalization(.words).submitLabel(.done).onSubmit(add).modifier(FieldLook())
-                Button(action: add) { Text("New book").frame(maxWidth: .infinity) }
-                    .buttonStyle(InkButton()).disabled(title.trimmingCharacters(in: .whitespaces).isEmpty).padding(.top, 4)
+                Section {
+                    TextField("Title", text: $title).submitLabel(.next)
+                    TextField("Author", text: $author).textInputAutocapitalization(.words).submitLabel(.done).onSubmit(add)
+                    Button("New book", action: add).fontWeight(.medium).disabled(title.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
             }
-            .frame(maxWidth: 420).padding(26).padding(.top, 10).frame(maxWidth: .infinity)
+            .navigationTitle("Which book?").navigationBarTitleDisplayMode(.inline)
         }
         .foregroundStyle(Color.ink).tint(.ink)
-        .scrollBounceBehavior(.basedOnSize)
         .presentationDetents([.medium, .large])
-        .presentationBackground(Color.page)
-        .presentationCornerRadius(32)
     }
 
     private func add() {

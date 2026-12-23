@@ -9,7 +9,9 @@ An e-book reader for iPhone, made for iPhone Duo. It reads the books on your own
 - Underline in books on paper too: photograph the page and draw over the words. They are read on the phone, and the picture isn't kept.
 - Pull the ribbon all the way down to read for ten minutes. It has risen again when they are over.
 - One of your own lines greets you on the shelf, another each day.
-- Closed, an iPhone Duo shows how far you are as a red ring at its side, in line with the buttons.
+- A red ring shows how far you are. Turn it to go somewhere else in the book. Closed, an iPhone Duo keeps it at its side, in line with the buttons.
+- Focus, on iPhone Duo: the book takes the side with the buttons too, and nothing else is left on the screen.
+- Apple's own bars, sheets, forms and search, in Liquid Glass.
 - Widgets for the Home Screen and the Lock Screen: your book, and the line of the day.
 - "Find details" on a book's page has the server find what the book lacks: a description, a cover, its series, subjects, original title and when it first came out. This and looking things up need Bogreol as the server and a key for DeepSeek, which the app asks for once and the server keeps.
 - Books on the phone can be read without a network. The page you reached is sent when there is one again.

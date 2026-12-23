@@ -37,17 +37,17 @@ struct NoteView: View {
     @ViewBuilder private var found: some View {
         switch library.lookUp(of: line, in: book) {
         case .asking:
-            Text("Looking it up…").font(.app(16)).foregroundStyle(Color.quiet).transition(.opacity)
+            Text("Looking it up…").font(.app(16)).foregroundStyle(Color.quiet).transition(.blurReplace)
         case .failed(let reason):
-            Text(reason).font(.app(16)).foregroundStyle(Color.quiet).transition(.opacity)
+            Text(reason).font(.app(16)).foregroundStyle(Color.quiet).transition(.blurReplace)
         case .needsKey:
             Button { isAddingKey = true } label: { Text("Add a key for DeepSeek to look it up").font(.app(16)).fontWeight(.medium).frame(minHeight: 44).contentShape(.rect) }.buttonStyle(.plain)
         case .nothing, nil:
             if let answer = now.answer {
                 if answer.sentences.isEmpty {
-                    Text("Nothing was found").font(.app(16)).foregroundStyle(Color.quiet).transition(.opacity)
+                    Text("Nothing was found").font(.app(16)).foregroundStyle(Color.quiet).transition(.blurReplace)
                 } else {
-                    Text(Self.text(answer)).font(.app(17)).lineSpacing(5).transition(.opacity)
+                    Text(Self.text(answer)).font(.app(17)).lineSpacing(5).transition(.blurReplace)
                 }
             }
         }
@@ -99,8 +99,6 @@ struct NoteSheet: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .presentationDetents([.height(max(200, height)), .large])
-        .presentationBackground(Color.page)
-        .presentationCornerRadius(32)
     }
 }
 

@@ -149,6 +149,9 @@ struct Theme: Identifiable {
         Theme(id: "night", name: "Night") { $0.set(.newYork, .night, 110, spacing: .airy, margins: .normal, edges: .loose) },
     ]
 
+    /// A look nobody has given a name is the reader's own.
+    static func name(of look: PageLook) -> LocalizedStringKey { all.first { $0.applied(to: look) == look }?.name ?? "Yours" }
+
     func applied(to look: PageLook) -> PageLook {
         var look = look
         change(&look)

@@ -33,8 +33,14 @@ struct ReaderView: View {
     /// What is left of ten minutes of reading, from 1 to 0. The ribbon shows it, and nothing else does.
     @State private var left = 0.0
     private static let sitting = Testing.sitting ?? 600
-    /// Follows the finger on the slider.
+    /// Follows the finger on the ring.
     @State private var sliding: Double?
+    /// Whether the book has the whole screen of an iPhone Duo while it is read, also the side with the buttons.
+    @AppStorage("focus") private var isFocused = false
+    @State private var camera: CGRect?
+    @State private var hasSide = false
+    /// How high the settings are below the looks. Nil when there is room for them beside.
+    @State private var sheetHeight: CGFloat?
 
     init(book: Book) {
         self.book = book
@@ -43,34 +49,30 @@ struct ReaderView: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let space = Space(proxy), card = card(space)
-            ZStack(alignment: .top) {
-                Color.table
-                sheet(space)
-                    .frame(width: space.size.width, height: pageHeight(space), alignment: .top)
-                    .clipShape(.rect(cornerRadius: card.scale < 1 ? Self.cardRadius / card.scale : 0, style: .continuous))
-                    .cardShadow(card.scale < 1)
-                    .scaleEffect(card.scale).offset(card.offset)
-                    .opacity(mode == .look ? 0 : 1)
-                    .simultaneousGesture(MagnifyGesture().updating($pinch) { value, pinch, _ in pinch = min(1, value.magnification) }.onEnded { if $0.magnification < 0.8 { showLooks() } }, isEnabled: mode == .reading && page.isOpen && !page.isFixed)
-                if mode == .look {
-                    let places = lookPlaces(space)
-                    LookView(look: $look, system: system, text: words, foot: page.position.map(foot) ?? "", page: lookPage(space), margins: { margins(space, $0) }, places: places, done: hideLooks).transition(.opacity)
-                } else if let fold = space.tableFold {
-                    desk.frame(width: space.size.width, height: space.size.height - fold.maxY - space.safe.bottom).offset(y: fold.maxY)
-                } else if mode == .controls {
-                    controls(space).transition(.opacity)
+            let space = Space(proxy)
+            ZStack(alignment: .topLeading) {
+                // The space is measured outside the stack, so the page keeps its place when the bar with the buttons comes and goes.
+                NavigationStack {
+                    table(space)
+                        .frame(width: space.size.width, height: space.size.height, alignment: .top)
+                        .ignoresSafeArea()
+                        .toolbar { buttons(space) }
+                        .toolbarVisibility(mode == .controls && space.tableFold == nil ? .visible : .hidden, for: .navigationBar)
+                        .toolbarColorScheme(print.isDark ? .dark : .light, for: .navigationBar)
+                        .navigationBarTitleDisplayMode(.inline)
                 }
-                if let strip = strip(space) { bar(strip) }
+                if mode == .look, let form = lookPlaces(space).form {
+                    looks.frame(width: form.width, height: form.height).offset(x: form.minX - space.safe.leading, y: form.minY - space.safe.top).transition(.opacity)
+                }
             }
-            .frame(width: space.size.width, height: space.size.height, alignment: .top)
-            .offset(x: -space.safe.leading, y: -space.safe.top)
             .onChange(of: pageFrame(space, look), initial: true) { _, frame in
                 isOpenBook = frame.columns == 2
                 page.open(at: library.place(in: book), bookmarks: library.bookmarks(in: book).map(\.id), lines: library.lines(in: book).map(\.id), frame: frame, look: look, scheme: system)
                 page.setFrame(frame)
             }
+            .onChange(of: lookPlaces(space), initial: true) { _, places in (sheetHeight, hasSide) = (places.form == nil ? places.sheet : nil, space.hasSide) }
         }
+        .background { GeometryReader { screen in Color.clear.onChange(of: Space.camera(screen), initial: true) { camera = $1 } }.ignoresSafeArea() }
         // The keyboard is for the note. The page behind it stays as it is.
         .ignoresSafeArea(.keyboard)
         .overlay { if let opened, isOpenBook { otherPage(opened).transition(.opacity) } }
@@ -104,13 +106,62 @@ struct ReaderView: View {
                 page.setBookmarks(library.bookmarks(in: book).map(\.id), marked: page.marked.filter { !ids.contains($0) })
                 removeLines(ids)
             }
+            .modifier(LikePhone(system: system))
         }
         // Folding the phone moves the note between the sheet and the other page, and doesn't close it.
         .sheet(item: Binding { isOpenBook ? nil : opened } set: { if !isOpenBook { opened = $0 } }) { opened in
-            NoteSheet(book: book, line: now(opened)) { removeLines([opened.id]) }
+            NoteSheet(book: book, line: now(opened)) { removeLines([opened.id]) }.modifier(LikePhone(system: system))
+        }
+        // The looks lie above, and can be turned while this is up. Pulled down, the reader is done.
+        .sheet(isPresented: Binding { mode == .look && sheetHeight != nil } set: { if !$0, sheetHeight != nil, mode == .look { hideLooks() } }) {
+            looks.presentationDetents([.height(sheetHeight ?? 300), .large]).presentationBackgroundInteraction(.enabled(upThrough: .height(sheetHeight ?? 300)))
+                .modifier(LikePhone(system: system))
         }
         .sensoryFeedback(.impact(weight: .light), trigger: library.lines(in: book).count)
     }
+
+    /// The page, and what lies around it when it has been put down.
+    private func table(_ space: Space) -> some View {
+        let card = card(space)
+        return ZStack(alignment: .top) {
+            Color.table
+            sheet(space)
+                .frame(width: space.size.width, height: pageHeight(space), alignment: .top)
+                .clipShape(.rect(cornerRadius: card.scale < 1 ? Self.cardRadius / card.scale : 0, style: .continuous))
+                .cardShadow(card.scale < 1)
+                .scaleEffect(card.scale).offset(card.offset)
+                .opacity(mode == .look ? 0 : 1)
+                .simultaneousGesture(MagnifyGesture().updating($pinch) { value, pinch, _ in pinch = min(1, value.magnification) }.onEnded { if $0.magnification < 0.8 { showLooks() } }, isEnabled: mode == .reading && page.isOpen && !page.isFixed)
+            if mode == .look {
+                LookView(look: $look, system: system, text: words, foot: page.position.map(foot) ?? "", page: lookPage(space), margins: { margins(space, $0) }, places: lookPlaces(space), done: hideLooks).transition(.opacity)
+            } else if let fold = space.tableFold {
+                desk.frame(width: space.size.width, height: space.size.height - fold.maxY - space.safe.bottom).offset(y: fold.maxY)
+            } else if mode == .controls || hasBar(space) && !isFocused {
+                let inCorner = hasBar(space), full = space.size
+                // iOS has the middle of its buttons 48 from the edge. Folded like a book, the ring keeps out of the bend.
+                let x = inCorner ? full.width - 48 : space.bookFold == nil ? full.width / 2 : full.width * 0.75
+                let y = full.height - (inCorner ? 48 : max(space.safe.bottom, 16) + 34)
+                dial(inCorner ? .bottomTrailing : .center)
+                    .opacity(pinch < 1 ? 0 : 1)
+                    .position(x: x, y: y)
+                    .transition(.scale(scale: 0.6, anchor: UnitPoint(x: x / full.width, y: y / full.height)).combined(with: .opacity))
+            }
+        }
+    }
+
+    /// Apple's own bar: across the top on most phones, down the side of a closed iPhone Duo.
+    @ToolbarContentBuilder private func buttons(_ space: Space) -> some ToolbarContent {
+        if mode == .controls, space.tableFold == nil {
+            ToolbarItem(placement: .cancellationAction) { Button("Close the book", systemImage: "xmark", action: close) }
+            if origin != nil { ToolbarItem(placement: .principal) { returnButton } }
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                if hasContents { Button("Contents", systemImage: "list.bullet") { showsContents = true } }
+                if !page.isFixed { Button("Appearance", systemImage: "textformat.size", action: showLooks) }
+            }
+        }
+    }
+
+    private var looks: some View { LookForm(look: $look, focus: hasSide ? $isFocused : nil, done: hideLooks) }
 
     private var print: Paper.Print { look.paper.print(system) }
     private var ink: Color { Color(hex: print.text) }
@@ -175,14 +226,14 @@ struct ReaderView: View {
         case .reading: return (max(0.7, 1 - (1 - pinch) * 0.6), .zero)
         case .controls:
             guard space.tableFold == nil else { return (1, .zero) }
-            let edges = edges(space), top = edges.top + 60, bottom = edges.bottom + 72
+            let edges = edges(space), top = edges.top + 60, bottom = hasBar(space) ? top : edges.bottom + 72
             let width = space.size.width - edges.leading - edges.trailing
             // An open book stays with its middle over the bend.
             let x = isSpread(space) ? 0 : (edges.leading - edges.trailing) / 2
             return (min(width / space.size.width, (height - top - bottom) / height), CGSize(width: x, height: (top - bottom) / 2))
         case .look:
             let places = lookPlaces(space)
-            return (places.scale, CGSize(width: places.cards.midX - space.size.width / 2, height: places.cards.midY + 22 - height / 2))
+            return (places.scale, CGSize(width: places.cards.midX - space.size.width / 2, height: places.cards.midY - height / 2))
         }
     }
 
@@ -202,37 +253,46 @@ struct ReaderView: View {
     }
 
     private func lookPlaces(_ space: Space) -> LookView.Places {
-        let edges = edges(space), page = lookPage(space), full = space.size
-        // Folded like a book, everything keeps to the right page.
-        let left = space.bookFold?.maxX ?? space.safe.leading, width = full.width - left - space.safe.trailing
-        let wheels = space.tableFold.map { CGRect(x: left, y: $0.maxY, width: width, height: full.height - $0.maxY - edges.bottom) }
-            ?? CGRect(x: left, y: full.height - edges.bottom - 126, width: width, height: 126)
-        let cards = CGRect(x: left, y: edges.top, width: width, height: (space.tableFold?.minY ?? wheels.minY) - edges.top - 8)
-        return .init(cards: cards, wheels: wheels, scale: max(0.1, min((cards.height - 68) / page.height, width * 0.7 / page.width)))
+        let edges = edges(space), page = lookPage(space), full = space.size, width = full.width - space.safe.leading - space.safe.trailing
+        let cards: CGRect, form: CGRect?, sheet = min(340, full.height * 0.43)
+        if let fold = space.tableFold {
+            // On a table they are on each their side of the fold, and in an open book on each their page.
+            cards = CGRect(x: space.safe.leading, y: edges.top, width: width, height: fold.minY - edges.top - 12)
+            form = CGRect(x: 0, y: fold.maxY, width: full.width, height: full.height - fold.maxY)
+        } else if space.isSpread {
+            let half = full.width / 2, bend = (space.bookFold?.width ?? 0) / 2
+            cards = CGRect(x: space.safe.leading, y: edges.top, width: half - bend - space.safe.leading, height: full.height - edges.top - edges.bottom)
+            form = CGRect(x: half + bend, y: 0, width: half - bend, height: full.height)
+        } else {
+            cards = CGRect(x: space.safe.leading, y: edges.top, width: width, height: full.height - sheet - edges.top - 20)
+            form = nil
+        }
+        return .init(cards: cards, form: form, sheet: sheet, scale: max(0.1, min(cards.height / page.height, cards.width * 0.72 / page.width)))
     }
 
-    /// A closed iPhone Duo keeps a strip free at its side, for the clock at the top and buttons below it. An app may use the rest.
-    private func strip(_ space: Space) -> CGRect? {
-        // iOS has its first button 174 down, and the middle of them all 48 from the edge. The ring is as far from the corner's other side.
-        let width = space.safe.trailing, top: CGFloat = 174, bottom: CGFloat = 24
-        guard !isSpread(space), space.tableFold == nil, width - space.safe.leading > 40, space.size.height - top - bottom > 240 else { return nil }
-        return CGRect(x: space.size.width - 78, y: top, width: 60, height: space.size.height - top - bottom)
+    /// A closed iPhone Duo has its buttons down the side, and there the ring is one of them.
+    private func hasBar(_ space: Space) -> Bool { space.hasSide && !isSpread(space) && space.tableFold == nil }
+
+    /// What the page keeps clear of. In focus only the camera is left at the side, and the words begin below it.
+    private func safe(_ space: Space) -> EdgeInsets {
+        guard isFocused, space.hasSide else { return space.safe }
+        return EdgeInsets(top: max(space.safe.top, (camera?.maxY ?? 0) - 8), leading: 0, bottom: space.safe.bottom, trailing: 0)
     }
 
     /// Standing on a table, the book is on the upper half and the controls on the lower.
     private func pageHeight(_ space: Space) -> CGFloat { space.tableFold?.minY ?? space.size.height }
 
     private func pageFrame(_ space: Space, _ look: PageLook) -> PageFrame {
-        let columns = isSpread(space) ? 2 : 1
+        let columns = isSpread(space) ? 2 : 1, safe = safe(space)
         // The two pages meet at the middle of the screen, where it bends, so both sides get the same margin.
-        let side = max(space.safe.leading, space.safe.trailing)
+        let side = max(safe.leading, safe.trailing)
         let width = max(1, space.size.width)
         // foliate puts the same distance at the edges as between the pages.
         let extra: CGFloat = switch look.margins { case .narrow: -12; case .normal: 0; case .wide: 28 }
         let gap = columns == 2 ? max(72 + extra, (space.bookFold?.width ?? 0) + 48) : 30 + extra
         return PageFrame(
-            top: space.safe.top + 20, bottom: space.tableFold == nil ? max(space.safe.bottom, 12) + 30 : 20,
-            left: columns == 2 ? side : space.safe.leading, right: columns == 2 ? side : space.safe.trailing,
+            top: safe.top + 20, bottom: space.tableFold == nil ? max(safe.bottom, 12) + 30 : 20,
+            left: columns == 2 ? side : safe.leading, right: columns == 2 ? side : safe.trailing,
             columns: columns, gap: (gap / width * 1000).rounded() / 10
         )
     }
@@ -267,7 +327,7 @@ struct ReaderView: View {
             }
             .font(.app(12, .caption)).monospacedDigit().opacity(0.55)
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-            .padding(.leading, isSpread(space) ? 0 : space.safe.leading).padding(.trailing, isSpread(space) ? 0 : space.safe.trailing)
+            .padding(.leading, isSpread(space) ? 0 : safe(space).leading).padding(.trailing, isSpread(space) ? 0 : safe(space).trailing)
             .padding(.bottom, max(space.safe.bottom, 12) - 10)
             .frame(width: space.size.width, height: space.size.height, alignment: .bottom)
         }
@@ -299,32 +359,6 @@ struct ReaderView: View {
 
     // MARK: Controls
 
-    private func controls(_ space: Space) -> some View {
-        VStack {
-            HStack(spacing: 10) {
-                let isInBar = strip(space) != nil
-                if !isInBar { closeButton }
-                Spacer(minLength: 0)
-                if origin != nil { returnButton }
-                Spacer(minLength: 0)
-                if !isInBar { tools }
-            }
-            Spacer()
-            HStack(spacing: 0) {
-                // Folded like a book, the slider keeps to the right page instead of crossing the bend.
-                if space.bookFold != nil { Color.clear.frame(height: 1) }
-                VStack(spacing: 0) {
-                    slider
-                    whereabouts
-                }
-                .frame(maxWidth: 520).padding(.horizontal, 12)
-                .padding(.leading, space.bookFold.map { $0.width / 2 + 16 } ?? 0)
-            }
-        }
-        .padding(edges(space))
-        .frame(width: space.size.width, height: space.size.height)
-    }
-
     /// Everything within reach on the lower half, while the book stands by itself.
     private var desk: some View {
         VStack(spacing: 0) {
@@ -335,15 +369,13 @@ struct ReaderView: View {
                 tools
             }
             Spacer()
-            HStack(spacing: 20) {
+            HStack(spacing: 24) {
                 turnButton("Previous page", "chevron.left", "left")
+                dial(.center)
                 turnButton("Next page", "chevron.right", "right")
             }
             Spacer()
-            VStack(spacing: 6) {
-                whereabouts
-                slider
-            }
+            Text(page.position?.chapter ?? "").font(.app(14, .subheadline)).lineLimit(1).opacity(0.6)
         }
         .padding(24)
     }
@@ -351,7 +383,7 @@ struct ReaderView: View {
     private func turnButton(_ label: LocalizedStringKey, _ symbol: String, _ way: String) -> some View {
         Button { page.turn(way) } label: {
             Image(systemName: symbol).font(.system(size: 26, weight: .medium)).frame(maxWidth: .infinity, minHeight: 88, maxHeight: 140)
-                .background(Color.raised, in: .rect(cornerRadius: 28, style: .continuous)).contentShape(.rect)
+                .contentShape(.rect).glassEffect(.regular.interactive(), in: .rect(cornerRadius: 28))
         }
         .buttonStyle(.plain).accessibilityLabel(label)
     }
@@ -380,16 +412,7 @@ struct ReaderView: View {
             self.origin = nil
             page.go(to: origin.location)
         }
-        .font(.app(15, .subheadline)).fontWeight(.medium).lineLimit(1).frame(minHeight: 44).contentShape(.rect).buttonStyle(.plain)
-    }
-
-    private var whereabouts: some View {
-        HStack {
-            Text(page.position?.chapter ?? "").lineLimit(1)
-            Spacer()
-            Text("\(shownPage) of \(page.position?.pages ?? 1)").monospacedDigit().opacity(0.6)
-        }
-        .font(.app(14, .subheadline))
+        .font(.app(15, .subheadline)).fontWeight(.medium).lineLimit(1).buttonStyle(.glass)
     }
 
     private var shownPage: Int {
@@ -397,43 +420,17 @@ struct ReaderView: View {
         return sliding.map { min(position.pages, Int($0 * Double(position.pages)) + 1) } ?? position.page
     }
 
-    private var slider: some View {
-        Slider(value: Binding { sliding ?? page.position?.fraction ?? 0 } set: { sliding = $0 }) { isSliding in
-            guard !isSliding, let to = sliding else { return }
-            jump { page.seek(to) }
-            sliding = nil
-        }
-        .tint(.ribbon)
-        .accessibilityLabel("Place in the book")
-        .accessibilityValue("Page \(shownPage) of \(page.position?.pages ?? 1)")
-    }
-
-    /// The strip at the side of a closed iPhone Duo: the ring at the bottom, always, and with the controls the buttons at the top, where iOS has them.
-    @ViewBuilder private func bar(_ strip: CGRect) -> some View {
-        if page.isOpen, mode != .look {
-            VStack(spacing: 12) {
-                if mode == .controls {
-                    VStack(spacing: 12) {
-                        RoundButton("Close the book", "xmark", isInBar: true, action: close)
-                        if hasContents { RoundButton("Contents", "list.bullet", isInBar: true) { showsContents = true } }
-                        if !page.isFixed { RoundButton("Appearance", "textformat.size", isInBar: true, action: showLooks) }
-                    }
-                    .transition(.opacity)
-                }
-                Spacer(minLength: 0)
-                if let fraction = sliding ?? page.position?.fraction {
-                    Button { show(mode == .reading ? .controls : .reading) } label: {
-                        ProgressRing(fraction: fraction).animation(.smooth(duration: 0.3), value: fraction).glassEffect(.regular.interactive(), in: .circle).contentShape(.circle)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Progress").accessibilityValue(fraction.formatted(.percent.precision(.fractionLength(0)).locale(.app)))
-                    .accessibilityHint(mode == .reading ? "Shows the controls" : "Hides the controls")
+    @ViewBuilder private func dial(_ anchor: UnitPoint) -> some View {
+        if page.isOpen, let position = page.position {
+            Dial(fraction: sliding ?? position.fraction, page: shownPage, pages: position.pages, anchor: anchor) { if mode != .look { show(mode == .reading ? .controls : .reading) } } turn: { sliding = $0 } release: {
+                guard let to = sliding else { return }
+                jump { page.seek(to) }
+                // The ring stays where it was let go until the page has turned.
+                Task {
+                    try? await Task.sleep(for: .milliseconds(400))
+                    sliding = nil
                 }
             }
-            .frame(width: strip.width, height: strip.height)
-            .opacity(pinch < 1 ? 0 : 1)
-            .position(x: strip.midX, y: strip.midY)
-            .transition(.opacity)
         }
     }
 
@@ -448,7 +445,7 @@ struct ReaderView: View {
         }
     }
 
-    private func show(_ mode: Mode) { withAnimation(.smooth(duration: 0.36)) { self.mode = mode } }
+    private func show(_ mode: Mode) { withAnimation(.spring(duration: 0.42, bounce: 0.18)) { self.mode = mode } }
 
     private func showLooks() {
         Task {
@@ -521,6 +518,12 @@ struct ReaderView: View {
     }
 }
 
+/// The page may be dark on a light phone. What Apple lays on top of it still looks like the rest of the phone.
+private struct LikePhone: ViewModifier {
+    let system: ColorScheme
+    func body(content: Content) -> some View { content.foregroundStyle(Color.ink).tint(.ink).environment(\.colorScheme, system) }
+}
+
 private struct ContentsView: View {
     let chapters: [Chapter]
     let current: String?
@@ -551,17 +554,18 @@ private struct ContentsView: View {
                 .toolbar {
                     if !marks.isEmpty, !chapters.isEmpty {
                         ToolbarItem(placement: .principal) {
-                            Choice(label: "Show", selection: $showsNotes, options: [(false, "Chapters"), (true, "Notes")]).frame(width: 260)
+                            Picker("Show", selection: $showsNotes) {
+                                Text("Chapters").tag(false)
+                                Text("Notes").tag(true)
+                            }
+                            .pickerStyle(.segmented).frame(width: 240)
                         }
                     }
                 }
                 .onChange(of: marks.isEmpty) { if marks.isEmpty { showsNotes = false } }
                 .navigationTitle("Contents").navigationBarTitleDisplayMode(.inline)
-                .toolbarBackground(Color.surface, for: .navigationBar)
         }
         .presentationDetents([.medium, .large])
-        .presentationBackground(Color.surface)
-        .presentationCornerRadius(32)
     }
 
     private var notes: some View {
@@ -582,7 +586,7 @@ private struct ContentsView: View {
             }
             .onDelete { remove($0.map { marks[$0].id }) }
         }
-        .listStyle(.plain)
+        .listStyle(.plain).scrollContentBackground(.hidden)
     }
 
     private var all: some View {
@@ -600,7 +604,7 @@ private struct ContentsView: View {
                 .accessibilityAddTraits(line.chapter.id == current ? .isSelected : [])
                 .listRowSeparator(.hidden).listRowBackground(Color.clear)
             }
-            .listStyle(.plain)
+            .listStyle(.plain).scrollContentBackground(.hidden)
             .onAppear { if let line = entries.first(where: { $0.chapter.id == current }) { list.scrollTo(line.id, anchor: .center) } }
         }
     }

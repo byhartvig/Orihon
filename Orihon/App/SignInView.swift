@@ -15,18 +15,20 @@ struct SignInView: View {
     var done: () -> Void = {}
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 12) {
-                Text(verbatim: "Orihon").font(.book(40, .largeTitle)).padding(.bottom, 20)
+        Form {
+            Section {
                 field("Server address", text: $address, .address)
                     .textContentType(.URL).keyboardType(.URL)
                 field("Username", text: $username, .username)
                     .textContentType(.username)
                 SecureField("Password", text: $password)
-                    .textContentType(.password).focused($focus, equals: .password).submitLabel(.go).modifier(FieldLook())
-                if let problem {
-                    Text(problem).font(.app(15, .subheadline)).fontWeight(.medium).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4)
-                }
+                    .textContentType(.password).focused($focus, equals: .password).submitLabel(.go)
+            } header: {
+                Text(verbatim: "Orihon").font(.book(40, .largeTitle)).foregroundStyle(Color.ink).textCase(nil).frame(maxWidth: .infinity).padding(.vertical, 20)
+            } footer: {
+                if let problem { Text(problem).fontWeight(.medium).foregroundStyle(Color.ink) }
+            }
+            Section {
                 Button(action: signIn) {
                     ZStack {
                         Text("Sign in").opacity(isWorking ? 0 : 1)
@@ -36,16 +38,12 @@ struct SignInView: View {
                 }
                 .buttonStyle(InkButton())
                 .disabled(isWorking || address.isEmpty || username.isEmpty || password.isEmpty)
-                .padding(.top, 8)
+                .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
             }
-            .frame(maxWidth: 360)
-            .padding(24)
-            .frame(maxWidth: .infinity)
-            .containerRelativeFrame(.vertical, alignment: .center) { height, _ in height }
         }
-        .scrollBounceBehavior(.basedOnSize)
+        .frame(maxWidth: 480).frame(maxWidth: .infinity)
+        .background(Color(uiColor: .systemGroupedBackground))
         .scrollDismissesKeyboard(.interactively)
-        .background(Color.page)
         .onSubmit {
             switch focus {
             case .address: focus = .username
@@ -63,7 +61,7 @@ struct SignInView: View {
 
     private func field(_ label: LocalizedStringKey, text: Binding<String>, _ field: Field) -> some View {
         TextField(label, text: text)
-            .textInputAutocapitalization(.never).autocorrectionDisabled().focused($focus, equals: field).submitLabel(.next).modifier(FieldLook())
+            .textInputAutocapitalization(.never).autocorrectionDisabled().focused($focus, equals: field).submitLabel(.next)
     }
 
     private func signIn() {
@@ -89,11 +87,5 @@ struct SignInView: View {
                 problem = "The server can’t be reached"
             }
         }
-    }
-}
-
-struct FieldLook: ViewModifier {
-    func body(content: Content) -> some View {
-        content.padding(.horizontal, 16).frame(height: 54).background(Color.surface, in: .rect(cornerRadius: 18, style: .continuous))
     }
 }

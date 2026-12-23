@@ -195,23 +195,36 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         try await picture("12-udseender")
         try await choose("Calm")
         try await picture("12a-rolig")
-        // The wheel, and what it turns.
-        turn("Size", 60)
+        // The settings are Apple's own form, in a sheet that can be pulled up.
+        press(app.steppers.firstMatch.buttons.element(boundBy: 1))
         try await Task.sleep(for: .seconds(1))
         XCTAssertEqual(look.label, "Yours")
-        turn("Setting", 104)
-        XCTAssert(app.descendants(matching: .any)["Typeface"].firstMatch.waitForExistence(timeout: 5))
+        try await picture("12b-større")
+        lift(look, -260)
+        press(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Typeface'")))
         try await Task.sleep(for: .seconds(1))
-        try await picture("12b-skrift")
-        turn("Setting", 104)
+        try await picture("12c-skrift")
+        press(app.buttons["New York"])
         try await Task.sleep(for: .seconds(1))
-        try await picture("12c-papir")
-        press(app.buttons["Done"])
-        try await Task.sleep(for: .seconds(2))
-        try await picture("12d-dit-eget")
-        tap(0.5)
-        press(app.buttons["Appearance"])
-        XCTAssert(look.waitForExistence(timeout: 10))
+        try await picture("12d-indstillinger")
+        let ring = app.buttons["Place in the book"].firstMatch
+        if canFold {
+            // In focus nothing but the book is left while it is read.
+            toggleFocus()
+            try await Task.sleep(for: .seconds(2))
+            press(app.buttons["Done"])
+            try await Task.sleep(for: .seconds(3))
+            try await picture("12f-fokus")
+            XCTAssertFalse(ring.exists, "The side is empty in focus")
+            tap(0.5)
+            XCTAssert(ring.waitForExistence(timeout: 5), "The ring comes with the buttons")
+            press(app.buttons["Appearance"])
+            XCTAssert(look.waitForExistence(timeout: 10))
+            lift(look, -260)
+            toggleFocus()
+        }
+        lift(look, 260)
+        try await Task.sleep(for: .seconds(1))
         try await choose("Night")
         try await picture("12e-nat")
         try await choose("Original", forward: false)
@@ -279,26 +292,24 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         try await picture("15-til-sidst")
         tap(0.5)
 
-        // Closed, an iPhone Duo has a ring at its side that shows how far the book is read. A press on it brings the controls and takes them away.
-        if canFold {
-            let ring = app.buttons["Progress"].firstMatch
-            XCTAssert(ring.waitForExistence(timeout: 5))
-            XCTAssertEqual(ring.frame.width, 48, accuracy: 1)
-            XCTAssertEqual(ring.frame.midX, app.buttons["Close the book"].frame.midX, accuracy: 1, "The ring is in line with the buttons")
-            let before = ring.value as? String
-            try await Task.sleep(for: .seconds(1))
-            try await picture("15b-ring")
-            app.sliders["Place in the book"].firstMatch.adjust(toNormalizedSliderPosition: 0.7)
-            try await Task.sleep(for: .seconds(3))
-            XCTAssertNotEqual(ring.value as? String, before, "The ring follows the slider")
-            try await picture("15c-ring-længere")
-            press(ring)
-            try await Task.sleep(for: .seconds(2))
-            XCTAssertFalse(app.buttons["Close the book"].exists)
-            try await picture("15d-ring-læser")
-            press(ring)
-            XCTAssert(app.buttons["Close the book"].waitForExistence(timeout: 5))
-        }
+        // The ring shows how far the book is read. It is turned to go somewhere else in it, and pressed to put the controls away.
+        XCTAssert(ring.waitForExistence(timeout: 5))
+        XCTAssertEqual(ring.frame.width, 48, accuracy: 1)
+        let before = ring.value as? String
+        try await Task.sleep(for: .seconds(1))
+        try await picture("15b-ring")
+        let middle = ring.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        middle.withOffset(CGVector(dx: 0, dy: -18)).press(forDuration: 0.1, thenDragTo: middle.withOffset(CGVector(dx: 30, dy: 4)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        try await Task.sleep(for: .seconds(3))
+        XCTAssertNotEqual(ring.value as? String, before, "The ring was turned")
+        try await picture("15c-ring-drejet")
+        press(ring)
+        try await Task.sleep(for: .seconds(2))
+        XCTAssertFalse(app.buttons["Close the book"].exists)
+        XCTAssertEqual(ring.exists, canFold, "Only a closed iPhone Duo has room for the ring while one reads")
+        try await picture("15d-ring-læser")
+        if canFold { press(ring) } else { tap(0.5) }
+        XCTAssert(app.buttons["Close the book"].waitForExistence(timeout: 5))
 
         // A book on paper: the words are found on the picture of a page, and a finger underlines them.
         press(app.buttons["Close the book"])
@@ -322,6 +333,18 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         try await Task.sleep(for: .seconds(2))
         try await picture("16d-bog-på-papir")
         XCTAssert(app.buttons["Underline"].exists)
+        goBack()
+        try await Task.sleep(for: .seconds(2))
+        // The label is iOS's own, in the language of the phone.
+        press(app.buttons.matching(NSPredicate(format: "label IN {'Search', 'Søg'}")))
+        let search = app.searchFields.firstMatch
+        XCTAssert(search.waitForExistence(timeout: 5), "The search opens")
+        if search.exists {
+            search.typeText("drac")
+            try await Task.sleep(for: .seconds(1))
+            try await picture("16e-søgning")
+            XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Frankenstein'")).firstMatch.exists, "Only what was searched for is left")
+        }
 
         // The widgets: first as the app draws them, then on the real Home Screen.
         XCUIDevice.shared.press(.home)
@@ -407,11 +430,19 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         XCTAssertEqual(look.label, name)
     }
 
-    /// Presses a wheel beside its middle, so that comes to the middle instead.
-    @MainActor private func turn(_ wheel: String, _ distance: Double) {
-        let wheel = app.descendants(matching: .any)[wheel].firstMatch
-        guard wheel.waitForExistence(timeout: 5) else { return XCTFail("Not there: \(wheel)") }
-        wheel.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: distance, dy: 0)).tap()
+    /// Pulls the sheet with the settings up or down by its heading.
+    @MainActor private func lift(_ heading: XCUIElement, _ distance: Double) {
+        let from = heading.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: distance)), withVelocity: .fast, thenHoldForDuration: 0)
+    }
+
+    @MainActor private func toggleFocus() {
+        let toggle = app.switches["Focus"].firstMatch
+        for _ in 0..<3 where !toggle.exists || !toggle.isHittable { app.collectionViews.firstMatch.swipeUp() }
+        guard toggle.exists else { return XCTFail("Not there: Focus") }
+        let was = toggle.value as? String
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        XCTAssertNotEqual(toggle.value as? String, was, "Focus is changed")
     }
 
     /// Presses the page itself: near its right side is forward, in the middle is the controls.

@@ -11,28 +11,27 @@ struct KeyView: View {
     @State private var isWorking = false
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text("Key for DeepSeek").font(.app(22, .title2)).fontWeight(.semibold)
-                Text("Make a key at [platform.deepseek.com](https://platform.deepseek.com/api_keys) and paste it here.").font(.app(16))
-                SecureField("Key", text: $key).textContentType(.none).submitLabel(.done).onSubmit(save).modifier(FieldLook())
-                if let problem { Text(problem).font(.app(15, .subheadline)).fontWeight(.medium) }
-                Text("The key is kept on your own server. The book’s title and author, and what you look up, are sent to DeepSeek.").font(.app(14, .subheadline)).foregroundStyle(Color.quiet)
-                Button(action: save) {
-                    ZStack {
-                        Text("Save").opacity(isWorking ? 0 : 1)
-                        if isWorking { ProgressView().tint(.page) }
+        NavigationStack {
+            Form {
+                Section {
+                    SecureField("Key", text: $key).textContentType(.none).submitLabel(.done).onSubmit(save)
+                } footer: {
+                    VStack(alignment: .leading, spacing: 10) {
+                        if let problem { Text(problem).fontWeight(.medium).foregroundStyle(Color.ink) }
+                        Text("Make a key at [platform.deepseek.com](https://platform.deepseek.com/api_keys) and paste it here.")
+                        Text("The key is kept on your own server. The book’s title and author, and what you look up, are sent to DeepSeek.")
                     }
-                    .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(InkButton()).disabled(isWorking || key.isEmpty).padding(.top, 4)
             }
-            .frame(maxWidth: 420).padding(26).padding(.top, 10).frame(maxWidth: .infinity)
+            .navigationTitle("Key for DeepSeek").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { dismiss() } }
+                ToolbarItem(placement: .topBarTrailing) {
+                    if isWorking { ProgressView() } else { Button("Save", systemImage: "checkmark", action: save).disabled(key.isEmpty) }
+                }
+            }
         }
-        .scrollBounceBehavior(.basedOnSize)
         .presentationDetents([.medium, .large])
-        .presentationBackground(Color.page)
-        .presentationCornerRadius(32)
     }
 
     private func save() {

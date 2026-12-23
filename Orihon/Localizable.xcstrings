@@ -14,6 +14,7 @@
     "Automatic": {},
     "Back to page %lld": {},
     "Bold": {},
+    "Bold text": {},
     "Bookmark": {},
     "Books are removed from this phone. Some places in them haven’t reached the server yet and may be lost.": {},
     "Books are removed from this phone. They stay on the server.": {},
@@ -25,7 +26,6 @@
     "Clear": {},
     "Close": {},
     "Close the book": {},
-    "Close the search": {},
     "Contents": {},
     "Continue": {},
     "Copy": {},
@@ -36,35 +36,14 @@
     "Evening": {},
     "File": {},
     "Find details": {},
-    "Find details for %lld books": {
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Find details for %lld book"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Find details for %lld books"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
+    "Find details for %lld books": {"localizations": {"en": {"variations": {"plural": {"one": {"stringUnit": {"state": "translated", "value": "Find details for %lld book"}}, "other": {"stringUnit": {"state": "translated", "value": "Find details for %lld books"}}}}}}},
     "Finding details…": {},
     "Finding details… %lld left": {},
     "Finished": {},
     "First published": {},
+    "Focus": {},
     "Fog": {},
     "From paper": {},
-    "Hides the controls": {},
     "Keep on this phone": {},
     "Key": {},
     "Key for DeepSeek": {},
@@ -91,6 +70,7 @@
     "Nothing more was found": {},
     "Nothing underlined yet": {},
     "Nothing was found": {},
+    "of %lld": {},
     "Offline": {},
     "Open Settings": {},
     "Original": {},
@@ -103,7 +83,6 @@
     "PDFs can’t be opened here yet": {},
     "Pick a book": {},
     "Place in the book": {},
-    "Progress": {},
     "Previous page": {},
     "Published": {},
     "Publisher": {},
@@ -118,15 +97,12 @@
     "Sand": {},
     "Save": {},
     "Scroll": {},
-    "Search": {},
     "Series": {},
     "Server address": {},
-    "Setting": {},
     "Show": {},
     "Show all": {},
     "Show less": {},
     "Shows something else": {},
-    "Shows the controls": {},
     "Sign in": {},
     "Sign in again": {},
     "Sign out": {},
@@ -134,6 +110,7 @@
     "Size": {},
     "Slate": {},
     "Slide": {},
+    "Sort and more": {},
     "Sort by": {},
     "Straight": {},
     "Subjects": {},
@@ -141,6 +118,7 @@
     "That isn’t a web address": {},
     "The book couldn’t be fetched": {},
     "The book couldn’t be opened": {},
+    "The book fills the whole screen while you read.": {},
     "The book’s": {},
     "The key couldn’t be saved": {},
     "The key is kept on your own server. The book’s title and author, and what you look up, are sent to DeepSeek.": {},
@@ -157,7 +135,6 @@
     "Underline": {},
     "Untitled": {},
     "Username": {},
-    "Weight": {},
     "What you have underlined in it is deleted too.": {},
     "Which book?": {},
     "White": {},
