@@ -236,6 +236,7 @@ private struct PaperBooks: View {
                     Button("New book", action: add).fontWeight(.medium).disabled(title.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
+            .onPaper(.surface)
             .navigationTitle("Which book?").navigationBarTitleDisplayMode(.inline)
         }
         .foregroundStyle(Color.ink).tint(.ink)

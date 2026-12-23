@@ -99,6 +99,7 @@ struct NoteSheet: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .scrollDismissesKeyboard(.interactively)
+        .onPaper()
         .presentationDetents([.height(max(200, height)), .large])
     }
 }

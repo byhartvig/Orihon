@@ -23,6 +23,7 @@ struct KeyView: View {
                     }
                 }
             }
+            .onPaper(.surface)
             .navigationTitle("Key for DeepSeek").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { dismiss() } }

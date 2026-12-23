@@ -586,7 +586,7 @@ private struct ContentsView: View {
             }
             .onDelete { remove($0.map { marks[$0].id }) }
         }
-        .listStyle(.plain).scrollContentBackground(.hidden)
+        .listStyle(.plain).onPaper()
     }
 
     private var all: some View {
@@ -604,7 +604,7 @@ private struct ContentsView: View {
                 .accessibilityAddTraits(line.chapter.id == current ? .isSelected : [])
                 .listRowSeparator(.hidden).listRowBackground(Color.clear)
             }
-            .listStyle(.plain).scrollContentBackground(.hidden)
+            .listStyle(.plain).onPaper()
             .onAppear { if let line = entries.first(where: { $0.chapter.id == current }) { list.scrollTo(line.id, anchor: .center) } }
         }
     }

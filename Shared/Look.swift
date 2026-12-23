@@ -78,6 +78,14 @@ struct RoundButton: View {
     }
 }
 
+extension View {
+    /// Lays paper between a sheet's glass and the words on it, so what is behind only shines through faintly and doesn't disturb the reading.
+    /// The glass itself is still Apple's: a background of the sheet's own would take its edge away.
+    func onPaper(_ paper: Color = .page) -> some View {
+        scrollContentBackground(.hidden).background { paper.opacity(0.8).ignoresSafeArea() }
+    }
+}
+
 /// Marks the chosen one with a ring a little outside it. Light papers get a hairline, or they would vanish on a light table.
 struct Ring: ViewModifier {
     let isChosen: Bool

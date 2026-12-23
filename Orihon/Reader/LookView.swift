@@ -117,6 +117,7 @@ struct LookForm: View {
                     }
                 }
             }
+            .onPaper(.surface)
             .toolbar {
                 ToolbarItem(placement: .principal) { Text(Theme.name(of: look)).font(.app(17, .headline)).fontWeight(.semibold).contentTransition(.opacity).accessibilityIdentifier("look") }
                 ToolbarItem(placement: .topBarTrailing) { Button("Done", systemImage: "checkmark", action: done) }
