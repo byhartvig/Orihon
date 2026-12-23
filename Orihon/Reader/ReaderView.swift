@@ -53,8 +53,8 @@ struct ReaderView: View {
             ZStack(alignment: .topLeading) {
                 // The space is measured outside the stack, so the page keeps its place when the bar with the buttons comes and goes.
                 NavigationStack {
-                    table(space)
-                        .frame(width: space.size.width, height: space.size.height, alignment: .top)
+                    // Held at the top corner, so the keyboard can't push the page up by making the room smaller.
+                    GeometryReader { _ in table(space).frame(width: space.size.width, height: space.size.height, alignment: .top) }
                         .ignoresSafeArea()
                         .toolbar { buttons(space) }
                         .toolbarVisibility(mode == .controls && space.tableFold == nil ? .visible : .hidden, for: .navigationBar)

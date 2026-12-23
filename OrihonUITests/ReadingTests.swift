@@ -175,9 +175,10 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
             try await picture("10g-streg-åben")
             try await pose(.closed)
         }
-        // A press on the page beside the note puts it away. The first may only make the note lower.
+        // The note is pulled down to put it away. With the keyboard up it is high, and the first pull may only make it lower.
         for _ in 0..<4 where answer.exists {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.03)).tap()
+            let from = answer.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 420)), withVelocity: .fast, thenHoldForDuration: 0)
             try await Task.sleep(for: .seconds(2))
         }
         XCTAssertFalse(answer.exists, "The note is put away")
