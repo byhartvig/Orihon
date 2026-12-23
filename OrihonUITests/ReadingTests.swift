@@ -53,7 +53,12 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         try await Task.sleep(for: .seconds(3))
         tap(0.5)
         press(app.buttons["Contents"])
-        press(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Rabbit-Hole'")).firstMatch)
+        let chapter = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Rabbit-Hole'")).firstMatch
+        // The list begins at the chapter one is in, and on a small sheet the first one is further up.
+        try await Task.sleep(for: .seconds(1))
+        for _ in 0..<4 where !isShown(chapter) { app.collectionViews.firstMatch.swipeDown() }
+        press(chapter)
+        XCTAssert(chapter.waitForNonExistence(timeout: 10), "The contents are put away")
         try await Task.sleep(for: .seconds(3))
         if !isShown(app.buttons["Appearance"]) { tap(0.5) }
         press(app.buttons["Appearance"])
@@ -268,7 +273,12 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         try await Task.sleep(for: .seconds(3))
         tap(0.5)
         press(app.buttons["Contents"])
-        press(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Rabbit-Hole'")).firstMatch)
+        let chapter = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Rabbit-Hole'")).firstMatch
+        // The list begins at the chapter one is in, and on a small sheet the first one is further up.
+        try await Task.sleep(for: .seconds(1))
+        for _ in 0..<4 where !isShown(chapter) { app.collectionViews.firstMatch.swipeDown() }
+        press(chapter)
+        XCTAssert(chapter.waitForNonExistence(timeout: 10), "The contents are put away")
         try await Task.sleep(for: .seconds(3))
         if !isShown(app.buttons["Appearance"]) { tap(0.5) }
         press(app.buttons["Appearance"])
