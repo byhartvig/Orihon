@@ -15,6 +15,7 @@ struct ShelfView: View {
     let readAt: (Book, FoundBook.Place) -> Void
     @AppStorage("order") private var order = Order.added
     @AppStorage("shown") private var which = Shown.all
+    @State private var sorted = Sorted()
     @State private var search = ""
     @State private var isSearching = false
     /// Where the words are in the text of the books, and which words.
@@ -30,6 +31,7 @@ struct ShelfView: View {
     @State private var opened: Opened?
 
     var body: some View {
+        let books = books
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 if !isSearching {
@@ -195,7 +197,22 @@ struct ShelfView: View {
     /// The book being read has its own place at the top.
     private var books: [Book] {
         let words = search.split(separator: " "), current = isSearching ? nil : library.current?.id
-        let found = library.books.filter { book in book.id != current && (isSearching || isShown(book)) && words.allSatisfy { "\(book.title) \(book.author) \(book.series ?? "")".localizedStandardContains($0) } }
+        return sorted.books(library.books, order).filter { book in book.id != current && (isSearching || isShown(book)) && words.allSatisfy { "\(book.title) \(book.author) \(book.series ?? "")".localizedStandardContains($0) } }
+    }
+}
+
+/// The books in order, kept until there are others. Each page that is turned asks for them again.
+private final class Sorted {
+    private var last: (from: [Book], order: ShelfView.Order, books: [Book])?
+
+    func books(_ books: [Book], _ order: ShelfView.Order) -> [Book] {
+        if let last, last.order == order, last.from == books { return last.books }
+        let found = Self.sort(books, order)
+        last = (books, order, found)
+        return found
+    }
+
+    private static func sort(_ found: [Book], _ order: ShelfView.Order) -> [Book] {
         switch order {
         case .added: return found
         case .title: return found.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }

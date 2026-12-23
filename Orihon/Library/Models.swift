@@ -137,7 +137,7 @@ nonisolated struct Place: Codable, Hashable, Sendable {
 }
 
 /// A page the ribbon was pulled down on. It is known by its first words, since page numbers change with the size of the text.
-struct Bookmark: Codable, Identifiable, Equatable {
+nonisolated struct Bookmark: Codable, Identifiable, Equatable, Sendable {
     var location: String
     var fraction: Double
     var chapter: String
@@ -147,7 +147,7 @@ struct Bookmark: Codable, Identifiable, Equatable {
 }
 
 /// Words the reader has drawn a line under, and what came of it.
-struct Underline: Codable, Identifiable, Equatable {
+nonisolated struct Underline: Codable, Identifiable, Equatable, Sendable {
     /// Where it is in the book. Also what it is known by.
     var place: String
     var text: String

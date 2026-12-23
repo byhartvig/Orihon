@@ -13,7 +13,7 @@ final class Library {
     static let shared = Library()
     enum Download: Equatable { case fetching, failed }
 
-    private struct Saved: Codable {
+    private nonisolated struct Saved: Codable, Sendable {
         var address: URL
         var username: String
         var books: [Book] = []
@@ -62,14 +62,16 @@ final class Library {
 
     @ObservationIgnored private var server: Server?
     @ObservationIgnored private var writing: Task<Void, Never>?
+    @ObservationIgnored private var writer: Task<Void, Never>?
+    @ObservationIgnored private var isStale = false
     @ObservationIgnored private var sending: Task<Void, Never>?
     @ObservationIgnored private var telling: Task<Void, Never>?
     @ObservationIgnored private var told: Glance?
     @ObservationIgnored private var importing: Task<Void, Never>?
     @ObservationIgnored private var indexed: [Book] = []
 
-    private static let folder = URL.applicationSupportDirectory.appending(path: "Orihon")
-    private static let file = folder.appending(path: "library.json")
+    private nonisolated static let folder = URL.applicationSupportDirectory.appending(path: "Orihon")
+    private nonisolated static let file = folder.appending(path: "library.json")
     private static let booksFolder = folder.appending(path: "Books")
     static let coversFolder = URL.cachesDirectory.appending(path: "Covers")
 
@@ -132,7 +134,7 @@ final class Library {
         saved = nil
         Keychain.clear()
         Pace.forget()
-        try? FileManager.default.removeItem(at: Self.file)
+        write()
         removeFiles()
         tellWidgets()
         tellSpotlight()
@@ -639,8 +641,27 @@ final class Library {
         downloads = [:]
     }
 
+    /// Away from the screen's own work: with many books it takes longer than a page may take to turn.
+    /// One at a time, so nothing older is written on top, and nothing is left after signing out.
     private func write() {
-        guard let saved, let data = try? JSONEncoder().encode(saved) else { return }
-        try? data.write(to: Self.file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        isStale = true
+        guard writer == nil else { return }
+        let time = UIApplication.shared.beginBackgroundTask()
+        writer = Task {
+            while isStale {
+                isStale = false
+                await Self.write(saved)
+            }
+            writer = nil
+            UIApplication.shared.endBackgroundTask(time)
+        }
+    }
+
+    @concurrent private static func write(_ saved: Saved?) async {
+        guard let saved else {
+            try? FileManager.default.removeItem(at: file)
+            return
+        }
+        try? JSONEncoder().encode(saved).write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 }
