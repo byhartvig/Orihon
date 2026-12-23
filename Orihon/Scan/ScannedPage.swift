@@ -28,6 +28,18 @@ nonisolated struct ScannedPage: Codable, Sendable, Equatable {
 
     var words: Set<String> { Set(parts.flatMap { Self.words($0.text) }) }
 
+    /// Every two words in a row. Two pages of a book have many words in common, but hardly any of these.
+    var pairs: Set<String> {
+        let words = Self.words(parts.map(\.text).joined(separator: " "))
+        return words.count < 2 ? Set(words) : Set(zip(words, words.dropFirst()).map { "\($0) \($1)" })
+    }
+
+    /// The same page read again, perhaps not as well. A very short one must be just as short again: its few words may be on another page too.
+    static func isSame(_ a: Set<String>, _ b: Set<String>) -> Bool {
+        let common = Double(a.intersection(b).count), few = min(a.count, b.count)
+        return few >= 25 ? common > Double(few) * 0.5 : common > Double(max(a.count, b.count)) * 0.6
+    }
+
     static func words(_ text: String) -> [String] { text.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init) }
 
     /// 0 when two pages have no words in common, and 1 when they have the same.

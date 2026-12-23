@@ -28,7 +28,10 @@ nonisolated struct ScannedBook: Codable, Sendable, Equatable {
         let pages = opening.sheets.map(\.page).filter { !$0.parts.isEmpty }
         guard let first = pages.first else { return 0 }
         // The same pages again.
-        let known = pages.map { page in leaves.firstIndex { ScannedPage.likeness($0.page.words, page.words) > 0.6 } }
+        let known = pages.map { page in
+            let pairs = page.pairs, near = [last, page.number, leaves.last?.place].compactMap { $0 }
+            return leaves.firstIndex { leaf in near.contains { abs($0 - leaf.place) < 5 } && ScannedPage.isSame(leaf.page.pairs, pairs) }
+        }
         if known.allSatisfy({ $0 != nil }) {
             for (index, page) in zip(known, pages) {
                 guard let index else { continue }
