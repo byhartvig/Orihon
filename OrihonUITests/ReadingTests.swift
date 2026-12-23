@@ -129,7 +129,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         try await Task.sleep(for: .seconds(1))
         try await picture("12-udseende")
         press(app.buttons["Flere valg"])
-        XCTAssert(app.buttons["Rul"].waitForExistence(timeout: 5))
+        XCTAssert(app.buttons["Rul"].firstMatch.waitForExistence(timeout: 5))
         try await picture("12b-flere-valg")
         press(app.buttons["Original"])
         closeLook()
@@ -194,14 +194,15 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
     }
 
     /// XCTest halts the whole test when it can't tap something, so this looks first.
-    @MainActor private func press(_ element: XCUIElement) {
+    @MainActor private func press(_ found: XCUIElement) {
+        let element = found.firstMatch
         guard element.waitForExistence(timeout: 5) else { return XCTFail("Not there: \(element)") }
         element.tap()
     }
 
     /// The panel is pulled down by its top on an ordinary iPhone. Opened, an iPhone Duo shows it beside its button instead.
     @MainActor private func closeLook() {
-        let theme = app.buttons["Original"]
+        let theme = app.buttons["Original"].firstMatch
         guard theme.waitForExistence(timeout: 5) else { return XCTFail("The panel isn't open") }
         let top = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.width / 2, dy: theme.frame.minY - 20))
         top.press(forDuration: 0.05, thenDragTo: top.withOffset(CGVector(dx: 0, dy: 500)), withVelocity: .fast, thenHoldForDuration: 0)
