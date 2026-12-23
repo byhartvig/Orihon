@@ -122,7 +122,7 @@ struct PdfReaderView: View {
 @Observable
 final class PdfPaper {
     struct Line: Identifiable { let id: Int; let label: String; let page: Int; let depth: Int }
-    @ObservationIgnored let view = PDFView()
+    @ObservationIgnored let view = PdfPageView()
     /// Counted from 1. 0 until it is open.
     private(set) var page = 0
     private(set) var count = 0
@@ -143,6 +143,14 @@ final class PdfPaper {
         view.pageShadowsEnabled = false
         view.backgroundColor = .clear
         view.isFindInteractionEnabled = true
+        view.onKey = { [weak self] key in
+            guard let self else { return }
+            switch key {
+            case .controls: onTap()
+            case .right, .next: go(to: page + 1)
+            case .left, .previous: go(to: page - 1)
+            }
+        }
         view.document = document
         view.autoScales = true
         count = document.pageCount
@@ -155,6 +163,7 @@ final class PdfPaper {
             go(to: page)
             try? await Task.sleep(for: .milliseconds(200))
             isLaidOut = true
+            view.becomeFirstResponder()
             turned()
         }
     }
@@ -178,6 +187,13 @@ final class PdfPaper {
         let now = document.index(for: shown) + 1
         if now != page { page = now }
     }
+}
+
+final class PdfPageView: PDFView {
+    var onKey: (PageKey) -> Void = { _ in }
+    override var canBecomeFirstResponder: Bool { true }
+    override var keyCommands: [UIKeyCommand]? { (super.keyCommands ?? []) + PageKey.commands(#selector(pressed)) }
+    @objc private func pressed(_ command: UIKeyCommand) { if let key = PageKey(command) { onKey(key) } }
 }
 
 private struct PdfPages: UIViewRepresentable {

@@ -120,6 +120,10 @@ struct ReaderView: View {
             clock.stop()
         }
         .onAppear(perform: listen)
+        // Whatever lay over the page may have had the keys.
+        .onChange(of: page.isOpen && mode != .look && !showsContents && footnote == nil && opened == nil, initial: true) { _, isAlone in if isAlone { page.webView.becomeFirstResponder() } }
+        .accessibilityAction(.escape) { if mode == .reading { show(.controls) } else { close() } }
+        .accessibilityAction(.magicTap) { if aloud.isOn { aloud.toggle() } else if page.canBeSearched { readAloud() } }
         .onChange(of: page.isOpen) {
             guard page.isOpen, let place = wanted else { return }
             wanted = nil
@@ -361,6 +365,7 @@ struct ReaderView: View {
                     Text(verbatim: foot(position)).padding(.horizontal, 24).frame(minWidth: 120, minHeight: 36).contentShape(.rect)
                 }
                 .buttonStyle(.plain).accessibilityHint("Shows something else").frame(maxWidth: .infinity)
+                .accessibilityAdjustableAction { way in page.turn(way == .increment ? "next" : "previous") }
             }
             .font(.app(12, .caption)).monospacedDigit().opacity(0.55)
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)

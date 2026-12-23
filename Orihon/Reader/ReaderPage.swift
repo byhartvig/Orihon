@@ -98,6 +98,10 @@ final class ReaderPage: NSObject {
         configuration.userContentController.add(Messages(page: self), name: "reader")
         let webView = PageWebView(frame: .zero, configuration: configuration)
         webView.onRelease = { [weak self] in if let self, isOpen { run("reader.underline()") } }
+        webView.onKey = { [weak self] key in
+            guard let self, isOpen else { return }
+            if key == .controls { onMiddle() } else { turn(key.rawValue) }
+        }
         webView.navigationDelegate = self
         webView.isOpaque = false
         webView.backgroundColor = .clear
@@ -163,6 +167,7 @@ final class ReaderPage: NSObject {
         if isOpen { run("reader.wake()") }
     }
 
+    /// `left`, `right`, `next` or `previous`.
     func turn(_ way: String) { run("reader.turn(value)", way) }
     func go(to target: String) { run("reader.go(value)", target) }
     func seek(_ fraction: Double) { run("reader.seek(value)", fraction) }
@@ -342,6 +347,7 @@ final class ReaderFiles: NSObject, WKURLSchemeHandler {
 /// Holding a word and drawing over the text draws a line under it as soon as the finger is lifted. There is no menu in between.
 private final class PageWebView: WKWebView {
     var onRelease: () -> Void = {}
+    var onKey: (PageKey) -> Void = { _ in }
 
     override init(frame: CGRect, configuration: WKWebViewConfiguration) {
         super.init(frame: frame, configuration: configuration)
@@ -349,7 +355,22 @@ private final class PageWebView: WKWebView {
     }
     required init?(coder: NSCoder) { nil }
 
-    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool { false }
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool { action == #selector(pressed) }
+
+    override var keyCommands: [UIKeyCommand]? { PageKey.commands(#selector(pressed)) }
+    @objc private func pressed(_ command: UIKeyCommand) { if let key = PageKey(command) { onKey(key) } }
+
+    /// VoiceOver's way to turn the page is three fingers.
+    override func accessibilityScroll(_ direction: UIAccessibilityScrollDirection) -> Bool {
+        switch direction {
+        case .left: onKey(.right)
+        case .right: onKey(.left)
+        case .next, .up: onKey(.next)
+        case .previous, .down: onKey(.previous)
+        @unknown default: return false
+        }
+        return true
+    }
 
     /// Only watches, and never takes a touch from the page.
     private final class Release: UIGestureRecognizer {

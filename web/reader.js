@@ -25,7 +25,9 @@ let search = 0, script = 0;
 
 const contents = (items) => (items ?? []).map((i) => ({ id: String(i.id ?? ""), label: i.label?.trim() ?? "", target: i.href ?? "", items: contents(i.subitems) }));
 
+/** `left` and `right` are sides of the page; `next` and `previous` follow the way the book is read. */
 function turn(way) {
+  if (way === "next" || way === "previous") way = (way === "next") === (view.book.dir !== "rtl") ? "right" : "left";
   if (guide.step((way === "right") === (view.book.dir !== "rtl") ? 1 : -1)) return post("stepped");
   post("turned");
   return way === "left" ? view.goLeft() : view.goRight();
