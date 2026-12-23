@@ -7,6 +7,7 @@
 - What needs iOS 27.1 (the fold) is behind `#available`, in `Fold.swift`. The app runs from iOS 26 and on ordinary iPhones.
 - The place in a book and its bookmarks are CFIs, and begin at a page's first word, not the space before it. Otherwise the book opens a page too early.
 - Whether a bookmark is on the page shown is measured on the page, not by comparing CFIs. Otherwise it also shows on the page next to it.
+- The page is a thing that can be put down: read, it fills the screen; pressed, it lies on a table as a card with the controls around it (`ReaderView`); and beside it lie its other looks, with one wheel for every setting (`LookView`). A new setting is a new word on the wheel, not a new panel. What there is to choose on the shelf is behind its heading.
 - `PageLook` needs its own `==`. It is kept as text, and Swift would otherwise compare the texts, which made the reader set the book again and again.
 - A closure given to UIKit or SwiftUI that may run off the main thread (a `UIColor` for light and dark, a `Shape`'s path) must be made in `nonisolated` code. Everything else here belongs to the main thread, and Swift stops the app when that is broken.
 - Colours are white, greys and near-black, in `Look.swift`. The red is only for how far you have read and for marked places, never for errors.

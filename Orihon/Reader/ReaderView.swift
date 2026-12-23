@@ -10,9 +10,14 @@ struct ReaderView: View {
 
     let book: Book
     @State private var page: ReaderPage
-    @State private var showsControls = false
+    /// The page fills the screen while it is read. Otherwise it lies on a table as a card, with the controls or its other looks around it.
+    private enum Mode { case reading, controls, look }
+    @State private var mode = Mode.reading
+    /// How far two fingers have pressed the page together, which also shows its other looks.
+    @GestureState(resetTransaction: Transaction(animation: .smooth(duration: 0.3))) private var pinch: CGFloat = 1
     @State private var showsContents = false
-    @State private var showsLook = false
+    /// The words on the page, for its other looks.
+    @State private var words: [String] = []
     /// The place that isn't saved yet.
     @State private var unsaved: ReaderPage.Position?
     @State private var saving: Task<Void, Never>?
@@ -31,25 +36,28 @@ struct ReaderView: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let space = Space(proxy)
+            let space = Space(proxy), card = card(space)
             ZStack(alignment: .top) {
-                PaperView(print: print).ignoresSafeArea()
-                ReaderWebView(page: page)
-                    .frame(width: space.size.width, height: pageHeight(space))
-                    .opacity(page.isOpen ? 1 : 0)
-                    .animation(.easeOut(duration: 0.2), value: page.isOpen)
-                feet(space)
-                if let fold = space.tableFold {
+                Color.table
+                sheet(space)
+                    .frame(width: space.size.width, height: pageHeight(space), alignment: .top)
+                    .clipShape(.rect(cornerRadius: card.scale < 1 ? Self.cardRadius / card.scale : 0, style: .continuous))
+                    .cardShadow(card.scale < 1)
+                    .scaleEffect(card.scale).offset(card.offset)
+                    .opacity(mode == .look ? 0 : 1)
+                    .simultaneousGesture(MagnifyGesture().updating($pinch) { value, pinch, _ in pinch = min(1, value.magnification) }.onEnded { if $0.magnification < 0.8 { showLooks() } }, isEnabled: mode == .reading && page.isOpen && !page.isFixed)
+                if mode == .look {
+                    let places = lookPlaces(space)
+                    LookView(look: $look, system: system, text: words, foot: page.position.map(foot) ?? "", page: lookPage(space), margins: { margins(space, $0) }, places: places, done: hideLooks).transition(.opacity)
+                } else if let fold = space.tableFold {
                     desk.frame(width: space.size.width, height: space.size.height - fold.maxY - space.safe.bottom).offset(y: fold.maxY)
-                } else if showsControls {
+                } else if mode == .controls {
                     controls(space).transition(.opacity)
                 }
-                if page.isOpen { ribbon(space) }
-                if !page.isOpen { waiting.frame(width: space.size.width, height: space.size.height) }
             }
             .frame(width: space.size.width, height: space.size.height, alignment: .top)
             .offset(x: -space.safe.leading, y: -space.safe.top)
-            .onChange(of: pageFrame(space), initial: true) { _, frame in
+            .onChange(of: pageFrame(space, look), initial: true) { _, frame in
                 page.open(at: library.place(in: book), bookmarks: library.bookmarks(in: book).map(\.id), frame: frame, look: look, scheme: system)
                 page.setFrame(frame)
             }
@@ -57,11 +65,11 @@ struct ReaderView: View {
         .foregroundStyle(ink)
         .tint(ink)
         .environment(\.colorScheme, print.isDark ? .dark : .light)
-        .statusBarHidden(!showsControls)
+        .statusBarHidden(mode == .reading)
         // The ribbon is pulled from the edge where iOS has its own things to pull down.
         .defersSystemGestures(on: .top)
-        .persistentSystemOverlays(showsControls ? .automatic : .hidden)
-        .onChange(of: look) { page.setLook(look, system) }
+        .persistentSystemOverlays(mode == .reading ? .hidden : .automatic)
+        .onChange(of: look) { if mode != .look { page.setLook(look, system) } }
         .onChange(of: system) { page.setLook(look, system) }
         .onChange(of: phase) { if phase != .active { save() } }
         .onDisappear(perform: save)
@@ -69,7 +77,7 @@ struct ReaderView: View {
         .sheet(isPresented: $showsContents) {
             ContentsView(chapters: page.contents, current: page.position?.chapterId, bookmarks: library.bookmarks(in: book), pages: page.position?.pages ?? 1) { target in
                 showsContents = false
-                showsControls = false
+                mode = .reading
                 jump { page.go(to: target) }
             } remove: { ids in
                 library.removeBookmarks(ids, in: book)
@@ -81,12 +89,73 @@ struct ReaderView: View {
     private var print: Paper.Print { look.paper.print(system) }
     private var ink: Color { Color(hex: print.text) }
 
+    /// Paper, words, page number and ribbon: what is moved about as one page.
+    private func sheet(_ space: Space) -> some View {
+        ZStack(alignment: .top) {
+            PaperView(print: print)
+            ReaderWebView(page: page)
+                .opacity(page.isOpen ? 1 : 0)
+                .animation(.easeOut(duration: 0.2), value: page.isOpen)
+            feet(space)
+            if mode == .controls, space.tableFold == nil {
+                Color.clear.contentShape(.rect).onTapGesture { show(.reading) }
+                    .accessibilityElement().accessibilityLabel("Continue").accessibilityAddTraits(.isButton).accessibilityAction { show(.reading) }
+            }
+            if page.isOpen { ribbon(space) } else { waiting.frame(maxWidth: .infinity, maxHeight: .infinity) }
+        }
+    }
+
     // MARK: Layout
+
+    static let cardRadius: CGFloat = 26
+
+    /// How small the page is now, and how far it has moved from the middle of its place.
+    private func card(_ space: Space) -> (scale: CGFloat, offset: CGSize) {
+        let height = pageHeight(space)
+        switch mode {
+        case .reading: return (max(0.7, 1 - (1 - pinch) * 0.6), .zero)
+        case .controls:
+            guard space.tableFold == nil else { return (1, .zero) }
+            let edges = edges(space), top = edges.top + 60, bottom = edges.bottom + 72
+            let width = space.size.width - edges.leading - edges.trailing
+            // An open book stays with its middle over the bend.
+            let x = isSpread(space) ? 0 : (edges.leading - edges.trailing) / 2
+            return (min(width / space.size.width, (height - top - bottom) / height), CGSize(width: x, height: (top - bottom) / 2))
+        case .look:
+            let places = lookPlaces(space)
+            return (places.scale, CGSize(width: places.cards.midX - space.size.width / 2, height: places.cards.midY + 22 - height / 2))
+        }
+    }
+
+    /// The distance from the edges of the screen to what can be pressed.
+    private func edges(_ space: Space) -> EdgeInsets {
+        EdgeInsets(top: max(space.safe.top, 16), leading: max(space.safe.leading, 16), bottom: max(space.safe.bottom, 16), trailing: max(space.safe.trailing, 16))
+    }
+
+    /// An open book shows its looks one page at a time.
+    private func lookPage(_ space: Space) -> CGSize { CGSize(width: isSpread(space) ? space.size.width / 2 : space.size.width, height: pageHeight(space)) }
+
+    private func margins(_ space: Space, _ look: PageLook) -> EdgeInsets {
+        let frame = pageFrame(space, look), page = lookPage(space), gap = frame.gap / 100 * space.size.width
+        // reader.js never lets a line get longer than 560.
+        let side = isSpread(space) ? gap * 0.75 : max(gap, (page.width - frame.left - frame.right - 560) / 2)
+        return EdgeInsets(top: frame.top, leading: side + (isSpread(space) ? 0 : frame.left), bottom: frame.bottom, trailing: side + (isSpread(space) ? 0 : frame.right))
+    }
+
+    private func lookPlaces(_ space: Space) -> LookView.Places {
+        let edges = edges(space), page = lookPage(space), full = space.size
+        // Folded like a book, everything keeps to the right page.
+        let left = space.bookFold?.maxX ?? space.safe.leading, width = full.width - left - space.safe.trailing
+        let wheels = space.tableFold.map { CGRect(x: left, y: $0.maxY, width: width, height: full.height - $0.maxY - edges.bottom) }
+            ?? CGRect(x: left, y: full.height - edges.bottom - 126, width: width, height: 126)
+        let cards = CGRect(x: left, y: edges.top, width: width, height: (space.tableFold?.minY ?? wheels.minY) - edges.top - 8)
+        return .init(cards: cards, wheels: wheels, scale: max(0.1, min((cards.height - 68) / page.height, width * 0.7 / page.width)))
+    }
 
     /// Standing on a table, the book is on the upper half and the controls on the lower.
     private func pageHeight(_ space: Space) -> CGFloat { space.tableFold?.minY ?? space.size.height }
 
-    private func pageFrame(_ space: Space) -> PageFrame {
+    private func pageFrame(_ space: Space, _ look: PageLook) -> PageFrame {
         let columns = isSpread(space) ? 2 : 1
         // The two pages meet at the middle of the screen, where it bends, so both sides get the same margin.
         let side = max(space.safe.leading, space.safe.trailing)
@@ -116,7 +185,7 @@ struct ReaderView: View {
 
     /// The chapter and the page number, as at the foot of a printed page.
     @ViewBuilder private func feet(_ space: Space) -> some View {
-        if let position = page.position, page.isOpen, space.tableFold == nil, !showsControls {
+        if let position = page.position, page.isOpen, space.tableFold == nil {
             HStack(spacing: 0) {
                 if isSpread(space) {
                     Text(position.chapter).lineLimit(1).padding(.horizontal, 40).frame(maxWidth: .infinity)
@@ -139,11 +208,11 @@ struct ReaderView: View {
 
     /// Between the two pages of an open book, as a ribbon does. Otherwise in the margin, so it never covers the text.
     private func ribbon(_ space: Space) -> some View {
-        let frame = pageFrame(space), margin = frame.gap / 100 * space.size.width
+        let frame = pageFrame(space, look), margin = frame.gap / 100 * space.size.width
         let isBetween = frame.columns == 2 && space.bookFold == nil
         let x = isBetween ? space.size.width / 2 : space.size.width - frame.right - margin / 2
         return BookmarkRibbon(
-            isMarked: !page.marked.isEmpty, isAway: showsControls && !isBetween && space.tableFold == nil,
+            isMarked: !page.marked.isEmpty, isAway: false,
             tip: max(30, space.safe.top - 8), long: space.safe.top + 80, width: min(14, margin / 2),
             fraction: page.position?.fraction ?? 0, change: setBookmark
         )
@@ -165,30 +234,26 @@ struct ReaderView: View {
 
     private func controls(_ space: Space) -> some View {
         VStack {
-            HStack(spacing: 12) {
+            HStack(spacing: 10) {
                 closeButton
-                Spacer()
+                Spacer(minLength: 0)
+                if origin != nil { returnButton }
+                Spacer(minLength: 0)
                 tools
             }
             Spacer()
             HStack(spacing: 0) {
                 // Folded like a book, the slider keeps to the right page instead of crossing the bend.
                 if space.bookFold != nil { Color.clear.frame(height: 1) }
-                VStack(spacing: 10) {
-                    if origin != nil { returnButton }
-                    VStack(spacing: 2) {
-                        whereabouts
-                        slider
-                    }
-                    .padding(.horizontal, 20).padding(.vertical, 12)
-                    .glassEffect(.regular, in: .rect(cornerRadius: 28, style: .continuous))
+                VStack(spacing: 0) {
+                    slider
+                    whereabouts
                 }
-                .frame(maxWidth: 520)
+                .frame(maxWidth: 520).padding(.horizontal, 12)
                 .padding(.leading, space.bookFold.map { $0.width / 2 + 16 } ?? 0)
             }
         }
-        .padding(.top, max(space.safe.top, 16)).padding(.bottom, max(space.safe.bottom, 16))
-        .padding(.leading, max(space.safe.leading, 16)).padding(.trailing, max(space.safe.trailing, 16))
+        .padding(edges(space))
         .frame(width: space.size.width, height: space.size.height)
     }
 
@@ -213,42 +278,28 @@ struct ReaderView: View {
             }
         }
         .padding(24)
-        .background(ink.opacity(0.05))
     }
 
     private func turnButton(_ label: LocalizedStringKey, _ symbol: String, _ way: String) -> some View {
         Button { page.turn(way) } label: {
             Image(systemName: symbol).font(.system(size: 26, weight: .medium)).frame(maxWidth: .infinity, minHeight: 88, maxHeight: 140)
+                .background(Color.raised, in: .rect(cornerRadius: 28, style: .continuous)).contentShape(.rect)
         }
-        .buttonStyle(.glass).buttonBorderShape(.roundedRectangle(radius: 28)).accessibilityLabel(label)
+        .buttonStyle(.plain).accessibilityLabel(label)
     }
 
     private var closeButton: some View {
-        round("Close the book", "xmark") {
+        RoundButton("Close the book", "xmark") {
             save()
             dismiss()
         }
     }
 
     private var tools: some View {
-        HStack(spacing: 12) {
-            if !page.contents.isEmpty || !library.bookmarks(in: book).isEmpty { round("Contents", "list.bullet") { showsContents = true } }
-            if !page.isFixed {
-                round("Appearance", "textformat.size") { showsLook = true }
-                    .popover(isPresented: $showsLook) {
-                        // The panel is part of the app, so it follows the phone and not the book's paper.
-                        LookView(look: $look)
-                            .environment(\.colorScheme, system)
-                            .frame(minWidth: 340, idealWidth: 360, idealHeight: 470)
-                            .presentationCompactAdaptation(.sheet)
-                    }
-            }
+        HStack(spacing: 10) {
+            if !page.contents.isEmpty || !library.bookmarks(in: book).isEmpty { RoundButton("Contents", "list.bullet") { showsContents = true } }
+            if !page.isFixed { RoundButton("Appearance", "textformat.size", action: showLooks) }
         }
-    }
-
-    private func round(_ label: LocalizedStringKey, _ symbol: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) { Image(systemName: symbol).font(.system(size: 17, weight: .medium)).frame(width: 44, height: 44) }
-            .buttonStyle(.plain).contentShape(.circle).glassEffect(.regular.interactive(), in: .circle).accessibilityLabel(label)
     }
 
     private var returnButton: some View {
@@ -257,7 +308,7 @@ struct ReaderView: View {
             self.origin = nil
             page.go(to: origin.location)
         }
-        .font(.app(15, .subheadline)).fontWeight(.medium).buttonStyle(.glass)
+        .font(.app(15, .subheadline)).fontWeight(.medium).lineLimit(1).frame(minHeight: 44).contentShape(.rect).buttonStyle(.plain)
     }
 
     private var whereabouts: some View {
@@ -296,15 +347,34 @@ struct ReaderView: View {
         }
     }
 
+    private func show(_ mode: Mode) { withAnimation(.smooth(duration: 0.36)) { self.mode = mode } }
+
+    private func showLooks() {
+        Task {
+            let found = await page.sample()
+            words = found.isEmpty ? [page.position?.text ?? book.title] : found
+            show(.look)
+        }
+    }
+
+    /// The book is set in its new look behind the card, and then the card grows into the page.
+    private func hideLooks() {
+        page.setLook(look, system)
+        Task {
+            try? await Task.sleep(for: .milliseconds(120))
+            show(.reading)
+        }
+    }
+
     // MARK: Reading
 
     private func listen() {
-        page.onMiddle = { withAnimation(.easeOut(duration: 0.18)) { showsControls.toggle() } }
+        page.onMiddle = { show(mode == .reading ? .controls : .reading) }
         page.onTurn = {
             hasJumped = false
             turnsLeft -= 1
             if turnsLeft < 0 { origin = nil }
-            if showsControls { withAnimation(.easeOut(duration: 0.18)) { showsControls = false } }
+            if mode == .controls { show(.reading) }
         }
         page.onJump = remember
         page.onLink = { openURL($0) }

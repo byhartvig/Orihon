@@ -13,6 +13,9 @@ extension Color {
     static let track = Color(light: 0xE4E4E4, dark: 0x333333)
     static let ink = Color(light: 0x141414, dark: 0xF2F2F2)
     static let quiet = Color(light: 0x6B6B6B, dark: 0xA0A0A0)
+    /// Where the page lies when it isn't being read, and the round buttons on it.
+    static let table = Color(light: 0xE7E7E7, dark: 0x181818)
+    static let raised = Color(light: 0xFFFFFF, dark: 0x2E2E2E)
     static let ribbon = Color(light: 0xD8080C, dark: 0xE5191D)
 
     /// SwiftUI may ask for the colour on another thread while something moves. Bound to the main thread, the app would stop there.
@@ -63,6 +66,20 @@ struct InkButton: ButtonStyle {
     }
 }
 
+/// A round button on the table beside the page.
+struct RoundButton: View {
+    let label: LocalizedStringKey
+    let symbol: String
+    let action: () -> Void
+
+    init(_ label: LocalizedStringKey, _ symbol: String, action: @escaping () -> Void) { (self.label, self.symbol, self.action) = (label, symbol, action) }
+
+    var body: some View {
+        Button(action: action) { Image(systemName: symbol).font(.system(size: 16, weight: .medium)).frame(width: 44, height: 44).background(Color.raised, in: .circle).contentShape(.circle) }
+            .buttonStyle(.plain).accessibilityLabel(label)
+    }
+}
+
 /// One of a few choices, side by side in a rounded tray.
 struct Choice<Value: Hashable>: View {
     let label: LocalizedStringKey
@@ -87,5 +104,17 @@ struct Choice<Value: Hashable>: View {
         .padding(4)
         .background(Color.track, in: .capsule)
         .accessibilityElement(children: .contain).accessibilityLabel(label)
+    }
+}
+
+/// Marks the chosen one with a ring a little outside it. Light papers get a hairline, or they would vanish on a light table.
+struct Ring: ViewModifier {
+    let isChosen: Bool
+    let radius: CGFloat
+
+    func body(content: Content) -> some View {
+        content
+            .overlay { RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5) }
+            .overlay { if isChosen { RoundedRectangle(cornerRadius: radius + 4, style: .continuous).strokeBorder(Color.primary, lineWidth: 2).padding(-4) } }
     }
 }

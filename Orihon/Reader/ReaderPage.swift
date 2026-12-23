@@ -109,6 +109,15 @@ final class ReaderPage: NSObject {
         if isOpen { run("reader.look(value)", self.look) }
     }
 
+    /// The words on the page now, by paragraph.
+    func sample() async -> [String] {
+        await withCheckedContinuation { answer in
+            webView.callAsyncJavaScript("return reader.sample()", arguments: [:], in: nil, in: .page) { result in
+                answer.resume(returning: (try? result.get()) as? [String] ?? [])
+            }
+        }
+    }
+
     /// `marked` is what will be on this page, so the ribbon needn't wait for the answer.
     func setBookmarks(_ bookmarks: [String], marked: [String]) {
         self.bookmarks = bookmarks

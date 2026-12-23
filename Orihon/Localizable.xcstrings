@@ -221,6 +221,16 @@
         }
       }
     },
+    "Close the search": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Luk søgningen"
+          }
+        }
+      }
+    },
     "Contents": {
       "localizations": {
         "da": {
@@ -241,12 +251,22 @@
         }
       }
     },
-    "Edge of the text": {
+    "Done": {
       "localizations": {
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tekstens kant"
+            "value": "Færdig"
+          }
+        }
+      }
+    },
+    "Edge": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kant"
           }
         }
       }
@@ -311,32 +331,22 @@
         }
       }
     },
-    "Larger text": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Større tekst"
-          }
-        }
-      }
-    },
-    "Line spacing": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Linjeafstand"
-          }
-        }
-      }
-    },
     "Linen": {
       "localizations": {
         "da": {
           "stringUnit": {
             "state": "translated",
             "value": "Linned"
+          }
+        }
+      }
+    },
+    "Lines": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linjer"
           }
         }
       }
@@ -387,16 +397,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mere"
-          }
-        }
-      }
-    },
-    "More choices": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Flere valg"
           }
         }
       }
@@ -621,6 +621,16 @@
         }
       }
     },
+    "Search": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Søg"
+          }
+        }
+      }
+    },
     "Series": {
       "localizations": {
         "da": {
@@ -637,6 +647,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Serverens adresse"
+          }
+        }
+      }
+    },
+    "Setting": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Indstilling"
           }
         }
       }
@@ -721,6 +741,16 @@
         }
       }
     },
+    "Size": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Størrelse"
+          }
+        }
+      }
+    },
     "Slate": {
       "localizations": {
         "da": {
@@ -737,16 +767,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Glid"
-          }
-        }
-      }
-    },
-    "Smaller text": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mindre tekst"
           }
         }
       }
@@ -891,6 +911,16 @@
         }
       }
     },
+    "Typeface": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skrift"
+          }
+        }
+      }
+    },
     "Untitled": {
       "localizations": {
         "da": {
@@ -957,6 +987,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dine bogmærker findes kun på denne telefon og bliver slettet."
+          }
+        }
+      }
+    },
+    "Yours": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dit eget"
           }
         }
       }

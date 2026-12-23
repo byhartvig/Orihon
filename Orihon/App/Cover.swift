@@ -4,6 +4,7 @@ import UIKit
 /// A book's cover, or its title set as one when it has none.
 struct Cover: View {
     @Environment(Library.self) private var library
+    static let radius: CGFloat = 8
     let book: Book
     @State private var image: UIImage?
 
@@ -17,8 +18,8 @@ struct Cover: View {
                     typed
                 }
             }
-            .clipShape(.rect(cornerRadius: 10, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.ink.opacity(0.08), lineWidth: 0.5) }
+            .clipShape(.rect(cornerRadius: Self.radius, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: Self.radius, style: .continuous).strokeBorder(Color.ink.opacity(0.08), lineWidth: 0.5) }
             .task(id: "\(book.id) \(book.updatedAt)") { image = await Covers.shared.image(of: book, from: library) }
             .accessibilityHidden(true)
     }

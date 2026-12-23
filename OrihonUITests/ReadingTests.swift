@@ -128,25 +128,39 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         try await Task.sleep(for: .seconds(1))
         try await picture("11-knapper")
         press(app.buttons["Udseende"])
-        XCTAssert(app.buttons["Rolig"].waitForExistence(timeout: 5))
-        choose("Nat")
-        closeLook()
+        let look = app.staticTexts["look"].firstMatch
+        XCTAssert(look.waitForExistence(timeout: 10))
         try await Task.sleep(for: .seconds(1))
-        try await picture("12a-nat")
+        XCTAssertEqual(look.label, "Original")
+        try await picture("12-udseender")
+        try await choose("Rolig")
+        try await picture("12a-rolig")
+        // The wheel, and what it turns.
+        turn("Størrelse", 60)
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertEqual(look.label, "Dit eget")
+        turn("Indstilling", 104)
+        XCTAssert(app.descendants(matching: .any)["Skrift"].firstMatch.waitForExistence(timeout: 5))
+        try await Task.sleep(for: .seconds(1))
+        try await picture("12b-skrift")
+        turn("Indstilling", 104)
+        try await Task.sleep(for: .seconds(1))
+        try await picture("12c-papir")
+        press(app.buttons["Færdig"])
+        try await Task.sleep(for: .seconds(2))
+        try await picture("12d-dit-eget")
+        tap(0.5)
         press(app.buttons["Udseende"])
-        choose("Rolig")
-        try await Task.sleep(for: .seconds(1))
-        try await picture("12-udseende")
-        press(app.buttons["Flere valg"])
-        XCTAssert(app.buttons["Rul"].firstMatch.waitForExistence(timeout: 5))
-        try await picture("12b-flere-valg")
-        choose("Original")
-        closeLook()
-        try await Task.sleep(for: .seconds(1))
+        XCTAssert(look.waitForExistence(timeout: 10))
+        try await choose("Nat")
+        try await picture("12e-nat")
+        try await choose("Original", forward: false)
+        press(app.buttons["Færdig"])
+        try await Task.sleep(for: .seconds(2))
         if !app.buttons["Indhold"].exists { tap(0.5) }
         press(app.buttons["Indhold"])
         let chapter = app.buttons["Down the Rabbit-Hole"].firstMatch
-        for _ in 0..<4 where !chapter.exists || !chapter.isHittable { app.swipeDown() }
+        for _ in 0..<4 where !chapter.exists || !chapter.isHittable { app.collectionViews.firstMatch.swipeDown() }
         XCTAssert(chapter.waitForExistence(timeout: 5))
         try await picture("13-indhold")
         press(app.buttons["Bogmærker"])
@@ -182,6 +196,8 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         XCTAssert(app.buttons["Offline"].waitForExistence(timeout: 10))
         press(resume)
         XCTAssert(book.staticTexts.firstMatch.waitForExistence(timeout: 60), "So is the book")
+        try await Task.sleep(for: .seconds(2))
+        try await picture("15a-åbnet-igen")
         _ = try await call("test/up")
         XCUIDevice.shared.press(.home)
         try await Task.sleep(for: .seconds(1))
@@ -217,26 +233,22 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
     }
 
-    /// The first press at a theme outside the screen may only bring it into view.
-    @MainActor private func choose(_ name: String) {
-        let theme = app.buttons[name].firstMatch
-        press(theme)
-        if !theme.isSelected { press(theme) }
-        XCTAssert(theme.isSelected, "\(name) is chosen")
+    /// Swipes from card to card until the look is there.
+    @MainActor private func choose(_ name: String, forward: Bool = true) async throws {
+        let look = app.staticTexts["look"].firstMatch
+        for _ in 0..<9 where look.label != name {
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: forward ? -160 : 160, dy: 0)), withVelocity: .default, thenHoldForDuration: 0.1)
+            try await Task.sleep(for: .seconds(1))
+        }
+        XCTAssertEqual(look.label, name)
     }
 
-    /// The panel is pulled down by its top on an ordinary iPhone. Opened, an iPhone Duo shows it beside its button instead.
-    @MainActor private func closeLook() {
-        let theme = app.buttons["Original"].firstMatch
-        guard theme.waitForExistence(timeout: 5) else { return XCTFail("The panel isn't open") }
-        // The first pull may only make it lower.
-        for _ in 0..<2 where theme.exists {
-            let y = theme.frame.minY - 20
-            let top = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.width / 2, dy: y))
-            top.press(forDuration: 0.05, thenDragTo: top.withOffset(CGVector(dx: 0, dy: app.frame.height - y - 12)), withVelocity: .fast, thenHoldForDuration: 0)
-            if theme.waitForNonExistence(timeout: 3) { return }
-        }
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.6)).tap()
+    /// Presses a wheel beside its middle, so that comes to the middle instead.
+    @MainActor private func turn(_ wheel: String, _ distance: Double) {
+        let wheel = app.descendants(matching: .any)[wheel].firstMatch
+        guard wheel.waitForExistence(timeout: 5) else { return XCTFail("Not there: \(wheel)") }
+        wheel.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: distance, dy: 0)).tap()
     }
 
     /// Presses the page itself: near its right side is forward, in the middle is the controls.

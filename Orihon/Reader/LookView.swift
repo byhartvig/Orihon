@@ -1,154 +1,299 @@
 import SwiftUI
+import UIKit
 
-/// Everything about how a book looks. The page behind changes at once.
+/// How a book looks. The page has become a card, and beside it lies the same page in other looks, as when one chooses a lock screen.
+/// Below is one wheel for everything else: the words say what it turns, as in the camera.
 struct LookView: View {
-    @Environment(\.colorScheme) private var system
-    @Binding var look: PageLook
-    @State private var showsMore = false
-    /// How tall the panel is where it comes up from below. It starts low, so the page can be seen changing.
-    @State private var height = Self.low
-    private static let low = PresentationDetent.height(410)
+    @Binding private var look: PageLook
+    /// Whether the phone is light or dark. The look itself decides that for everything drawn here.
+    let system: ColorScheme
+    /// The text on the page now, by paragraph.
+    let text: [String]
+    let foot: String
+    let page: CGSize
+    /// The empty space around the text in a look.
+    let margins: (PageLook) -> EdgeInsets
+    let places: Places
+    let done: () -> Void
+
+    /// Where the cards and the wheels are. On a table they are on each their side of the fold.
+    struct Places: Equatable { var cards: CGRect, wheels: CGRect, scale: CGFloat }
+
+    @State private var cards: [PageLook]
+    @State private var chosen: Int?
+    @State private var setting = 0
+
+    init(look: Binding<PageLook>, system: ColorScheme, text: [String], foot: String, page: CGSize, margins: @escaping (PageLook) -> EdgeInsets, places: Places, done: @escaping () -> Void) {
+        _look = look
+        (self.system, self.text, self.foot, self.page, self.margins, self.places, self.done) = (system, text, foot, page, margins, places, done)
+        let themes = Theme.all.map { $0.applied(to: look.wrappedValue) }
+        let isTheme = themes.contains(look.wrappedValue)
+        _cards = State(initialValue: isTheme ? themes : [look.wrappedValue] + themes)
+        _chosen = State(initialValue: isTheme ? themes.firstIndex(of: look.wrappedValue) : 0)
+    }
+
+    private var card: CGSize { CGSize(width: page.width * places.scale, height: page.height * places.scale) }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 22) {
-                themes
-                size
-                typefaces
-                papers
-                if showsMore { more } else {
-                    Button("More choices") { withAnimation(.snappy) {
-                        showsMore = true
-                        height = .large
-                    } }
-                        .font(.app(15, .subheadline)).fontWeight(.medium).foregroundStyle(Color.ink).frame(minHeight: 44).contentShape(.rect).buttonStyle(.plain)
+        ZStack(alignment: .topLeading) {
+            VStack(spacing: 0) {
+                ZStack {
+                    Text(name(of: look)).font(.app(17, .headline)).fontWeight(.semibold).contentTransition(.opacity).accessibilityIdentifier("look")
+                    RoundButton("Done", "checkmark", action: done).frame(maxWidth: .infinity, alignment: .trailing).padding(.horizontal, 16)
+                }
+                .frame(height: 44)
+                Spacer(minLength: 0)
+                carousel
+                Spacer(minLength: 0)
+            }
+            .frame(width: places.cards.width, height: places.cards.height).offset(x: places.cards.minX, y: places.cards.minY)
+            VStack(spacing: 6) {
+                wheel.id(setting)
+                Wheel("Setting", index: $setting, count: Setting.allCases.count, width: 104) { Text(Setting.allCases[$0].name) } item: { index, isChosen in
+                    Text(Setting.allCases[index].name).fontWeight(isChosen ? .semibold : .regular).foregroundStyle(isChosen ? .primary : .secondary)
                 }
             }
-            .padding(.vertical, 24)
+            .font(.app(15, .subheadline))
+            .frame(width: places.wheels.width, height: places.wheels.height).offset(x: places.wheels.minX, y: places.wheels.minY)
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .foregroundStyle(Color.ink)
-        .font(.app(15, .subheadline))
-        .sensoryFeedback(.selection, trigger: look)
-        .presentationDetents([Self.low, .large], selection: $height)
-        .presentationBackgroundInteraction(.enabled(upThrough: Self.low))
-        .presentationBackground(Color.surface)
-        .presentationCornerRadius(32)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .onChange(of: chosen) { if let chosen { withAnimation(.easeOut(duration: 0.25)) { look = cards[chosen] } } }
     }
 
-    private func row(spacing: CGFloat, @ViewBuilder _ content: () -> some View) -> some View {
-        ScrollView(.horizontal) { HStack(spacing: spacing, content: content).padding(.horizontal, 20).padding(.vertical, 3) }
-            .scrollIndicators(.hidden).padding(.vertical, -3)
-    }
+    private func name(of look: PageLook) -> LocalizedStringKey { Theme.all.first { $0.applied(to: look) == look }?.name ?? "Yours" }
 
-    private var themes: some View {
-        row(spacing: 10) {
-            ForEach(Theme.all) { theme in
-                let result = theme.applied(to: look), print = result.paper.print(system), isChosen = result == look
-                Button { look = result } label: {
-                    VStack(spacing: 8) {
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text(verbatim: "Aa").font(result.typeface.font(26)).fontWeight(result.isBold ? .bold : .regular)
-                            // Three lines of text, as far apart and as wide as the theme sets them.
-                            VStack(alignment: result.edges == .straight ? .center : .leading, spacing: result.spacing == .airy ? 6 : 4) {
-                                ForEach([1, result.edges == .straight ? 1 : 0.86, 0.6], id: \.self) { width in
-                                    Capsule().frame(width: 52 * width, height: 2).frame(width: 52, alignment: .leading).opacity(0.45)
-                                }
-                            }
-                        }
-                        .foregroundStyle(Color(hex: print.text))
-                        .frame(width: 84, height: 96)
-                        .background { PaperView(print: print) }
-                        .clipShape(.rect(cornerRadius: 20, style: .continuous))
-                        .modifier(Ring(isChosen: isChosen, radius: 20))
-                        Text(theme.name).font(.app(13, .footnote)).fontWeight(isChosen ? .semibold : .regular).foregroundStyle(isChosen ? Color.ink : Color.quiet)
+    // MARK: Cards
+
+    private var carousel: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 18) {
+                ForEach(cards.indices, id: \.self) { index in
+                    let look = cards[index]
+                    Button { if index == chosen { done() } else { withAnimation(.snappy) { chosen = index } } } label: {
+                        PageCard(look: look, print: look.paper.print(system), text: text, foot: foot, page: page, margins: margins(look), scale: places.scale)
                     }
+                    .buttonStyle(.plain).accessibilityLabel(name(of: look)).accessibilityAddTraits(index == chosen ? .isSelected : [])
                 }
-                .buttonStyle(.plain).accessibilityLabel(theme.name).accessibilityAddTraits(isChosen ? .isSelected : [])
+            }
+            .scrollTargetLayout()
+        }
+        .scrollTargetBehavior(.viewAligned)
+        .scrollPosition(id: $chosen, anchor: .center)
+        .contentMargins(.horizontal, max(0, (places.cards.width - card.width) / 2), for: .scrollContent)
+        .scrollIndicators(.hidden).scrollClipDisabled()
+        .frame(height: card.height)
+        .sensoryFeedback(.selection, trigger: chosen)
+    }
+
+    // MARK: Wheels
+
+    private enum Setting: CaseIterable {
+        case size, typeface, paper, lines, margins, weight, edge, turning
+
+        var name: LocalizedStringKey {
+            switch self {
+            case .size: "Size"
+            case .typeface: "Typeface"
+            case .paper: "Paper"
+            case .lines: "Lines"
+            case .margins: "Margins"
+            case .weight: "Weight"
+            case .edge: "Edge"
+            case .turning: "Turning pages"
             }
         }
     }
 
-    private var size: some View {
-        HStack(spacing: 0) {
-            step("Smaller text", 15, -10)
-            Text(Double(look.size) / 100, format: .percent).monospacedDigit().contentTransition(.numericText()).frame(maxWidth: .infinity)
-            step("Larger text", 24, 10)
-        }
-        .background(Color.track, in: .capsule)
-        .padding(.horizontal, 20)
-    }
-
-    private func step(_ label: LocalizedStringKey, _ size: CGFloat, _ by: Int) -> some View {
-        let next = look.size + by
-        return Button { withAnimation(.snappy) { look.size = next } } label: {
-            Text(verbatim: "A").font(.custom("Literata-Regular", fixedSize: size)).frame(width: 96, height: 48).contentShape(.capsule)
-        }
-        .buttonStyle(.plain).buttonRepeatBehavior(.enabled).disabled(!PageLook.sizes.contains(next)).opacity(PageLook.sizes.contains(next) ? 1 : 0.3).accessibilityLabel(label)
-    }
-
-    private var typefaces: some View {
-        row(spacing: 8) {
-            ForEach(Typeface.allCases, id: \.self) { typeface in
-                let isChosen = look.typeface == typeface
-                Button { look.typeface = typeface } label: {
-                    Text(verbatim: typeface.name).font(typeface == .book ? .custom("SchibstedGrotesk-Regular", fixedSize: 16) : typeface.font(17))
-                        .foregroundStyle(isChosen ? Color.page : Color.ink)
-                        .padding(.horizontal, 18).frame(height: 44)
-                        .background(isChosen ? Color.ink : Color.track, in: .capsule)
+    @ViewBuilder private var wheel: some View {
+        switch Setting.allCases[setting] {
+        case .size:
+            let sizes = PageLook.sizes
+            VStack(spacing: 2) {
+                Text(Double(look.size) / 100, format: .percent).monospacedDigit().accessibilityHidden(true)
+                Wheel("Size", index: turn(\.size, sizes), count: sizes.count, width: 11, height: 36) { Text(Double(sizes[$0]) / 100, format: .percent) } item: { index, isChosen in
+                    Capsule().frame(width: 2, height: isChosen ? 34 : sizes[index].isMultiple(of: 25) ? 18 : 11).opacity(isChosen ? 1 : 0.35)
                 }
-                .buttonStyle(.plain).accessibilityAddTraits(isChosen ? .isSelected : [])
             }
-        }
-    }
-
-    private var papers: some View {
-        row(spacing: 12) {
-            ForEach(Paper.allCases, id: \.self) { paper in
-                let isChosen = look.paper == paper
-                Button { look.paper = paper } label: {
-                    Group {
-                        if paper == .auto {
-                            // Light by day and dark by night.
-                            HStack(spacing: 0) { Color.white; Color.black }.rotationEffect(.degrees(45)).scaleEffect(1.5)
-                        } else {
-                            PaperView(print: paper.print(system))
-                        }
-                    }
-                    .frame(width: 44, height: 44).clipShape(.circle).modifier(Ring(isChosen: isChosen, radius: 22))
-                }
-                .buttonStyle(.plain).accessibilityLabel(paper.name).accessibilityAddTraits(isChosen ? .isSelected : [])
+        case .typeface:
+            Wheel("Typeface", index: turn(\.typeface, Typeface.allCases), count: Typeface.allCases.count, width: 128) { Text(verbatim: Typeface.allCases[$0].name) } item: { index, isChosen in
+                let typeface = Typeface.allCases[index]
+                Text(verbatim: typeface.name).font(typeface == .book ? .custom("SchibstedGrotesk-Regular", fixedSize: 19) : typeface.font(20)).opacity(isChosen ? 1 : 0.45)
             }
+        case .paper:
+            Wheel("Paper", index: turn(\.paper, Paper.allCases), count: Paper.allCases.count, width: 62) { Text(Paper.allCases[$0].name) } item: { index, isChosen in
+                PaperDot(paper: Paper.allCases[index], system: system).frame(width: 40, height: 40).modifier(Ring(isChosen: isChosen, radius: 20))
+            }
+        case .lines: words("Lines", \.spacing, [(.book, "The book’s"), (.tight, "Tight"), (.normal, "Normal"), (.airy, "Airy")])
+        case .margins: words("Margins", \.margins, [(.narrow, "Narrow"), (.normal, "Normal"), (.wide, "Wide")])
+        case .weight: words("Weight", \.isBold, [(false, "Normal"), (true, "Bold")])
+        case .edge: words("Edge", \.edges, [(.book, "The book’s"), (.straight, "Straight"), (.loose, "Loose")])
+        case .turning: words("Turning pages", \.turning, [(.slide, "Slide"), (.instant, "At once"), (.scroll, "Scroll")])
         }
     }
 
-    private var more: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            setting("Line spacing") { Choice(label: "Line spacing", selection: $look.spacing, options: [(.book, "The book’s"), (.tight, "Tight"), (.normal, "Normal"), (.airy, "Airy")]) }
-            setting("Margins") { Choice(label: "Margins", selection: $look.margins, options: [(.narrow, "Narrow"), (.normal, "Normal"), (.wide, "Wide")]) }
-            setting("Edge of the text") { Choice(label: "Edge of the text", selection: $look.edges, options: [(.book, "The book’s"), (.straight, "Straight"), (.loose, "Loose")]) }
-            setting("Weight") { Choice(label: "Weight", selection: $look.isBold, options: [(false, "Normal"), (true, "Bold")]) }
-            setting("Turning pages") { Choice(label: "Turning pages", selection: $look.turning, options: [(.slide, "Slide"), (.instant, "At once"), (.scroll, "Scroll")]) }
+    private func words<Value: Equatable>(_ label: LocalizedStringKey, _ part: WritableKeyPath<PageLook, Value>, _ options: [(Value, LocalizedStringKey)]) -> some View {
+        Wheel(label, index: turn(part, options.map(\.0)), count: options.count, width: 112) { Text(options[$0].1) } item: { index, isChosen in
+            Text(options[index].1).font(.app(20, .title3)).opacity(isChosen ? 1 : 0.45)
         }
-        .padding(.horizontal, 20)
     }
 
-    private func setting(_ label: LocalizedStringKey, @ViewBuilder _ content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(label).font(.app(14, .subheadline)).fontWeight(.medium).padding(.leading, 4).accessibilityHidden(true)
-            content()
+    /// Turning the wheel changes the card in the middle. How pages are turned isn't part of a theme, so there it goes for all of them.
+    private func turn<Value: Equatable>(_ part: WritableKeyPath<PageLook, Value>, _ values: [Value]) -> Binding<Int> {
+        Binding { values.firstIndex(of: look[keyPath: part]) ?? 0 } set: { index in
+            guard let chosen else { return }
+            cards[chosen][keyPath: part] = values[index]
+            look = cards[chosen]
+            for card in cards.indices { cards[card].turning = look.turning }
         }
     }
 }
 
-/// Marks the chosen one with a ring a little outside it. Light papers get a hairline, or they would vanish on a white panel.
-private struct Ring: ViewModifier {
-    let isChosen: Bool
-    let radius: CGFloat
+/// What is in the middle is chosen. The same wheel turns sizes, typefaces, papers and words.
+private struct Wheel<Item: View>: View {
+    let label: LocalizedStringKey
+    @Binding var index: Int
+    let count: Int
+    let width: CGFloat
+    let height: CGFloat
+    let value: (Int) -> Text
+    let item: (Int, Bool) -> Item
+    @State private var middle: Int?
 
-    func body(content: Content) -> some View {
-        content
-            .overlay { RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Color.ink.opacity(0.12), lineWidth: 0.5) }
-            .overlay { if isChosen { RoundedRectangle(cornerRadius: radius + 3, style: .continuous).strokeBorder(Color.ink, lineWidth: 2).padding(-3) } }
+    init(_ label: LocalizedStringKey, index: Binding<Int>, count: Int, width: CGFloat, height: CGFloat = 54, value: @escaping (Int) -> Text, @ViewBuilder item: @escaping (Int, Bool) -> Item) {
+        (self.label, self.count, self.width, self.height, self.value, self.item) = (label, count, width, height, value, item)
+        _index = index
+        _middle = State(initialValue: index.wrappedValue)
+    }
+
+    var body: some View {
+        GeometryReader { proxy in
+            ScrollView(.horizontal) {
+                HStack(spacing: 0) {
+                    ForEach(0..<count, id: \.self) { index in
+                        item(index, index == self.index).lineLimit(1).minimumScaleFactor(0.8)
+                            .frame(width: width, height: height).contentShape(.rect)
+                            .onTapGesture { withAnimation(.snappy) { middle = index } }
+                    }
+                }
+                .scrollTargetLayout()
+            }
+            .scrollTargetBehavior(.viewAligned(limitBehavior: .never))
+            .scrollPosition(id: $middle, anchor: .center)
+            .contentMargins(.horizontal, max(0, (proxy.size.width - width) / 2), for: .scrollContent)
+            .scrollIndicators(.hidden)
+        }
+        .frame(height: height)
+        // It fades out towards the sides, like something round.
+        .mask { LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.28), .init(color: .black, location: 0.72), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing) }
+        .animation(.easeOut(duration: 0.12), value: index)
+        .onChange(of: middle) { if let middle, middle != index { index = middle } }
+        .sensoryFeedback(.selection, trigger: index)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label).accessibilityValue(value(index))
+        .accessibilityAdjustableAction { middle = min(count - 1, max(0, index + ($0 == .increment ? 1 : -1))) }
+    }
+}
+
+private struct PaperDot: View {
+    let paper: Paper
+    let system: ColorScheme
+
+    var body: some View {
+        Group {
+            if paper == .auto {
+                // Light by day and dark by night.
+                HStack(spacing: 0) { Color.white; Color.black }.rotationEffect(.degrees(45)).scaleEffect(1.5)
+            } else {
+                PaperView(print: paper.print(system))
+            }
+        }
+        .clipShape(.circle)
+    }
+}
+
+// MARK: The page as a card
+
+/// The words on the page as they will be in a look: set at their real size and then made smaller, so the lines break as in the book.
+private struct PageCard: View {
+    let look: PageLook
+    let print: Paper.Print
+    let text: [String]
+    let foot: String
+    let page: CGSize
+    let margins: EdgeInsets
+    let scale: CGFloat
+
+    var body: some View {
+        PrintedText(look: look, color: print.text, text: text, scale: scale)
+            .padding(.top, margins.top * scale).padding(.bottom, margins.bottom * scale)
+            .padding(.leading, margins.leading * scale).padding(.trailing, margins.trailing * scale)
+            .frame(width: page.width * scale, height: page.height * scale)
+            .overlay(alignment: .bottom) {
+                Text(verbatim: foot).font(.custom("SchibstedGrotesk-Regular", fixedSize: 12 * scale)).foregroundStyle(Color(hex: print.text).opacity(0.55)).padding(.bottom, margins.bottom * scale * 0.42)
+            }
+            .background { PaperView(print: print) }
+            .clipShape(.rect(cornerRadius: ReaderView.cardRadius, style: .continuous))
+            .cardShadow()
+    }
+}
+
+extension View {
+    /// So a light page can be seen on a light table.
+    func cardShadow(_ isShown: Bool = true) -> some View { shadow(color: .black.opacity(isShown ? 0.12 : 0), radius: 18, y: 8) }
+}
+
+/// SwiftUI can't set text straight at both edges, so UIKit draws it.
+private struct PrintedText: UIViewRepresentable {
+    let look: PageLook
+    let color: UInt32
+    let text: [String]
+    let scale: CGFloat
+
+    func makeUIView(context: Context) -> Sheet { Sheet() }
+
+    func updateUIView(_ view: Sheet, context: Context) {
+        let size = 16 * CGFloat(look.size) / 100
+        view.line = (size * ([.tight: 1.35, .normal: 1.6, .airy: 1.9][look.spacing] ?? 1.55)).rounded()
+        view.scale = scale
+        let style = NSMutableParagraphStyle()
+        (style.minimumLineHeight, style.maximumLineHeight) = (view.line, view.line)
+        style.firstLineHeadIndent = size * 1.2
+        style.alignment = look.edges == .loose ? .natural : .justified
+        style.hyphenationFactor = look.edges == .loose ? 0 : 1
+        let first = style.mutableCopy() as! NSMutableParagraphStyle
+        first.firstLineHeadIndent = 0
+        let all = NSMutableAttributedString()
+        for (index, paragraph) in text.enumerated() {
+            all.append(NSAttributedString(string: (index > 0 ? "\n" : "") + paragraph, attributes: [
+                .font: look.typeface.uiFont(size, isBold: look.isBold), .foregroundColor: UIColor(hex: color), .paragraphStyle: index > 0 ? style : first,
+            ]))
+        }
+        guard view.text != all else { return }
+        view.text = all
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: Sheet, context: Context) -> CGSize? { proposal.replacingUnspecifiedDimensions() }
+
+    final class Sheet: UIView {
+        var text = NSAttributedString() { didSet { setNeedsDisplay() } }
+        var line: CGFloat = 24
+        var scale: CGFloat = 1 { didSet { if scale != oldValue { setNeedsDisplay() } } }
+
+        init() {
+            super.init(frame: .zero)
+            isOpaque = false
+            contentMode = .redraw
+        }
+        @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+        override func draw(_ rect: CGRect) {
+            guard let context = UIGraphicsGetCurrentContext(), scale > 0 else { return }
+            context.scaleBy(x: scale, y: scale)
+            // Only whole lines, as on a page.
+            let sheet = CGRect(x: 0, y: 0, width: bounds.width / scale, height: (bounds.height / scale / line).rounded(.down) * line)
+            context.clip(to: sheet)
+            text.draw(with: CGRect(x: 0, y: 0, width: sheet.width, height: 10_000), options: .usesLineFragmentOrigin, context: nil)
+        }
     }
 }

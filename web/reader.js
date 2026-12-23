@@ -127,7 +127,27 @@ function moved({ detail: { reason } }) {
   marked();
 }
 
+const BLOCKS = "h1, h2, h3, h4, h5, h6, p, li, blockquote, dd, pre";
+
 window.reader = {
+  /** The text from the top of the page and a little on, by paragraph. The app sets it in other looks. */
+  sample() {
+    const range = view.lastLocation?.range, texts = [];
+    let length = 0;
+    for (const block of range?.startContainer.ownerDocument.body.querySelectorAll(BLOCKS) ?? []) {
+      if (length > 2500) break;
+      if (block.querySelector(BLOCKS)) continue;
+      const own = block.ownerDocument.createRange();
+      own.selectNodeContents(block);
+      if (own.compareBoundaryPoints(Range.START_TO_END, range) <= 0) continue;
+      if (own.compareBoundaryPoints(Range.START_TO_START, range) < 0) own.setStart(range.startContainer, range.startOffset);
+      const text = own.toString().replace(/\s+/g, " ").trim();
+      if (!text) continue;
+      texts.push(text);
+      length += text.length;
+    }
+    return texts;
+  },
   /** `frame`: see `frame` below. `look`: see `styles`. */
   async open({ frame, look, location: place, fraction, bookmarks: places }) {
     try {

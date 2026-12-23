@@ -1,4 +1,6 @@
+import CoreText
 import SwiftUI
+import UIKit
 
 /// What a book is printed on: a colour, the colour of the text, and perhaps the feel of the paper.
 enum Paper: String, Codable, CaseIterable {
@@ -11,7 +13,7 @@ enum Paper: String, Codable, CaseIterable {
         case .auto: system == .dark ? Self.night.print(system) : Self.white.print(system)
         case .white: Print(background: 0xFFFFFF, text: 0x1A1A1A)
         case .paper: Print(background: 0xF6F5F2, text: 0x242424, texture: "Grain")
-        case .fog: Print(background: 0xE8E8E8, text: 0x1F1F1F)
+        case .fog: Print(background: 0xEEEEEE, text: 0x1F1F1F)
         case .linen: Print(background: 0xEFEEEB, text: 0x262626, texture: "Linen")
         case .sand: Print(background: 0xF3EADB, text: 0x2E2A25, texture: "Grain")
         case .slate: Print(background: 0x2A2A2A, text: 0xDADADA, texture: "Grain", isDark: true)
@@ -77,6 +79,28 @@ enum Typeface: String, Codable, CaseIterable {
     }
 }
 
+extension Typeface {
+    /// The same as `font`, for text that UIKit draws.
+    func uiFont(_ size: CGFloat, isBold: Bool) -> UIFont {
+        // The app's own typefaces have every weight in one file.
+        func own(_ name: String) -> UIFont {
+            let weight = [NSNumber(value: 0x7767_6874): NSNumber(value: isBold ? 600 : 400)]
+            return UIFont(descriptor: UIFontDescriptor(fontAttributes: [.name: name, UIFontDescriptor.AttributeName(rawValue: kCTFontVariationAttribute as String): weight]), size: size)
+        }
+        func named(_ name: String) -> UIFont { UIFont(name: name, size: size) ?? .systemFont(ofSize: size) }
+        let system = UIFont.systemFont(ofSize: size, weight: isBold ? .semibold : .regular)
+        return switch self {
+        case .book, .literata: own("Literata-Regular")
+        case .newYork: system.fontDescriptor.withDesign(.serif).map { UIFont(descriptor: $0, size: size) } ?? system
+        case .palatino: named(isBold ? "Palatino-Bold" : "Palatino-Roman")
+        case .charter: named(isBold ? "Charter-Bold" : "Charter-Roman")
+        case .grotesk: own("SchibstedGrotesk-Regular")
+        case .system: system
+        case .atkinson: own("AtkinsonHyperlegibleNext-Regular")
+        }
+    }
+}
+
 /// How the pages of a book look. The same for all books.
 struct PageLook: Equatable {
     enum Spacing: String, Codable { case book, tight, normal, airy }
@@ -86,7 +110,7 @@ struct PageLook: Equatable {
     /// What the foot of the page tells.
     enum Foot: String, Codable, CaseIterable { case page, percent, chapter, book, nothing }
 
-    static let sizes = 70...250
+    static let sizes = Array(stride(from: 70, through: 250, by: 5))
 
     var size = 100
     var typeface = Typeface.book

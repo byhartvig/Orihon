@@ -8,23 +8,23 @@ struct BookView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
-                HStack(alignment: .top, spacing: 20) {
-                    Cover(book: book).frame(width: 128).ribbon(isStarted).padding(.bottom, isStarted ? 20 : 0)
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(book.title).font(.book(26, .title)).lineLimit(5).minimumScaleFactor(0.7)
-                        if let subtitle = book.subtitle { Text(subtitle).font(.book(16)).foregroundStyle(Color.quiet).lineLimit(3) }
-                        Text(book.author).font(.app(16)).foregroundStyle(Color.quiet)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 32) {
+                VStack(spacing: 0) {
+                    Cover(book: book).frame(width: 176).ribbon(isStarted).shadow(color: .black.opacity(0.16), radius: 18, y: 12)
+                    Text(book.title).font(.book(29, .title)).lineLimit(4).minimumScaleFactor(0.7).padding(.top, isStarted ? 48 : 30)
+                    if let subtitle = book.subtitle { Text(subtitle).font(.book(17)).foregroundStyle(Color.quiet).lineLimit(3).padding(.top, 4) }
+                    Text(book.author).font(.app(16)).foregroundStyle(Color.quiet).padding(.top, 6)
+                    Group {
                         if book.isReadable { ReadButton(book: book) { read(book) } } else { Text("PDFs can’t be opened here yet").foregroundStyle(Color.quiet) }
-                        if let state { Text(state).font(.app(14, .subheadline)).foregroundStyle(Color.quiet).monospacedDigit() }
                     }
-                    if library.downloads[book.id] == .failed { Text("The book couldn’t be fetched").font(.app(14, .subheadline)).fontWeight(.medium) }
+                    .padding(.top, 22)
+                    if library.downloads[book.id] == .failed {
+                        Text("The book couldn’t be fetched").font(.app(15, .subheadline)).fontWeight(.medium).padding(.top, 12)
+                    } else if let state {
+                        Text(state).font(.app(15, .subheadline)).foregroundStyle(Color.quiet).monospacedDigit().padding(.top, 12)
+                    }
                 }
+                .multilineTextAlignment(.center).frame(maxWidth: .infinity)
                 if let about = book.about {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(about).font(.book(16)).lineSpacing(4).lineLimit(isWhole ? nil : 7)
@@ -33,8 +33,8 @@ struct BookView: View {
                 }
                 facts
             }
-            .padding(24)
-            .frame(maxWidth: 620)
+            .padding(.horizontal, 28).padding(.top, 8).padding(.bottom, 32)
+            .frame(maxWidth: 520)
             .frame(maxWidth: .infinity)
         }
         .toolbar { ToolbarItem(placement: .topBarTrailing) { menu } }
@@ -52,7 +52,7 @@ struct BookView: View {
     }
 
     private var facts: some View {
-        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 20, verticalSpacing: 12) {
+        VStack(spacing: 14) {
             fact("Pages", library.pages(in: book).map { $0.formatted() })
             fact("Series", book.series)
             fact("Publisher", book.publisher)
@@ -66,10 +66,11 @@ struct BookView: View {
 
     @ViewBuilder private func fact(_ label: LocalizedStringKey, _ value: String?) -> some View {
         if let value {
-            GridRow {
+            HStack(alignment: .firstTextBaseline, spacing: 24) {
                 Text(label).foregroundStyle(Color.quiet)
-                Text(value).frame(maxWidth: .infinity, alignment: .leading)
+                Text(value).multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing)
             }
+            .accessibilityElement(children: .combine)
         }
     }
 
