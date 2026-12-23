@@ -107,7 +107,32 @@ function isHere(place) {
   return !!rect && Math.floor(rect.left / renderer.size) + 1 === renderer.page;
 }
 
+/**
+ * What the reader came to: where the page began when it was turned, or the place jumped to. When the layout changes, another
+ * page may begin earlier, and foliate would take that beginning as the place the next time the page is touched. After a few
+ * looks the book would be pages back.
+ */
+let kept = null, still = "", isSettling = false;
+const pageNow = () => [view.lastLocation?.section?.current, renderer.page, renderer.pages].join();
+
+function settle() {
+  if (kept === null || !renderer || renderer.scrolled || view.isFixedLayout) return;
+  isSettling = true;
+  try {
+    renderer.scrollToAnchor(kept);
+  } finally {
+    isSettling = false;
+  }
+}
+
 function moved({ detail: { reason } }) {
+  if (isSettling) return;
+  if (!view.isFixedLayout && !renderer.scrolled) {
+    // Touched, but not turned.
+    if (reason === "snap" && still === pageNow()) return settle();
+    still = pageNow();
+  }
+  if (!["anchor", "navigation", "selection"].includes(reason)) kept = view.lastLocation.range ?? kept;
   const { fraction, tocItem, section, location: pages, time, range } = view.lastLocation;
   post("moved", {
     location: firstPlace(view.lastLocation),
@@ -174,6 +199,11 @@ window.reader = {
       presses(document);
       if (!view.isFixedLayout) {
         renderer.setAttribute("max-inline-size", "560px");
+        const jump = renderer.scrollToAnchor.bind(renderer);
+        renderer.scrollToAnchor = (anchor, select) => {
+          kept = anchor;
+          return jump(anchor, select);
+        };
         this.frame(frame);
         this.look(look);
       }
@@ -209,6 +239,16 @@ window.reader = {
     if ((renderer.getAttribute("flow") ?? "paginated") !== flow) renderer.setAttribute("flow", flow);
     renderer.toggleAttribute("animated", look.turning === "slide" && !matchMedia("(prefers-reduced-motion: reduce)").matches);
     renderer.setStyles(styles(look));
+  },
+  /** The app has been away. iOS may then show an older page than the one the book is at, until something moves. */
+  wake() {
+    settle();
+    if (!renderer || renderer.scrolled || view.isFixedLayout) return;
+    const at = renderer.containerPosition;
+    renderer.containerPosition = at + 1;
+    requestAnimationFrame(() => {
+      if (renderer.containerPosition === at + 1) renderer.containerPosition = at;
+    });
   },
   mark(places) {
     bookmarks = places;

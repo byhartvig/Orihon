@@ -168,6 +168,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         try await picture("13b-bogmærker")
         press(app.buttons["Kapitler"])
         XCTAssert(chapter.waitForExistence(timeout: 5))
+        for _ in 0..<4 where !chapter.isHittable { app.collectionViews.firstMatch.swipeDown() }
         press(chapter)
         try await Task.sleep(for: .seconds(2))
 

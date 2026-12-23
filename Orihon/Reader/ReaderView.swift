@@ -71,7 +71,7 @@ struct ReaderView: View {
         .persistentSystemOverlays(mode == .reading ? .hidden : .automatic)
         .onChange(of: look) { if mode != .look { page.setLook(look, system) } }
         .onChange(of: system) { page.setLook(look, system) }
-        .onChange(of: phase) { if phase != .active { save() } }
+        .onChange(of: phase) { if phase == .active { page.wake() } else { save() } }
         .onDisappear(perform: save)
         .onAppear(perform: listen)
         .sheet(isPresented: $showsContents) {

@@ -20,7 +20,7 @@ struct LookView: View {
     struct Places: Equatable { var cards: CGRect, wheels: CGRect, scale: CGFloat }
 
     @State private var cards: [PageLook]
-    @State private var chosen: Int?
+    @State private var chosen: Int
     @State private var setting = 0
 
     init(look: Binding<PageLook>, system: ColorScheme, text: [String], foot: String, page: CGSize, margins: @escaping (PageLook) -> EdgeInsets, places: Places, done: @escaping () -> Void) {
@@ -29,7 +29,7 @@ struct LookView: View {
         let themes = Theme.all.map { $0.applied(to: look.wrappedValue) }
         let isTheme = themes.contains(look.wrappedValue)
         _cards = State(initialValue: isTheme ? themes : [look.wrappedValue] + themes)
-        _chosen = State(initialValue: isTheme ? themes.firstIndex(of: look.wrappedValue) : 0)
+        _chosen = State(initialValue: themes.firstIndex(of: look.wrappedValue) ?? 0)
     }
 
     private var card: CGSize { CGSize(width: page.width * places.scale, height: page.height * places.scale) }
@@ -58,7 +58,7 @@ struct LookView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .onChange(of: chosen) { if let chosen { withAnimation(.easeOut(duration: 0.25)) { look = cards[chosen] } } }
+        .onChange(of: chosen) { withAnimation(.easeOut(duration: 0.25)) { look = cards[chosen] } }
     }
 
     private func name(of look: PageLook) -> LocalizedStringKey { Theme.all.first { $0.applied(to: look) == look }?.name ?? "Yours" }
@@ -66,23 +66,13 @@ struct LookView: View {
     // MARK: Cards
 
     private var carousel: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 18) {
-                ForEach(cards.indices, id: \.self) { index in
-                    let look = cards[index]
-                    Button { if index == chosen { done() } else { withAnimation(.snappy) { chosen = index } } } label: {
-                        PageCard(look: look, print: look.paper.print(system), text: text, foot: foot, page: page, margins: margins(look), scale: places.scale)
-                    }
-                    .buttonStyle(.plain).accessibilityLabel(name(of: look)).accessibilityAddTraits(index == chosen ? .isSelected : [])
-                }
+        Reel(index: $chosen, count: cards.count, step: card.width + 18, height: card.height) { index in
+            let look = cards[index]
+            Button { if index == chosen { done() } else { chosen = index } } label: {
+                PageCard(look: look, print: look.paper.print(system), text: text, foot: foot, page: page, margins: margins(look), scale: places.scale)
             }
-            .scrollTargetLayout()
+            .buttonStyle(.plain).accessibilityLabel(name(of: look)).accessibilityAddTraits(index == chosen ? .isSelected : [])
         }
-        .scrollTargetBehavior(.viewAligned)
-        .scrollPosition(id: $chosen, anchor: .center)
-        .contentMargins(.horizontal, max(0, (places.cards.width - card.width) / 2), for: .scrollContent)
-        .scrollIndicators(.hidden).scrollClipDisabled()
-        .frame(height: card.height)
         .sensoryFeedback(.selection, trigger: chosen)
     }
 
@@ -141,7 +131,6 @@ struct LookView: View {
     /// Turning the wheel changes the card in the middle. How pages are turned isn't part of a theme, so there it goes for all of them.
     private func turn<Value: Equatable>(_ part: WritableKeyPath<PageLook, Value>, _ values: [Value]) -> Binding<Int> {
         Binding { values.firstIndex(of: look[keyPath: part]) ?? 0 } set: { index in
-            guard let chosen else { return }
             cards[chosen][keyPath: part] = values[index]
             look = cards[chosen]
             for card in cards.indices { cards[card].turning = look.turning }
@@ -149,7 +138,61 @@ struct LookView: View {
     }
 }
 
-/// What is in the middle is chosen. The same wheel turns sizes, typefaces, papers and words.
+/// A row that follows the finger and comes to rest with one thing in the middle, which is the chosen one.
+private struct Reel<Item: View>: View {
+    @Binding var index: Int
+    let count: Int
+    let step: CGFloat
+    let height: CGFloat
+    let item: (Int) -> Item
+    /// What is in the middle now, also between two.
+    @State private var position: CGFloat
+    /// What was in the middle when the finger took hold.
+    @State private var start: CGFloat?
+
+    init(index: Binding<Int>, count: Int, step: CGFloat, height: CGFloat, @ViewBuilder item: @escaping (Int) -> Item) {
+        _index = index
+        (self.count, self.step, self.height, self.item) = (count, step, height, item)
+        _position = State(initialValue: CGFloat(index.wrappedValue))
+    }
+
+    var body: some View {
+        GeometryReader { proxy in
+            HStack(spacing: 0) {
+                ForEach(0..<count, id: \.self) { item($0).frame(width: step, height: height) }
+            }
+            .offset(x: (proxy.size.width - step) / 2 - position * step)
+            .frame(width: proxy.size.width, height: height, alignment: .leading)
+            .contentShape(.rect)
+            .highPriorityGesture(drag)
+        }
+        .frame(height: height)
+        .onChange(of: index) { if start == nil, position != CGFloat(index) { withAnimation(.snappy) { position = CGFloat(index) } } }
+    }
+
+    private var drag: some Gesture {
+        DragGesture(minimumDistance: 6)
+            .onChanged { drag in
+                let from = start ?? position + drag.translation.width / step
+                start = from
+                let wanted = from - drag.translation.width / step, last = CGFloat(count - 1)
+                // Past the ends it only follows a little.
+                position = wanted < 0 ? wanted / 3 : wanted > last ? last + (wanted - last) / 3 : wanted
+                let nearest = nearest(to: position)
+                if index != nearest { index = nearest }
+            }
+            .onEnded { drag in
+                let end = nearest(to: (start ?? position) - drag.predictedEndTranslation.width / step)
+                start = nil
+                withAnimation(.smooth(duration: 0.35)) { position = CGFloat(end) }
+                if index != end { index = end }
+            }
+    }
+
+    private func nearest(to position: CGFloat) -> Int { Int(min(CGFloat(count - 1), max(0, position.rounded()))) }
+}
+
+/// The same wheel turns sizes, typefaces, papers and words.
 private struct Wheel<Item: View>: View {
     let label: LocalizedStringKey
     @Binding var index: Int
@@ -158,40 +201,25 @@ private struct Wheel<Item: View>: View {
     let height: CGFloat
     let value: (Int) -> Text
     let item: (Int, Bool) -> Item
-    @State private var middle: Int?
 
     init(_ label: LocalizedStringKey, index: Binding<Int>, count: Int, width: CGFloat, height: CGFloat = 54, value: @escaping (Int) -> Text, @ViewBuilder item: @escaping (Int, Bool) -> Item) {
         (self.label, self.count, self.width, self.height, self.value, self.item) = (label, count, width, height, value, item)
         _index = index
-        _middle = State(initialValue: index.wrappedValue)
     }
 
     var body: some View {
-        GeometryReader { proxy in
-            ScrollView(.horizontal) {
-                HStack(spacing: 0) {
-                    ForEach(0..<count, id: \.self) { index in
-                        item(index, index == self.index).lineLimit(1).minimumScaleFactor(0.8)
-                            .frame(width: width, height: height).contentShape(.rect)
-                            .onTapGesture { withAnimation(.snappy) { middle = index } }
-                    }
-                }
-                .scrollTargetLayout()
-            }
-            .scrollTargetBehavior(.viewAligned(limitBehavior: .never))
-            .scrollPosition(id: $middle, anchor: .center)
-            .contentMargins(.horizontal, max(0, (proxy.size.width - width) / 2), for: .scrollContent)
-            .scrollIndicators(.hidden)
+        Reel(index: $index, count: count, step: width, height: height) { index in
+            item(index, index == self.index).lineLimit(1).minimumScaleFactor(0.8)
+                .frame(width: width, height: height).contentShape(.rect)
+                .onTapGesture { self.index = index }
         }
-        .frame(height: height)
         // It fades out towards the sides, like something round.
         .mask { LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.28), .init(color: .black, location: 0.72), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing) }
         .animation(.easeOut(duration: 0.12), value: index)
-        .onChange(of: middle) { if let middle, middle != index { index = middle } }
         .sensoryFeedback(.selection, trigger: index)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label).accessibilityValue(value(index))
-        .accessibilityAdjustableAction { middle = min(count - 1, max(0, index + ($0 == .increment ? 1 : -1))) }
+        .accessibilityAdjustableAction { index = min(count - 1, max(0, index + ($0 == .increment ? 1 : -1))) }
     }
 }
 

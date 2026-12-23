@@ -125,6 +125,10 @@ final class ReaderPage: NSObject {
         if isOpen { run("reader.mark(value)", bookmarks) }
     }
 
+    func wake() {
+        if isOpen { webView.callAsyncJavaScript("reader.wake()", arguments: [:], in: nil, in: .page) }
+    }
+
     func turn(_ way: String) { run("reader.turn(value)", way) }
     func go(to target: String) { run("reader.go(value)", target) }
     func seek(_ fraction: Double) { run("reader.seek(value)", fraction) }
