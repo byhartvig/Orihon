@@ -22,15 +22,13 @@ limit 120 xcrun simctl boot "$SIMULATOR"
 python3 -u tests/server.py > "$PICTURES/server.log" 2>&1 &
 trap 'kill %1; limit 60 xcrun simctl shutdown "$SIMULATOR"' EXIT
 limit 600 xcrun simctl bootstatus "$SIMULATOR" | tail -1
-# A new iPhone Duo keeps the Mac so busy at first that its pictures are black and the test gives up. 8 minutes at most.
-if [ "$1" = "iPhone Duo" ]; then
-  for i in {1..32}; do
-    sleep 15
-    load=$(sysctl -n vm.loadavg | awk '{print int($2)}')
-    [ $i -lt 8 ] || [ $load -gt 30 ] || break
-  done
-  step "Load $load"
-fi
+# A new phone keeps the Mac so busy at first that its pictures are black and the test gives up. 8 minutes at most.
+for i in {1..32}; do
+  sleep 15
+  load=$(sysctl -n vm.loadavg | awk '{print int($2)}')
+  [ $i -lt 8 ] || [ $load -gt 30 ] || break
+done
+step "Load $load"
 step "Testing"
 limit 2760 xcodebuild test-without-building -test-timeouts-enabled YES -default-test-execution-time-allowance 2100 -maximum-test-execution-time-allowance 2100 -project Orihon.xcodeproj -scheme Orihon -destination "id=$SIMULATOR" -derivedDataPath build 2>&1 | tee "$PICTURES/test.log" | grep -E "error:|\*\* |passed|failed|^Pose"
 result=$?

@@ -70,7 +70,7 @@ struct HomeView: View {
             }
         }
         .background(Color.page)
-        .fullScreenCover(item: $reading) { opened in if opened.book.isPdf { PdfReaderView(book: opened.book) } else { ReaderView(book: opened.book, at: opened.place) } }
+        .fullScreenCover(item: $reading) { opened in if opened.book.isPdf { PdfReaderView(book: opened.book, at: opened.place) } else { ReaderView(book: opened.book, at: opened.place) } }
         .sheet(item: $noted) { noted in
             NoteSheet(book: noted.book, line: noted.line) {
                 self.noted = nil

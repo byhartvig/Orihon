@@ -2,7 +2,7 @@
 
 python3 tests/server.py [port]   (username "reader", password "correct horse")
 """
-import copy, datetime, io, json, os, pathlib, random, sys, time, zipfile
+import copy, datetime, io, json, os, pathlib, random, sys, time, urllib.parse, zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qsl, unquote, urlsplit
 
@@ -29,6 +29,8 @@ FOUND = {"books": [{"id": "alice", "more": 13, "places": [
     {"section": 3, "label": "The Rabbit Sends in a Little Bill", "before": "I almost wish I hadn’t gone down that ", "match": "rabbit-hole", "after": "—and yet—and yet—it’s rather curious, you know, this sort of life! I"}]}], "left": 0}
 SERIES = {"alice": "Adventures #1", "moby": "Adventures #2", "dracula": "Gothic #1", "frankenstein": "Gothic #2", "jekyll": "Gothic #3"}
 collections = {"gothic": {"name": "Gothic", "books": ["dracula", "frankenstein", "jekyll", "dorian"]}}
+# What the app has told of the text in books, which Bogreol can't take out itself.
+told = {}
 # How it is before a test has changed anything.
 START = copy.deepcopy((progress, BOOKS, collections))
 # The code in books/code.jpg. A real one only works once; this one works for as many phones as there are tests.
@@ -138,6 +140,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer(list(sittings.values()))
         if path == "/test/forget":
             uploads.clear()
+            told.clear()
             sittings.clear()
             progress.clear()
             progress.update(copy.deepcopy(START[0]))
@@ -202,6 +205,17 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith("/api/me/progress/") and self.command == "PATCH":
             progress[parts[3]] = {"libraryItemId": parts[3], **progress.get(parts[3], {}), **body}
             return self.answer(b"OK", kind="text/plain")
+        # The app tells what is in a pdf.
+        if path.startswith("/api/bogreol/text/"):
+            if self.command == "POST":
+                told[parts[3]] = body["parts"]
+            return self.answer({"isWanted": parts[3] == "walden" and "walden" not in told})
+        if path == "/api/bogreol/search" and told:
+            words = urllib.parse.parse_qs(self.path.partition("?")[2]).get("q", [""])[0].lower()
+            places = [{"section": p["section"], "label": p["label"], "before": p["text"][max(0, at - 60):at], "match": p["text"][at:at + len(words)], "after": p["text"][at + len(words):][:120]}
+                      for p in told["walden"] for at in [p["text"].lower().find(words)] if at >= 0]
+            if places:
+                return self.answer({"books": [{"id": "walden", "more": 0, "places": places}], "left": 0})
         if path == "/api/bogreol/search":
             return self.answer(FOUND if "rabbit" in self.path.lower() else {"books": [], "left": 0})
         if path.startswith("/api/items/") and self.command == "PATCH":

@@ -16,7 +16,7 @@ An e-book reader for iPhone, made for iPhone Duo. It reads the books on your own
 - Apple's own bars, sheets, forms and search, in Liquid Glass.
 - Widgets for the Home Screen and the Lock Screen: your book, and the line of the day.
 - Sign in by scanning the code your Bogreol shows on the web, or by hand on any Audiobookshelf-compatible server.
-- Search finds titles, and with Bogreol also words inside all your books. A press opens the book there.
+- Search finds titles, and with Bogreol also words inside all your books, a pdf included once it has been opened. A press opens the book there.
 - Read aloud with the phone's own voices, also while it is locked. The sentence is followed on the page.
 - A guide lights one line, sentence or paragraph at a time. Hands-free, the pages turn or roll by themselves, as fast as you read.
 - A map or a drawing opens by itself, to be seen closer. Footnotes open on the page. A word can be looked up in the phone's dictionaries, and a passage translated.

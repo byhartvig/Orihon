@@ -102,6 +102,7 @@ struct ReaderView: View {
         // The ribbon is pulled from the edge where iOS has its own things to pull down.
         .defersSystemGestures(on: .top)
         .persistentSystemOverlays(mode == .reading ? .hidden : .automatic)
+        .task(id: page.canBeSearched) { if page.canBeSearched { await library.tellText(of: book) { await page.texts() } } }
         .onChange(of: look) { if mode != .look { page.setLook(look, system) } }
         .onChange(of: system) { page.setLook(look, system) }
         .onChange(of: phase) {

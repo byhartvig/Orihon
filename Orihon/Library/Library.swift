@@ -76,6 +76,11 @@ final class Library {
     static let coversFolder = URL.cachesDirectory.appending(path: "Covers")
 
     init() {
+        if Testing.isFresh {
+            for old in [Self.folder, Self.coversFolder] { try? FileManager.default.removeItem(at: old) }
+            Keychain.clear()
+            if let id = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: id) }
+        }
         for folder in [Self.booksFolder, Self.coversFolder] { try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
         OpenCurrentBook.open = { [weak self] in self?.wanted = self?.current?.id }
         guard let data = try? Data(contentsOf: Self.file), let saved = try? JSONDecoder().decode(Saved.self, from: data) else { return }
@@ -473,6 +478,15 @@ final class Library {
     func search(_ words: String) async -> [FoundBook] {
         guard words.count > 2, let found = try? await signedIn.search(words) else { return [] }
         return found.filter { book($0.id) != nil }
+    }
+
+    /// Tells the server what is written in a book it can't open itself, once, so words can be found in it from the shelf.
+    func tellText(of book: Book, _ texts: () async -> [BookText]?) async {
+        guard ["pdf", "mobi", "azw3", "fb2"].contains(book.format) else { return }
+        // The page is set first.
+        try? await Task.sleep(for: .seconds(4))
+        guard !Task.isCancelled, let server = try? signedIn, (try? await server.lacksText(of: book.id)) == true, let parts = await texts(), !Task.isCancelled else { return }
+        try? await server.tell(parts, of: book.id)
     }
 
     /// What else there is by the author and isn't in the same series, the oldest first.

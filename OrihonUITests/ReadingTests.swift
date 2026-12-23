@@ -32,7 +32,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
 
     /// The book on paper by itself and first, so nothing else can stand in its way.
     @MainActor func testFromPaper() async throws {
-        app.launch()
+        try await launchFresh()
         try await signIn()
         try await scanBook()
         signOut()
@@ -41,18 +41,21 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
 
     /// The pages of a comic are turned with a finger, and brought closer with two.
     @MainActor func testComic() async throws {
+        try await launchFresh()
         _ = try await call("test/comic")
-        app.launch()
         try await signIn()
         let comic = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'The Rabbit'")).firstMatch
         for _ in 0..<5 where !comic.exists || !comic.isHittable { app.swipeUp() }
         press(comic)
         try await Task.sleep(for: .seconds(2))
         press(app.buttons["Read"].firstMatch)
-        try await Task.sleep(for: .seconds(6))
+        XCTAssert(app.webViews.firstMatch.waitForExistence(timeout: 60), "The comic opens")
+        _ = app.activityIndicators.firstMatch.waitForNonExistence(timeout: 60)
+        try await Task.sleep(for: .seconds(3))
+        let first = try await place("rabbit")
         app.swipeLeft()
-        try await Task.sleep(for: .seconds(4))
-        let second = try await place("rabbit")
+        try await Task.sleep(for: .seconds(1))
+        let second = try await newPlace("rabbit", not: first)
         XCTAssert(second.hasPrefix("epubcfi(/6/4"), "A finger turns the page of a comic: \(second)")
         try await picture("26-tegneserie")
         app.webViews.firstMatch.pinch(withScale: 2.2, velocity: 2)
@@ -63,8 +66,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         let closer = try await place("rabbit")
         XCTAssertEqual(closer, second, "A finger moves a page that is seen closer")
         tap(0.92)
-        try await Task.sleep(for: .seconds(4))
-        let third = try await place("rabbit")
+        let third = try await newPlace("rabbit", not: second)
         XCTAssert(third.hasPrefix("epubcfi(/6/6"), "A press at the side still turns the page: \(third)")
         if canFold {
             try await pose(.open)
@@ -81,14 +83,16 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         press(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'The Island'")).firstMatch)
         try await Task.sleep(for: .seconds(2))
         press(app.buttons["Read"].firstMatch)
-        try await Task.sleep(for: .seconds(6))
-        try await picture("26c-kort-i-bogen")
         let map = app.webViews.firstMatch.images["Map of the island"].firstMatch
-        XCTAssert(map.waitForExistence(timeout: 10), "The map is on the page")
+        XCTAssert(map.waitForExistence(timeout: 60), "The map is on the page")
+        try await Task.sleep(for: .seconds(2))
+        try await picture("26c-kort-i-bogen")
         if map.exists {
             map.tap()
-            try await Task.sleep(for: .seconds(3))
+            // Apple's view comes empty first, and changes its buttons when the picture is there.
+            try await Task.sleep(for: .seconds(8))
             try await picture("26d-kort-stort")
+            print("Buttons at the map: \(app.buttons.allElementsBoundByIndex.map { "\($0.identifier)/\($0.label)" })")
             let done = app.buttons.matching(NSPredicate(format: "label IN {'Done', 'Close', 'Færdig', 'OK', 'Luk'} OR identifier == 'QLOverlayDoneButtonAccessibilityIdentifier'")).firstMatch
             XCTAssert(done.waitForExistence(timeout: 5), "The map is shown by itself")
             if done.exists { done.tap() }
@@ -105,9 +109,8 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
     /// With the letters of the phone set large, and what Apple's own check says about names, sizes and contrast. What it says is only written down.
     @MainActor func testZLarge() async throws {
         app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
-        app.launch()
-        // The test before it may have left the app signed in.
-        if !app.buttons["Sort and more"].waitForExistence(timeout: 12) { try await signIn() }
+        try await launchFresh()
+        try await signIn()
         try await Task.sleep(for: .seconds(2))
         try await look(at: "27-stor-bogreol")
         press(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Dracula'")).allElementsBoundByIndex.last { $0.isHittable } ?? app.buttons["Dracula"])
@@ -145,7 +148,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
 
     /// What was added to the shelf and the reader later: words in all the books, a pdf, corrections, reading aloud and one line at a time.
     @MainActor func testMore() async throws {
-        app.launch()
+        try await launchFresh()
         try await signIn()
         func book(_ title: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).allElementsBoundByIndex.last { $0.isHittable } ?? app.buttons[title] }
 
@@ -243,6 +246,22 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         let field = app.searchFields.firstMatch
         XCTAssert(field.waitForExistence(timeout: 5), "The search opens")
         guard field.exists else { return }
+        // The app told the server what is in the pdf while it was open. There the word is divided at the end of a line.
+        field.typeText("impertinent, but")
+        let inPdf = app.buttons.matching(NSPredicate(format: "label CONTAINS 'considering the circumstances'")).firstMatch
+        XCTAssert(inPdf.waitForExistence(timeout: 15), "The words are found in the pdf")
+        if inPdf.exists {
+            press(inPdf)
+            try await Task.sleep(for: .seconds(2))
+            try await picture("23b-pdf-ved-ordene")
+            let there = try await newPlace("walden", not: "2")
+            print("The words are on page \(there)")
+            if !app.buttons["Close the book"].exists { tap(0.5) }
+            press(app.buttons["Close the book"])
+            try await Task.sleep(for: .seconds(2))
+            field.tap()
+        }
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 20))
         field.typeText("rabbit hole")
         let found = app.buttons.matching(NSPredicate(format: "label CONTAINS 'went straight on'")).firstMatch
         XCTAssert(found.waitForExistence(timeout: 15), "The words are found in the book")
@@ -286,10 +305,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
     }
 
     @MainActor func testReading() async throws {
-        app.launch()
-        // What the test before left behind.
-        if app.buttons["Sort and more"].waitForExistence(timeout: 8) { signOut() }
-        _ = try await call("test/forget")
+        try await launchFresh()
 
         // Signing in: first with the code a Bogreol shows on the web, then by hand with a wrong password first.
         let address = app.textFields["Server address"]
@@ -654,6 +670,24 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         try await Task.sleep(for: .seconds(2))
         signOut()
         try await Task.sleep(for: .seconds(2))
+    }
+
+    /// As on a new phone, whatever the test before it left behind.
+    @MainActor private func launchFresh() async throws {
+        _ = try await call("test/forget")
+        app.launchEnvironment["ORIHON_FRESH"] = "1"
+        app.launch()
+        app.launchEnvironment["ORIHON_FRESH"] = nil
+    }
+
+    /// Waits until the place that was read to is another one, for a busy Mac turns pages slowly.
+    @MainActor private func newPlace(_ book: String, not old: String) async throws -> String {
+        for _ in 0..<20 {
+            let now = try await place(book)
+            if now != old, !now.isEmpty { return now }
+            try await Task.sleep(for: .seconds(1))
+        }
+        return try await place(book)
     }
 
     @MainActor private func signIn() async throws {

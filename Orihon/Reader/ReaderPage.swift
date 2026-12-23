@@ -210,6 +210,15 @@ final class ReaderPage: NSObject {
         run("reader.find(value)", words)
     }
 
+    /// Everything that is written in the book. Nil when it couldn't be read.
+    func texts() async -> [BookText]? {
+        guard canBeSearched else { return nil }
+        let text: String? = await withCheckedContinuation { answer in
+            webView.callAsyncJavaScript("return JSON.stringify(await reader.texts())", arguments: [:], in: nil, in: .page) { result in answer.resume(returning: (try? result.get()) as? String) }
+        }
+        return text.flatMap { try? JSONDecoder().decode([BookText].self, from: Data($0.utf8)) }
+    }
+
     /// A name earlier in the book.
     struct Met: Identifiable {
         var label: String

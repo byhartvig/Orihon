@@ -56,6 +56,14 @@ nonisolated struct FoundBook: Decodable, Identifiable, Sendable {
     var places: [Place]
 }
 
+/// A part of what is written in a book, for the server to find words in.
+nonisolated struct BookText: Codable, Sendable {
+    /// As foliate counts them, or the page of a pdf, from 0.
+    var section: Int
+    var label: String
+    var text: String
+}
+
 /// What can be corrected about a book.
 nonisolated struct BookDetails: Equatable, Sendable {
     var title: String

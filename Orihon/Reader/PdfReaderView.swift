@@ -28,8 +28,11 @@ struct PdfReaderView: View {
     /// The underlined passage that is looked at.
     @State private var opened: Underline?
 
-    init(book: Book) {
-        self.book = book
+    /// Words that were found in it, to begin at.
+    private let wanted: FoundBook.Place?
+
+    init(book: Book, at wanted: FoundBook.Place? = nil) {
+        (self.book, self.wanted) = (book, wanted)
         _clock = State(initialValue: ReadingClock(book: book.id))
     }
 
@@ -75,9 +78,14 @@ struct PdfReaderView: View {
             paper.open(Library.file(of: book), at: place?.place.flatMap(Int.init), or: place?.fraction ?? 0)
             paper.draw(lines)
             if paper.count > 0 { library.setPages(paper.count, in: book) }
+            if let wanted {
+                hasJumped = true
+                paper.show(wanted)
+            }
         }
         .onChange(of: choice) { paper.print(on: print) }
         .onChange(of: system) { paper.print(on: print) }
+        .task { await library.tellText(of: book) { await PdfText.parts(of: Library.file(of: book)) } }
         .task(id: isTrimmed) { await paper.trim(isTrimmed, book) }
         .task(id: left > 0) {
             while left > 0 {
@@ -348,6 +356,22 @@ final class PdfPaper {
         }
     }
 
+    /// Goes to words the server found, and marks them for a moment.
+    func show(_ words: FoundBook.Place) {
+        guard let sheet = view.document?.page(at: words.section) else { return }
+        page = open(at: words.section + 1).first ?? 1
+        go(to: page)
+        guard let letters = PdfText.letters(of: words, in: sheet.string ?? ""), let found = sheet.selection(for: letters) else { return }
+        found.color = UIColor.systemGray.withAlphaComponent(0.4)
+        Task {
+            // Laying the pages out takes the mark away.
+            try? await Task.sleep(for: .milliseconds(500))
+            view.highlightedSelections = [found]
+            try? await Task.sleep(for: .seconds(3))
+            view.highlightedSelections = nil
+        }
+    }
+
     // MARK: Lines under the words
 
     func underline() {
@@ -369,7 +393,7 @@ final class PdfPaper {
     }
 
     /// A word divided at the end of a line is whole again.
-    private static func oneLine(_ text: String) -> String {
+    nonisolated static func oneLine(_ text: String) -> String {
         text.replacing(/(\p{L})[-\u{2010}\u{AD}]\s*\n\s*(\p{Ll})/) { $0.1 + $0.2 }.split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 

@@ -193,6 +193,20 @@ actor Server {
         return try await decode(Answer.self, from: request("api/bogreol/search", query: [URLQueryItem(name: "q", value: words)])).books
     }
 
+    /// Whether the server can't open the book itself, and hasn't been told what is in it. Only Bogreol asks; another server answers 404.
+    func lacksText(of book: String) async throws -> Bool {
+        struct Answer: Decodable { var isWanted: Bool }
+        return try await decode(Answer.self, from: request("api/bogreol/text/\(book)")).isWanted
+    }
+
+    func tell(_ parts: [BookText], of book: String) async throws {
+        var request = request("api/bogreol/text/\(book)")
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "content-type")
+        request.httpBody = try JSONEncoder().encode(["parts": parts])
+        _ = try await data(for: request)
+    }
+
     func change(_ book: String, to details: BookDetails, from old: BookDetails) async throws {
         struct Name: Encodable { var name: String }
         struct Series: Encodable { var name: String; var sequence: String }

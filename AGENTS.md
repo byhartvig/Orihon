@@ -48,4 +48,5 @@
 - `Quote` draws the picture of a passage. It should look like `public/quote.js` in Bogreol.
 - `OpenCurrentBook` is in both the app and the widgets, which iOS demands of a control that opens the app. `Library` tells it what to do.
 - What was underlined on a Kindle comes in as the file "My Clippings.txt", added like a book (`Clippings.swift`, in Bogreol `public/clippings.js`; change both). Its places are only words (`words:`) until the book is opened and `placesOf` in `web/find.js` finds them.
+- Bogreol can't open a pdf, mobi, azw3 or fb2 itself, so the app tells it once what is written in the one that is open (`Library.tellText`). `section` is counted as in foliate, or is the page of the pdf from 0.
 - A name's note shows where it was met before (`metBefore`). Never show anything that comes later in the book.

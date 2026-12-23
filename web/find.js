@@ -97,6 +97,47 @@ export async function placeOf(view, { section, before, match, after }) {
   return best && view.getCFI(section, best);
 }
 
+/** All the text of a book, for the server to look in: { section, label, text }, with a line for each paragraph. */
+export async function* textsOf(view) {
+  for (const [section, { createDocument }] of view.book.sections.entries()) {
+    if (!createDocument) continue;
+    const doc = await view.book.sections[section].createDocument(), range = doc.createRange();
+    const walker = doc.createTreeWalker(doc.body ?? doc.documentElement, NodeFilter.SHOW_TEXT, (node) => (node.parentElement?.closest("script, style, title") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT));
+    let text = "", block = null, label = null;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const own = node.parentElement?.closest(BLOCKS);
+      if (own !== block && /\S/.test(node.data)) {
+        block = own;
+        range.selectNodeContents(node);
+        const chapter = view.getProgressOf(section, range).tocItem?.label?.trim() ?? "";
+        if (label !== null && chapter !== label && text) {
+          yield { section, label, text };
+          text = "";
+        }
+        label = chapter;
+        if (text) text += "\n";
+      }
+      text += tidy(node.data);
+    }
+    if (text.trim()) yield { section, label: label ?? "", text };
+  }
+}
+
+/** From which letter to which some words the server found are in a text, or null. Only letters and numbers count, since a word may be divided at the end of a line. */
+export function lettersOf(text, { before, match, after }) {
+  const whole = letters(text), around = [letters(before), letters(match), letters(after)], at = whole.indexOf(around.join("")), first = at < 0 ? whole.indexOf(around[1]) : at + around[0].length;
+  if (first < 0 || !around[1]) return null;
+  let count = 0, start = -1, i = 0;
+  for (const c of text) {
+    const n = letters(c).length;
+    if (n && start < 0 && count + n > first) start = i;
+    i += c.length;
+    count += n;
+    if (n && count >= first + around[1].length) return [start, i];
+  }
+  return null;
+}
+
 const letters = (text) => bare(lower(text)).replace(/[^\p{L}\p{N}]/gu, "");
 
 /** Finds where in the book some passages are, such as those from a Kindle: { index, place, label, fraction } for each that is there. */

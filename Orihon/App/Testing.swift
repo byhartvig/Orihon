@@ -9,6 +9,8 @@ enum Testing {
     static let sitting = values["ORIHON_SITTING"].flatMap(Double.init)
     /// How many days it is later than today.
     static let days = values["ORIHON_DAYS"].flatMap(Int.init) ?? 0
+    /// Whether what an earlier test left behind is thrown away.
+    static let isFresh = values["ORIHON_FRESH"] != nil
     /// The pictures of a book, numbered from 0, to use instead of a camera.
     static let pages = values["ORIHON_PAGES"].flatMap { URL(string: $0) }
     /// The picture of a code to sign in with, instead of a camera.
@@ -30,6 +32,7 @@ enum Testing {
     #else
     static let sitting: Double? = nil
     static let days = 0
+    static let isFresh = false
     static let pages: URL? = nil
     static let code: URL? = nil
     static let clippings: String? = nil
