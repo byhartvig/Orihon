@@ -2,7 +2,7 @@ name: App
 on:
   push:
     branches: [main, "claude/**"]
-    paths-ignore: ["**.md"]
+    paths-ignore: ["**.md", "tests/probe.sh", ".github/workflows/probe.yml"]
   workflow_dispatch:
 permissions:
   contents: read
