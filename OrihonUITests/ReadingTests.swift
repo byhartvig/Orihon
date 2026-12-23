@@ -9,8 +9,9 @@ nonisolated final class ReadingTests: XCTestCase {
     @MainActor override func setUp() async throws {
         continueAfterFailure = false
         app.launchArguments = ["-AppleLanguages", "(da)", "-AppleLocale", "da_DK"]
-        canFold = XCUIDevice.shared.hinge != nil
         _ = try await call("test/up")
+        canFold = canBeFolded()
+        print("Pose can be set: \(canFold)")
         if canFold { try await pose(.closed) }
     }
 
@@ -188,6 +189,21 @@ nonisolated final class ReadingTests: XCTestCase {
     @MainActor private func place(_ book: String) async throws -> String {
         let all = try JSONSerialization.jsonObject(with: await call("test/progress")) as? [String: [String: Any]]
         return all?[book]?["ebookLocation"] as? String ?? ""
+    }
+
+    /// Some simulators have a hinge that a test can't move. The rest of the test still runs on those.
+    @MainActor private func canBeFolded() -> Bool {
+        guard let hinge = XCUIDevice.shared.hinge else { return false }
+        var moved = true
+        let options = XCTExpectedFailure.Options()
+        options.isStrict = false
+        options.issueMatcher = { issue in
+            guard issue.compactDescription.contains("hinge") else { return false }
+            moved = false
+            return true
+        }
+        XCTExpectFailure("This hinge can't be moved", options: options) { hinge.angle = 0 }
+        return moved
     }
 
     private enum Pose { case closed, open, half, table }

@@ -13,14 +13,14 @@ Needs iOS 26. It reads epub.
 
 Open `Orihon.xcodeproj` in Xcode 27.1 or newer and run. There are no packages to fetch.
 
-The test goes through the whole app against a small server with a few public domain books, and folds the phone if it can be folded, which takes Xcode 27.3:
+The test goes through the whole app against a small server with a few public domain books, and folds the phone if it can be folded, which takes Xcode 27.3 and the iPhone Duo simulator with iOS 27.1:
 
 ```bash
 xcodebuild build-for-testing -project Orihon.xcodeproj -scheme Orihon -destination "generic/platform=iOS Simulator" -derivedDataPath build ARCHS=arm64
 ```
 
 ```bash
-tests/run.sh "iPhone Duo" 27.2
+tests/run.sh "iPhone Duo" 27.1
 ```
 
 ## Made with
