@@ -118,6 +118,7 @@ struct ReaderView: View {
                 if UIApplication.shared.applicationState == .active { left = max(0, left - 4 / Self.sitting) }
             }
         }
+        .onChange(of: aloud.isPlaying) { clock.isListening = aloud.isPlaying }
         .onDisappear {
             aloud.stop()
             save()

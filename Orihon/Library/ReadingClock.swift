@@ -1,4 +1,4 @@
-import Foundation
+import UIKit
 
 /// Measures how long a book is read. A page left lying counts for a few minutes and no more, and after a longer break it is a new sitting.
 final class ReadingClock {
@@ -24,6 +24,21 @@ final class ReadingClock {
             seconds = 0
         }
         last = now
+        stayAwake()
+    }
+
+    /// The screen stays on while a page is read, but not for a page that is left lying. One who listens doesn't need it.
+    var isListening = false { didSet { if isListening != oldValue { stayAwake() } } }
+    private var sleep: Task<Void, Never>?
+    private func stayAwake() {
+        sleep?.cancel()
+        let isReading = last != nil && !isListening
+        UIApplication.shared.isIdleTimerDisabled = isReading
+        guard isReading else { return }
+        sleep = Task {
+            try? await Task.sleep(for: .seconds(Self.longest))
+            if !Task.isCancelled { UIApplication.shared.isIdleTimerDisabled = false }
+        }
     }
 
     /// Only the next page counts as read, not a jump.
@@ -59,6 +74,7 @@ final class ReadingClock {
         go()
         (left, last) = (.now, nil)
         pace.pause()
+        stayAwake()
         send()
     }
 
