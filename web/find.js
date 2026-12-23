@@ -57,6 +57,28 @@ export async function* findInBook(view, query) {
   }
 }
 
+/**
+ * Where a name was met before this place: the first time and the last, as from `findInBook`. Nothing later in the book is told.
+ * An ordinary word, which is written small, isn't looked for.
+ */
+export async function metBefore(view, name, place) {
+  const { index: last, anchor } = view.resolveNavigation(place) ?? {}, wanted = name.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "").replace(/['’]s$/, ""), hasSpaces = !/\p{Lo}/u.test(wanted), met = [];
+  if (!(last >= 0) || !/^[\p{Lu}\p{Lo}]/u.test(wanted)) return met;
+  for (let index = 0; index <= last; index++) {
+    const section = view.book.sections[index];
+    if (!section.createDocument || section.linear === "no") continue;
+    const doc = await section.createDocument(), here = index === last ? anchor(doc) : null;
+    for (const { range, ...words } of findIn(doc, wanted)) {
+      if (here?.startContainer && range.compareBoundaryPoints(Range.START_TO_START, here) >= 0) break;
+      const { startContainer: a, startOffset: from, endContainer: b, endOffset: to } = range;
+      // "Ann" isn't met in "Anna".
+      if (hasSpaces && (/\p{L}/u.test(a.data[from - 1] ?? "") || /\p{L}/u.test(b.data[to] ?? ""))) continue;
+      met[met.length ? 1 : 0] = { ...words, label: view.getProgressOf(index, range).tocItem?.label?.trim() ?? "", target: view.getCFI(index, range) };
+    }
+  }
+  return met;
+}
+
 /** The place of words that the server found in a part of the book, or null. It tells what is just before and after them, as they may be there more than once. */
 export async function placeOf(view, { section, before, match, after }) {
   const doc = await view.book.sections[section]?.createDocument?.();

@@ -6,7 +6,7 @@ import { atLastSpread, openSpreads, readComicInfo } from "./comics.js";
 import { makeBook } from "./foliate/view.js";
 import { collapse } from "./foliate/epubcfi.js";
 import { Guide, noteBehind, pictureAt, sentencesOf } from "./along.js";
-import { findInBook, placeOf, placesOf, showFound } from "./find.js";
+import { findInBook, metBefore, placeOf, placesOf, showFound } from "./find.js";
 import { isHere, letterAt, stroke, takeSelection, wordsOf } from "./marks.js";
 import { scalable, styles } from "./styles.js";
 
@@ -396,6 +396,8 @@ window.reader = {
     await view.goTo(target);
     showFound(view, target);
   },
+  /** Where a name was met before a place. */
+  metBefore: ({ name, place }) => metBefore(view, name, place),
   /** Finds passages that only have their words: { id, text }. */
   async settle(lines) {
     for await (const { index, ...found } of placesOf(view, lines.map(({ text }) => text))) post("settled", { id: lines[index].id, ...found });

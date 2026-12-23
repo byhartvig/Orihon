@@ -78,6 +78,7 @@ struct HomeView: View {
             }
         }
         .onOpenURL(perform: open)
+        .task { if let text = Testing.clippings { library.keep(Clipping.read(text)) } }
         .onChange(of: library.wanted, initial: true) {
             guard let book = library.book(library.wanted) else { return }
             library.wanted = nil

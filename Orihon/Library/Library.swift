@@ -420,7 +420,7 @@ final class Library {
     /// What came of the notes from a Kindle: how many are new, and the books that aren't here.
     var fromKindle: (added: Int, strange: [String])?
 
-    private func keep(_ clippings: [Clipping]) {
+    func keep(_ clippings: [Clipping]) {
         var added = 0, strange: [String] = [], known: [String: Book?] = [:], mine: [Book.ID: [Underline]] = [:]
         for clipping in clippings {
             let name = "\(clipping.title) \(clipping.author)", book = known[name] ?? clipping.book(among: books)

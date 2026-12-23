@@ -162,7 +162,7 @@ struct ReaderView: View {
         }
         // Folding the phone moves the note between the sheet and the other page, and doesn't close it.
         .sheet(item: Binding { isOpenBook ? nil : opened } set: { if !isOpenBook { opened = $0 } }) { opened in
-            NoteSheet(book: book, line: now(opened)) { removeLines([opened.id]) }.modifier(LikePhone(system: system))
+            NoteSheet(book: book, line: now(opened), page: page, go: showMet) { removeLines([opened.id]) }.modifier(LikePhone(system: system))
         }
         .sheet(item: $footnote) { note in
             FootnoteSheet(text: note.text) {
@@ -269,7 +269,7 @@ struct ReaderView: View {
                 Color.clear.contentShape(.rect).onTapGesture(perform: closeNote)
                     .accessibilityElement().accessibilityLabel("Continue").accessibilityAddTraits(.isButton).accessibilityAction(.default, closeNote)
                 ScrollView {
-                    NoteView(book: book, line: now(opened)) { removeLines([opened.id]) }
+                    NoteView(book: book, line: now(opened), page: page, go: showMet) { removeLines([opened.id]) }
                         .id(opened.id).padding(.horizontal, 48).padding(.vertical, 72)
                 }
                 .scrollBounceBehavior(.basedOnSize)
@@ -285,6 +285,11 @@ struct ReaderView: View {
 
     /// The line with what has been written since it was opened.
     private func now(_ opened: Opened) -> Underline { library.lines(in: book).first { $0.id == opened.id } ?? opened.line }
+
+    private func showMet(_ target: String) {
+        closeNote()
+        jump { page.show(target) }
+    }
 
     private func closeNote() { withAnimation(.easeOut(duration: 0.25)) { opened = nil } }
 
@@ -576,6 +581,7 @@ struct ReaderView: View {
         page.onSettle = {
             library.settle($0, at: $1, chapter: $2, fraction: $3, in: book)
             page.setLines(placed)
+            if Testing.clippings != nil, let place = placed.last { page.onLine(place, true) }
         }
         page.onLink = { openURL($0) }
         page.onPicture = { picture = $0 }

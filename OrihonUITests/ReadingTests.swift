@@ -553,6 +553,22 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         let sittings = String(decoding: try await call("test/reading"), as: UTF8.self)
         XCTAssert(sittings.contains("alice"), "The time spent reading has reached the server: \(sittings)")
 
+        // From a Kindle comes a name, which is found in the book. Its note tells where it was met before.
+        XCUIDevice.shared.press(.home)
+        try await Task.sleep(for: .seconds(2))
+        app.terminate()
+        app.launchEnvironment["ORIHON_CLIPPINGS"] = "Alice's Adventures in Wonderland (Carroll, Lewis)\r\n- Your Highlight on page 71 | Location 1060 | Added on Monday, 6 March 2023 10:11:12\r\n\r\nHatter's\r\n==========\r\nAnother Book (Somebody)\r\n- Your Highlight on page 1 | Location 5 | Added on Monday, 6 March 2023 10:11:12\r\n\r\nWords\r\n==========\r\n"
+        app.launch()
+        XCTAssert(app.alerts.firstMatch.waitForExistence(timeout: 15), "It is told what came from the Kindle")
+        try await picture("16h-kindle")
+        press(app.alerts.buttons["OK"])
+        press(resume)
+        XCTAssert(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'First · '")).firstMatch.waitForExistence(timeout: 30), "The name was met before")
+        try await Task.sleep(for: .seconds(1))
+        try await picture("16i-navn")
+        app.terminate()
+        app.launchEnvironment["ORIHON_CLIPPINGS"] = nil
+
         // The widgets: first as the app draws them, then on the real Home Screen.
         XCUIDevice.shared.press(.home)
         try await Task.sleep(for: .seconds(3))

@@ -263,7 +263,9 @@
     "The pages turn by themselves, as fast as you read." : {},
     "Notes from your Kindle" : {},
     "New: %lld" : {},
-    "New: %lld. Not on the shelf: %@" : {}
+    "New: %lld. Not on the shelf: %@" : {},
+    "First · %@" : {},
+    "Latest · %@" : {}
   },
   "version" : "1.0"
 }

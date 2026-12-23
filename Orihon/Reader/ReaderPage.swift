@@ -185,9 +185,9 @@ final class ReaderPage: NSObject {
         if isOpen { run("reader.wake()") }
     }
 
-    /// `left`, `right`, `next` or `previous`.
     /// The pages turn by themselves, at this pace. Nil stops it.
     func goOn(at pace: Double?) { if isOpen { run("reader.handsFree(value)", pace ?? 0) } }
+    /// `left`, `right`, `next` or `previous`.
     func turn(_ way: String) { run("reader.turn(value)", way) }
     func go(to target: String) { run("reader.go(value)", target) }
     func seek(_ fraction: Double) { run("reader.seek(value)", fraction) }
@@ -208,6 +208,29 @@ final class ReaderPage: NSObject {
         guard isOpen, found.words != words else { return }
         found = Found(words: words)
         run("reader.find(value)", words)
+    }
+
+    /// A name earlier in the book.
+    struct Met: Identifiable {
+        var label: String
+        var text: AttributedString
+        var target: String
+        var id: String { target }
+    }
+
+    /// Where a name was met before the line it is underlined in: the first time and the last. Nothing for a passage or an ordinary word.
+    func met(before line: Underline) async -> [Met] {
+        guard canBeSearched, line.isWord, line.isPlaced else { return [] }
+        let places: [[String: String]] = await withCheckedContinuation { answer in
+            webView.callAsyncJavaScript("return await reader.metBefore(value)", arguments: ["value": ["name": line.text, "place": line.place]], in: nil, in: .page) { result in
+                answer.resume(returning: (try? result.get()) as? [[String: String]] ?? [])
+            }
+        }
+        return places.map { place in
+            var match = AttributedString(place["match"] ?? "")
+            match.swiftUI.font = .book(16).bold()
+            return Met(label: place["label"] ?? "", text: AttributedString(place["before"] ?? "") + match + AttributedString(place["after"] ?? ""), target: place["target"] ?? "")
+        }
     }
 
     /// Goes to a place that was found, and marks the words for a moment.

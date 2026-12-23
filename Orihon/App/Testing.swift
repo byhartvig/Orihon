@@ -13,6 +13,8 @@ enum Testing {
     static let pages = values["ORIHON_PAGES"].flatMap { URL(string: $0) }
     /// The picture of a code to sign in with, instead of a camera.
     static let code = values["ORIHON_CODE"].flatMap { URL(string: $0) }
+    /// What was underlined on a Kindle, as if the file had been chosen. The first of it is opened as a note in the book.
+    static let clippings = values["ORIHON_CLIPPINGS"]
     /// Writes what happened to the test's own server, where the pictures are sent too.
     static func note(_ text: @autoclosure () -> String) {
         guard let server = values["ORIHON_NOTES"].flatMap({ URL(string: $0) }) else { return }
@@ -30,6 +32,7 @@ enum Testing {
     static let days = 0
     static let pages: URL? = nil
     static let code: URL? = nil
+    static let clippings: String? = nil
     static func note(_ text: @autoclosure () -> String) {}
     static let showsWidgets = false
     static let opening: Double? = nil

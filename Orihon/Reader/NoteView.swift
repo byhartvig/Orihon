@@ -8,12 +8,16 @@ struct NoteView: View {
     let line: Underline
     /// Takes the line away again.
     let remove: () -> Void
+    /// The open book, and how to go to a place in it. Nil when the note is seen from the shelf.
+    let page: ReaderPage?
+    let go: (String) -> Void
+    @State private var met: [ReaderPage.Met] = []
     @State private var note: String
     @State private var isTranslating = false
     @State private var isInDictionary = false
 
-    init(book: Book, line: Underline, remove: @escaping () -> Void) {
-        (self.book, self.line, self.remove) = (book, line, remove)
+    init(book: Book, line: Underline, page: ReaderPage? = nil, go: @escaping (String) -> Void = { _ in }, remove: @escaping () -> Void) {
+        (self.book, self.line, self.page, self.go, self.remove) = (book, line, page, go, remove)
         _note = State(initialValue: line.note)
     }
 
@@ -27,10 +31,22 @@ struct NoteView: View {
                 menu
             }
             found
+            // Who was it now? Only what has been read already is told.
+            ForEach(met) { place in
+                Button { go(place.target) } label: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(place.id == met.first?.id ? "First · \(place.label)" : "Latest · \(place.label)").font(.app(13, .footnote)).foregroundStyle(Color.quiet).lineLimit(1)
+                        Text(place.text).font(.book(16)).lineSpacing(3).lineLimit(4)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+            }
             TextField("Write a note", text: $note, axis: .vertical).font(.app(17)).lineLimit(1...8).padding(.top, 4)
         }
         .animation(.easeOut(duration: 0.25), value: now.answer)
         .animation(.easeOut(duration: 0.25), value: library.lookUp(of: line, in: book))
+        .task { if let page { met = await page.met(before: line) } }
         .translationPresentation(isPresented: $isTranslating, text: line.text)
         .sheet(isPresented: $isInDictionary) { DictionaryView(word: word) }
         .onAppear { if now.answer == nil { library.lookUp(line, in: book) } }
@@ -102,12 +118,14 @@ private struct DictionaryView: UIViewControllerRepresentable {
 struct NoteSheet: View {
     let book: Book
     let line: Underline
+    var page: ReaderPage?
+    var go: (String) -> Void = { _ in }
     let remove: () -> Void
     @State private var height: CGFloat = 260
 
     var body: some View {
         ScrollView {
-            NoteView(book: book, line: line, remove: remove)
+            NoteView(book: book, line: line, page: page, go: go, remove: remove)
                 .padding(.horizontal, 26).padding(.top, 34).padding(.bottom, 20)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         }
