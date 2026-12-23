@@ -25,7 +25,7 @@ An e-book reader for iPhone, made for iPhone Duo. It reads the books on your own
 - Turned past the last page, the next in the series lies ready.
 - Pages turn with a keyboard or a small remote too, and with VoiceOver.
 - Your own typeface, from a file.
-- A pdf gets the ribbon, the papers and two pages side by side as well.
+- A pdf gets the ribbon, underlining with notes, the papers and two pages side by side as well.
 - Siri, Shortcuts and Spotlight know your books, and Control Centre has a button for the one you are reading.
 - "Your reading": a dot for each day of the year, larger the longer you read, and the books. This, the code and looking things up need Bogreol as the server.
 - Collections are folders of glass with the books sticking out of them. Hold a cover to put it in one, or drag it there.
