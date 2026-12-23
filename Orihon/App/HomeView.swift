@@ -9,9 +9,17 @@ nonisolated enum Step: Hashable, Sendable {
     var book: Book.ID? { if case .book(let id, _) = self { id } else { nil } }
 }
 
+extension EnvironmentValues {
+    /// Whether this is the right page of an open iPhone Duo. Only there can another window be opened.
+    @Entry var isBeside = false
+}
+
 /// Closed, or on another iPhone: the shelf, and a book on top of it. Open: the shelf on the left page and the book on the right.
 struct HomeView: View {
     @Environment(Library.self) private var library
+    /// The book this window was opened for.
+    var first: Book.ID?
+    @State private var hasBegun = false
     /// What is on top of the shelf. A book only is while the phone is closed.
     @State private var path: [Step] = []
     /// The book last looked at. It moves over to the right page when the phone is opened, and back when it is closed.
@@ -47,7 +55,7 @@ struct HomeView: View {
                     NavigationStack {
                         ZStack {
                             Color.surface.ignoresSafeArea()
-                            if let shown { BookView(book: shown, open: { chosen = $0 }, read: read).id(shown.id) }
+                            if let shown { BookView(book: shown, open: { chosen = $0 }, read: read).id(shown.id).environment(\.isBeside, true) }
                         }
                     }
                     .frame(width: half - gutter(space) - space.safe.trailing)
@@ -78,6 +86,11 @@ struct HomeView: View {
             }
         }
         .onOpenURL(perform: open)
+        .task {
+            guard !hasBegun, let book = library.book(first) else { return }
+            hasBegun = true
+            read(book)
+        }
         .task { if let text = Testing.clippings { library.keep(Clipping.read(text)) } }
         .onChange(of: library.wanted, initial: true) {
             guard let book = library.book(library.wanted) else { return }

@@ -4,7 +4,9 @@ import SwiftUI
 struct Opening: ViewModifier {
     /// From 0 to 1.
     @State private var time = Testing.opening ?? 0
-    @State private var isOver = Testing.showsWidgets
+    @State private var isOver = Testing.showsWidgets || Opening.hasPlayed
+    /// Once is enough, also when another window is opened.
+    private static var hasPlayed = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
@@ -21,6 +23,7 @@ struct Opening: ViewModifier {
 
     private func play() async {
         guard Testing.opening == nil else { return }
+        Self.hasPlayed = true
         // Long enough to see that it is the book from the icon.
         try? await Task.sleep(for: .milliseconds(150))
         if reduceMotion {

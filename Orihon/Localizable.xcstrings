@@ -266,7 +266,8 @@
     "First · %@" : {},
     "Latest · %@" : {},
     "Without a passage: %lld" : {},
-    "Not on the shelf: %@" : {}
+    "Not on the shelf: %@" : {},
+    "Open in a new window" : {}
   },
   "version" : "1.0"
 }

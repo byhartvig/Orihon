@@ -6,20 +6,26 @@ struct OrihonApp: App {
     @Environment(\.scenePhase) private var phase
 
     var body: some Scene {
-        WindowGroup {
-            Group {
-                if Testing.showsWidgets { WidgetSamples() } else if library.isSignedIn { HomeView() } else { SignInView() }
-            }
-            .font(.app(16))
-            .modifier(Opening())
-            .modifier(SignInByLink())
-            .foregroundStyle(Color.ink)
-            .tint(.ink)
-            .environment(library)
-            .environment(\.locale, .app)
+        Group {
+            WindowGroup { window(nil) }
+            // Another one beside it on an open iPhone Duo, with a book in it.
+            WindowGroup(for: Book.ID.self) { book in window(book.wrappedValue) }
         }
         .onChange(of: phase, initial: true) {
             if phase == .active { Task { await library.refresh() } } else { library.tellWidgets() }
         }
+    }
+
+    private func window(_ first: Book.ID?) -> some View {
+        Group {
+            if Testing.showsWidgets { WidgetSamples() } else if library.isSignedIn { HomeView(first: first) } else { SignInView() }
+        }
+        .font(.app(16))
+        .modifier(Opening())
+        .modifier(SignInByLink())
+        .foregroundStyle(Color.ink)
+        .tint(.ink)
+        .environment(library)
+        .environment(\.locale, .app)
     }
 }

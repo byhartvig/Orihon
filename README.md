@@ -3,6 +3,7 @@
 An e-book reader for iPhone, made for iPhone Duo. It reads the books on your own [Audiobookshelf](https://www.audiobookshelf.org)-compatible server and keeps your place there.
 
 - Opened, the phone shows two pages. Half folded, the text keeps clear of the fold.
+- Two books beside each other on the open phone, such as one and its translation.
 - Themes, papers, typefaces, size, line spacing, margins, and pages or scrolling.
 - Pull the red ribbon down to bookmark a page. Bookmarks and notes are kept on the phone.
 - Hold a word and draw over the text to underline it. Press the line to write a note, and to have it looked up if the server can: two or three sentences, each with its source.

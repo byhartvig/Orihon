@@ -11,6 +11,9 @@ final class ReadAloud: NSObject {
     struct Spot: Equatable { var section: Int; var index: Int }
     enum Ending: Hashable, CaseIterable { case never, chapter, quarter, half, hour }
 
+    /// There is one voice, however many windows there are.
+    private static weak var speaking: ReadAloud?
+
     private(set) var isOn = false
     private(set) var isPlaying = false
     var ending = Ending.never { didSet { if ending != oldValue { setEnd() } } }
@@ -51,6 +54,8 @@ final class ReadAloud: NSObject {
 
     /// The sentences follow, chapter by chapter, with `add`.
     func start(title: String, author: String, cover: UIImage?) {
+        Self.speaking?.stop()
+        Self.speaking = self
         stop()
         isOn = true
         isPlaying = true

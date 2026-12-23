@@ -2,6 +2,9 @@ import SwiftUI
 
 struct BookView: View {
     @Environment(Library.self) private var library
+    @Environment(\.supportsMultipleWindows) private var hasWindows
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.isBeside) private var isBeside
     let book: Book
     let open: (Book.ID) -> Void
     let read: (Book) -> Void
@@ -126,6 +129,8 @@ struct BookView: View {
                 let isFinished = library.place(in: book)?.isFinished == true
                 Button(isFinished ? "Mark as unread" : "Mark as finished", systemImage: isFinished ? "book.closed" : "checkmark") { library.setFinished(!isFinished, book) }
                 Button("Edit details", systemImage: "pencil") { isEditing = true }
+                // Two books at once, such as one and its translation.
+                if hasWindows, isBeside, book.isReadable { Button("Open in a new window", systemImage: "rectangle.split.2x1") { openWindow(value: book.id) } }
             }
             let lines = library.lines(in: book)
             if !lines.isEmpty { ShareLink("Share notes", item: notesText(of: book, lines), subject: Text(book.title)) }

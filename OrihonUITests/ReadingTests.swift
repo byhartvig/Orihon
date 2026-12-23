@@ -134,6 +134,29 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         try await look(at: "27d-stor-indhold")
     }
 
+    /// Two books beside each other on an open iPhone Duo.
+    @MainActor func testZTwoBooks() async throws {
+        guard canFold else { return }
+        try await launchFresh()
+        try await signIn()
+        try await pose(.open)
+        press(app.buttons["More"])
+        try await Task.sleep(for: .seconds(1))
+        try await picture("28-menu-åben")
+        press(app.buttons["Open in a new window"])
+        XCTAssert(app.webViews.firstMatch.staticTexts.firstMatch.waitForExistence(timeout: 60), "The book opens in a window of its own")
+        try await Task.sleep(for: .seconds(3))
+        try await picture("28a-to-vinduer")
+        press(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Dracula'")).allElementsBoundByIndex.last { $0.isHittable } ?? app.buttons["Dracula"])
+        try await Task.sleep(for: .seconds(2))
+        press(app.buttons["Read"].allElementsBoundByIndex.last { $0.isHittable } ?? app.buttons["Read"])
+        try await Task.sleep(for: .seconds(10))
+        XCTAssertGreaterThan(app.webViews.count, 1, "Both books are open")
+        try await picture("28b-to-bøger")
+        try await pose(.closed)
+        try await picture("28c-foldet-sammen")
+    }
+
     @MainActor private func look(at name: String) async throws {
         try await picture(name)
         var said: [String] = []

@@ -6,6 +6,9 @@ final class ReadingClock {
     /// Gets the sitting now and then while it goes on, longer each time.
     var keep: (Sitting) -> Void = { _ in }
     private let book: Book.ID
+    /// Two books may lie open beside each other. Only the one whose page was turned last is read.
+    private static weak var current: ReadingClock?
+    private var isAside = false
     private var sitting: Sitting?
     private var seconds = 0.0
     /// When it was last counted. Nil while the book is put down, and then `left` says since when.
@@ -17,6 +20,11 @@ final class ReadingClock {
     init(book: Book.ID) { (self.book, pace) = (book, Pace(book: book)) }
 
     func go() {
+        isAside = false
+        if Self.current !== self {
+            Self.current?.setAside()
+            Self.current = self
+        }
         let now = Date.now
         if let last { seconds += min(now.timeIntervalSince(last), Self.longest) }
         if sitting == nil || now.timeIntervalSince(last ?? left) > Self.pause {
@@ -26,6 +34,12 @@ final class ReadingClock {
         }
         last = now
         stayAwake()
+    }
+
+    private func setAside() {
+        guard last != nil else { return }
+        stop()
+        isAside = true
     }
 
     /// The screen stays on while a page is read, but not for a page that is left lying. One who listens doesn't need it.
@@ -54,6 +68,7 @@ final class ReadingClock {
     private var pace: Pace
 
     @discardableResult func turned(to now: Double, pages: Int) -> Bool {
+        if isAside { go() }
         guard last != nil else { return false }
         go()
         let steps = (now - (fraction ?? now)) * Double(pages)
@@ -77,6 +92,7 @@ final class ReadingClock {
     }
 
     func stop() {
+        isAside = false
         guard last != nil else { return }
         go()
         (left, last) = (.now, nil)
