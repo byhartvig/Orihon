@@ -33,6 +33,8 @@ struct HomeView: View {
                     .padding(.leading, gutter(space) * 2)
                 }
             }
+            // The page of a book that was removed goes with it.
+            .onChange(of: library.books.count) { if library.book(opened) == nil { opened = nil } }
             .onChange(of: opened) { if !space.isSpread { chosen = opened } }
             .onChange(of: space.isSpread) { opened = space.isSpread ? nil : chosen }
             .background(alignment: .trailing) {

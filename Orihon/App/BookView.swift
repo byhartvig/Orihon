@@ -9,7 +9,6 @@ struct BookView: View {
     @State private var isUnderlining = false
     @State private var isRemoving = false
     @State private var opened: Underline?
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         ScrollView {
@@ -57,10 +56,7 @@ struct BookView: View {
             }
         }
         .alert("Remove the book?", isPresented: $isRemoving) {
-            Button("Remove", role: .destructive) {
-                dismiss()
-                library.removePaperBook(book)
-            }
+            Button("Remove", role: .destructive) { library.removePaperBook(book) }
             Button("Cancel", role: .cancel) {}
         } message: { Text("What you have underlined in it is deleted too.") }
         .sheet(isPresented: $isAddingKey) { KeyView { library.find(book) } }
