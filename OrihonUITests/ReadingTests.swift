@@ -133,12 +133,13 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         try await picture("26c-kort-i-bogen")
         if map.exists {
             map.tap()
-            // Apple's view comes empty first, and changes its buttons when the picture is there.
-            try await Task.sleep(for: .seconds(8))
+            let done = app.buttons["Close"]
+            XCTAssert(done.waitForExistence(timeout: 10), "The map is shown by itself")
+            try await Task.sleep(for: .seconds(1))
             try await picture("26d-kort-stort")
-            print("Buttons at the map: \(app.buttons.allElementsBoundByIndex.map { "\($0.identifier)/\($0.label)" })")
-            let done = app.buttons.matching(NSPredicate(format: "label IN {'Done', 'Close', 'Færdig', 'OK', 'Luk'} OR identifier == 'QLOverlayDoneButtonAccessibilityIdentifier'")).firstMatch
-            XCTAssert(done.waitForExistence(timeout: 5), "The map is shown by itself")
+            app.scrollViews.images["Map of the island"].firstMatch.doubleTap()
+            try await Task.sleep(for: .seconds(1))
+            try await picture("26d-kort-tæt-på")
             if done.exists { done.tap() }
             try await Task.sleep(for: .seconds(2))
         }
