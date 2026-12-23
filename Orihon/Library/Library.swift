@@ -435,7 +435,13 @@ final class Library {
         return found.filter { book($0.id) != nil }
     }
 
-    /// The others in the same series, in their order.
+    /// What else there is by the author and isn't in the same series, the oldest first.
+    func others(by book: Book) -> [Book] {
+        let authors = Set(book.authors), inSeries = Set(series(of: book).map(\.id) + [book.id])
+        return books.filter { !inSeries.contains($0.id) && !authors.isDisjoint(with: $0.authors) }.sorted { ($0.year ?? "9999", $0.title) < ($1.year ?? "9999", $1.title) }
+    }
+
+    /// The others in the series, as they follow each other.
     func series(of book: Book) -> [Book] {
         guard let series = book.inSeries else { return [] }
         return books.filter { $0.id != book.id && $0.inSeries?.name == series.name }.sorted { ($0.inSeries?.number ?? "").localizedStandardCompare($1.inSeries?.number ?? "") == .orderedAscending }

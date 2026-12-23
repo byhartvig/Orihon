@@ -249,7 +249,9 @@
     "Search your notes" : {},
     "Nothing underlined yet" : {},
     "Spaced letters" : {},
-    "Find free classics" : {}
+    "Find free classics" : {},
+    "More by the authors" : {},
+    "More by %@" : {}
   },
   "version" : "1.0"
 }

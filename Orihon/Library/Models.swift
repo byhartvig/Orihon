@@ -28,6 +28,9 @@ nonisolated struct Book: Codable, Identifiable, Hashable, Sendable {
     /// A book on paper. It is only known here, by the words underlined in it.
     var isPaper: Bool { format == "paper" }
 
+    /// The server separates them by commas.
+    var authors: [String] { author.components(separatedBy: ", ").filter { !$0.isEmpty } }
+
     /// The server writes "Dune #2".
     var inSeries: (name: String, number: String)? {
         guard let series else { return nil }

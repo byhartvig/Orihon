@@ -35,7 +35,8 @@ struct BookView: View {
                     }
                 }
                 facts
-                series
+                row("More in the series", library.series(of: book))
+                row(book.authors.count > 1 ? "More by the authors" : "More by \(book.author)", library.others(by: book))
                 let lines = library.lines(in: book)
                 if !lines.isEmpty { VStack(alignment: .leading, spacing: 26) { ForEach(lines) { line in
                     Button { opened = line } label: { LineRow(line: line).contentShape(.rect) }.buttonStyle(.plain)
@@ -75,12 +76,10 @@ struct BookView: View {
         return String(localized: "Page \(max(1, Int((place.fraction * Double(pages)).rounded()))) of \(pages)")
     }
 
-    /// The others in the series, as they follow each other.
-    @ViewBuilder private var series: some View {
-        let others = library.series(of: book)
+    @ViewBuilder private func row(_ heading: LocalizedStringKey, _ others: [Book]) -> some View {
         if !others.isEmpty {
             VStack(alignment: .leading, spacing: 14) {
-                Text("More in the series").font(.app(16, .headline)).fontWeight(.semibold).accessibilityAddTraits(.isHeader)
+                Text(heading).font(.app(16, .headline)).fontWeight(.semibold).accessibilityAddTraits(.isHeader)
                 ScrollView(.horizontal) {
                     HStack(alignment: .top, spacing: 16) {
                         ForEach(others) { other in
