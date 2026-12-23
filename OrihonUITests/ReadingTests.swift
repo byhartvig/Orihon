@@ -39,6 +39,46 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         _ = try await call("test/forget")
     }
 
+    /// The pages of a comic are turned with a finger, and brought closer with two.
+    @MainActor func testComic() async throws {
+        _ = try await call("test/comic")
+        app.launch()
+        try await signIn()
+        let comic = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'The Rabbit'")).firstMatch
+        for _ in 0..<5 where !comic.exists || !comic.isHittable { app.swipeUp() }
+        press(comic)
+        try await Task.sleep(for: .seconds(2))
+        press(app.buttons["Read"].firstMatch)
+        try await Task.sleep(for: .seconds(6))
+        app.swipeLeft()
+        try await Task.sleep(for: .seconds(4))
+        let second = try await place("rabbit")
+        XCTAssert(second.hasPrefix("epubcfi(/6/4"), "A finger turns the page of a comic: \(second)")
+        try await picture("26-tegneserie")
+        app.webViews.firstMatch.pinch(withScale: 2.2, velocity: 2)
+        try await Task.sleep(for: .seconds(1))
+        try await picture("26a-tegneserie-tæt-på")
+        app.swipeLeft()
+        try await Task.sleep(for: .seconds(4))
+        let closer = try await place("rabbit")
+        XCTAssertEqual(closer, second, "A finger moves a page that is seen closer")
+        tap(0.92)
+        try await Task.sleep(for: .seconds(4))
+        let third = try await place("rabbit")
+        XCTAssert(third.hasPrefix("epubcfi(/6/6"), "A press at the side still turns the page: \(third)")
+        if canFold {
+            try await pose(.open)
+            try await picture("26b-tegneserie-åben")
+            try await pose(.closed)
+        }
+        tap(0.5)
+        press(app.buttons["Close the book"])
+        try await Task.sleep(for: .seconds(2))
+        goBack()
+        signOut()
+        _ = try await call("test/forget")
+    }
+
     /// What was added to the shelf and the reader later: words in all the books, a pdf, corrections, reading aloud and one line at a time.
     @MainActor func testMore() async throws {
         app.launch()

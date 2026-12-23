@@ -77,7 +77,7 @@ def item(i, book):
     # The one without a cover shows how the app sets a title by itself.
     cover = None if book["id"] == "time" else "/cover.jpg"
     added = NOW - i * DAY if book["id"] in FACTS else NOW + DAY
-    return {"id": book["id"], "addedAt": added, "updatedAt": added, "mediaType": "book", "media": {"metadata": metadata, "coverPath": cover, "ebookFormat": "pdf" if book["id"] == "walden" else "epub", "size": file.stat().st_size if file.exists() else 412_000}}
+    return {"id": book["id"], "addedAt": added, "updatedAt": added, "mediaType": "book", "media": {"metadata": metadata, "coverPath": cover, "ebookFormat": {"walden": "pdf", "rabbit": "cbz"}.get(book["id"], "epub"), "size": file.stat().st_size if file.exists() else 412_000}}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -145,6 +145,10 @@ class Handler(BaseHTTPRequestHandler):
             collections.clear()
             collections.update(copy.deepcopy(START[2]))
             return self.answer({})
+        # A comic, which only its own test has on the shelf.
+        if path == "/test/comic":
+            BOOKS.append({**BOOKS[0], "id": "rabbit", "title": "The Rabbit and the Moon", "author": "Nobody"})
+            return self.answer({})
         if path in ("/test/down", "/test/up"):
             Handler.down = path == "/test/down"
             return self.answer({})
@@ -211,6 +215,8 @@ class Handler(BaseHTTPRequestHandler):
             if name in uploads:
                 return self.answer(uploads[name], kind="image/jpeg" if parts[3] == "cover" else "application/epub+zip")
             file = HERE / name
+            if name == "rabbit.epub":
+                return self.answer((HERE / "rabbit.cbz").read_bytes(), kind="application/vnd.comicbook+zip")
             if parts[3] != "cover" and (HERE / f"{parts[2]}.pdf").exists():
                 return self.answer((HERE / f"{parts[2]}.pdf").read_bytes(), kind="application/pdf")
             if file.exists():
