@@ -92,14 +92,24 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         try await Task.sleep(for: .seconds(4))
         let pdf = try await place("walden")
         XCTAssertEqual(pdf, "2", "The page of a pdf is saved as its number")
+        let ribbon = app.descendants(matching: .any)["Bookmark"].firstMatch
+        if ribbon.waitForExistence(timeout: 5) {
+            pull(ribbon, 90)
+            try await Task.sleep(for: .seconds(2))
+            XCTAssertEqual(ribbon.value as? String, "1", "A page of a pdf can be marked")
+        } else { XCTFail("A pdf has no ribbon") }
         tap(0.5)
         XCTAssert(app.buttons["Close the book"].waitForExistence(timeout: 5))
         try await picture("22a-pdf-knapper")
         press(app.buttons["Contents"])
         try await Task.sleep(for: .seconds(1))
         try await picture("22b-pdf-indhold")
-        press(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Conclusion'")).firstMatch)
+        press(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Where I Lived'")).firstMatch)
         try await Task.sleep(for: .seconds(2))
+        press(app.buttons["Paper"])
+        press(app.buttons["Slate"])
+        try await Task.sleep(for: .seconds(2))
+        try await picture("22d-pdf-mørk")
         if canFold {
             try await pose(.open)
             try await picture("22c-pdf-åben")

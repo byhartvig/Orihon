@@ -243,7 +243,8 @@
     "The file isn’t a typeface" : {},
     "The end" : {},
     "Next in the series" : {},
-    "Share as a picture" : {}
+    "Share as a picture" : {},
+    "Page %@" : {}
   },
   "version" : "1.0"
 }

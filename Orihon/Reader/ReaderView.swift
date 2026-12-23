@@ -614,7 +614,7 @@ struct ReaderView: View {
 }
 
 /// The page may be dark on a light phone. What Apple lays on top of it still looks like the rest of the phone.
-private struct LikePhone: ViewModifier {
+struct LikePhone: ViewModifier {
     let system: ColorScheme
     func body(content: Content) -> some View { content.foregroundStyle(Color.ink).tint(.ink).environment(\.colorScheme, system) }
 }

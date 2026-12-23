@@ -39,7 +39,7 @@
 - `web/foliate` is foliate-js 1.0.1 from npm, only the files the books need. Two changes: `fixed-layout.js` no longer imports a stylesheet polyfill, and `comic-book.js` takes endings in capitals and puts page 10 after page 9. Put own code in `web/reader.js`.
 - The test in `OrihonUITests` runs on GitHub, on both phones, against `tests/server.py`. Look at its pictures after a change; it only notices what it asks about.
 - This repository is public. No addresses, logins or names of real servers or people.
-- A pdf is shown by PDFKit (`PdfReaderView`), and its place is the number of the page, as on Bogreol's web page. Everything else goes through foliate.
+- A pdf is shown by PDFKit (`PdfReaderView`), and its place is the number of the page, as on Bogreol's web page. Everything else goes through foliate. `PdfSheet` colours the pages like the chosen paper while PDFKit draws them, off the main thread. PDFKit keeps what it has drawn, so the document is put in again when the paper changes.
 - `Library.shared` is what Siri, Shortcuts and Spotlight ask (`Siri.swift`). They set `wanted`, and `HomeView` opens it.
 - `OwnTypeface` is one family from the reader's own files. It is only on this phone.
 - `api/bogreol/search` finds words in the text of all the books. It tells the part of the book and the words around, not a CFI; `placeOf` in `web/find.js` finds them again.
