@@ -20,7 +20,8 @@ struct Cover: View {
             }
             .clipShape(.rect(cornerRadius: Self.radius, style: .continuous))
             .overlay { RoundedRectangle(cornerRadius: Self.radius, style: .continuous).strokeBorder(Color.ink.opacity(0.08), lineWidth: 0.5) }
-            .task(id: "\(book.id) \(book.updatedAt)") { image = await Covers.shared.image(of: book, from: library) }
+            // Tried again when the server is there again.
+            .task(id: "\(book.id) \(book.updatedAt) \(image == nil && library.isOffline)") { image = await Covers.shared.image(of: book, from: library) }
             .accessibilityHidden(true)
     }
 
@@ -41,6 +42,9 @@ struct Cover: View {
 final class Covers {
     static let shared = Covers()
     private let memory = NSCache<NSString, UIImage>()
+
+    /// When the files are removed. A cover only kept here would be gone the next time the app opens.
+    func forget() { memory.removeAllObjects() }
 
     func image(of book: Book, from library: Library) async -> UIImage? {
         guard book.hasCover else { return nil }

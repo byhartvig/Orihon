@@ -117,11 +117,13 @@ final class ReaderPage: NSObject {
 
     func setFrame(_ frame: PageFrame) {
         guard self.frame != frame else { return }
+        Testing.note("frame \(frame)")
         self.frame = frame
         if isReady { run("reader.frame(value)", Self.values(of: frame)) }
     }
 
     func setLook(_ look: PageLook, _ scheme: ColorScheme) {
+        Testing.note("look \(scheme)")
         self.look = look.values(scheme)
         if isOpen { run("reader.look(value)", self.look) }
     }
@@ -143,11 +145,13 @@ final class ReaderPage: NSObject {
     }
 
     func setLines(_ lines: [String]) {
+        Testing.note("setLines \(lines)")
         self.lines = lines
         if isOpen { run("reader.setLines(value)", lines) }
     }
 
     func wake() {
+        Testing.note("wake, open: \(isOpen)")
         if isOpen { run("reader.wake()") }
     }
 
@@ -233,8 +237,12 @@ final class ReaderPage: NSObject {
             }
             all.isDone = batch.done
             found = all
-        case "middle": onMiddle()
-        case "turned": onTurn()
+        case "middle":
+            Testing.note("pressed in the middle")
+            onMiddle()
+        case "turned":
+            Testing.note("turned")
+            onTurn()
         case "jumped": onJump()
         case "link":
             if let url = (body["href"] as? String).flatMap(URL.init), ["http", "https"].contains(url.scheme?.lowercased()) { onLink(url) }
@@ -255,6 +263,7 @@ extension ReaderPage: WKNavigationDelegate {
 
     /// iOS may close the page's process while the app is in the background.
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        Testing.note("the page's process was closed")
         if let position { start = Place(place: position.location, fraction: position.fraction, isFinished: false, updatedAt: 0) }
         isReady = false
         isOpen = false

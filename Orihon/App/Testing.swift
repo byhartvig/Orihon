@@ -13,6 +13,14 @@ enum Testing {
     static let page = values["ORIHON_PAGE"].flatMap { URL(string: $0) }
     /// The picture of a code to sign in with, instead of a camera.
     static let code = values["ORIHON_CODE"].flatMap { URL(string: $0) }
+    /// Writes what happened to the test's own server, where the pictures are sent too.
+    static func note(_ text: @autoclosure () -> String) {
+        guard let server = values["ORIHON_NOTES"].flatMap({ URL(string: $0) }) else { return }
+        var request = URLRequest(url: server)
+        request.httpMethod = "POST"
+        request.httpBody = Data(text().utf8)
+        URLSession.shared.dataTask(with: request).resume()
+    }
     /// Shows the widgets instead of the app.
     static let showsWidgets = values["ORIHON_WIDGETS"] != nil
     /// Where the opening stands still, from 0 to 1.
@@ -22,6 +30,7 @@ enum Testing {
     static let days = 0
     static let page: URL? = nil
     static let code: URL? = nil
+    static func note(_ text: @autoclosure () -> String) {}
     static let showsWidgets = false
     static let opening: Double? = nil
     #endif

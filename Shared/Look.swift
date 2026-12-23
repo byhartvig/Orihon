@@ -53,11 +53,13 @@ extension View {
     }
 }
 
-/// The one strong button on a page: Apple's own in Liquid Glass, tinted very light grey, or very dark grey on a dark phone.
+/// The one strong button on a page: Apple's own, very light grey, or very dark grey on a dark phone. Tinted glass would turn
+/// white on a white page, so the glass lies behind the colour, and gives when it is pressed.
 struct StrongButton: PrimitiveButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         Button(role: configuration.role, action: configuration.trigger) { configuration.label.font(.app(16)).fontWeight(.semibold).foregroundStyle(Color.ink) }
-            .buttonStyle(.glassProminent).buttonBorderShape(.capsule).controlSize(.large).tint(.button)
+            .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large).tint(.button)
+            .glassEffect(.regular.interactive(), in: .capsule)
     }
 }
 

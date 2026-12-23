@@ -30,7 +30,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
     }
 
     @MainActor func testReading() async throws {
-        app.launchEnvironment = ["ORIHON_SITTING": "40", "ORIHON_PAGE": "http://localhost:8377/test/page", "ORIHON_CODE": "http://localhost:8377/test/code"]
+        app.launchEnvironment = ["ORIHON_SITTING": "40", "ORIHON_PAGE": "http://localhost:8377/test/page", "ORIHON_CODE": "http://localhost:8377/test/code", "ORIHON_NOTES": "http://localhost:8377/test/note"]
         app.launch()
 
         // Signing in: first with the code a Bogreol shows on the web, then by hand with a wrong password first.
@@ -254,15 +254,20 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         // Without a server: the page is saved on the phone, and sent when there is one again.
         _ = try await call("test/down")
         if app.buttons["Close the book"].exists { tap(0.5) }
+        XCTAssert(app.buttons["Close the book"].waitForNonExistence(timeout: 10))
+        try await Task.sleep(for: .seconds(1))
         tap(0.92)
         try await Task.sleep(for: .seconds(3))
+        try await picture("14a-uden-server")
         let during = try await place("alice")
         XCTAssertEqual(during, returned)
         app.terminate()
         app.launchEnvironment["ORIHON_DAYS"] = "1"
         app.launch()
         // Tomorrow, one of the lines is met again.
-        XCTAssert(app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'serpent'")).firstMatch.waitForExistence(timeout: 10) || app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'serpent'")).firstMatch.exists, "The line of the day")
+        // Which words were underlined depends on the size of the phone.
+        let words = NSPredicate(format: "label CONTAINS[c] 'serpent' OR label CONTAINS[c] 'denying' OR label CONTAINS[c] 'telling' OR label CONTAINS[c] 'egg'")
+        XCTAssert(app.descendants(matching: .any).matching(words).firstMatch.waitForExistence(timeout: 10), "The line of the day")
         try await picture("14b-dagens-streg")
         XCTAssert(resume.waitForExistence(timeout: 10), "The shelf is there without a server")
         XCTAssert(app.buttons["Offline"].waitForExistence(timeout: 10))
@@ -322,6 +327,9 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         press(app.buttons["Close"])
         let paper = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Prøvesider'")).firstMatch
         XCTAssert(paper.waitForExistence(timeout: 10), "The book on paper is on the shelf")
+        // Out from under the buttons at the bottom.
+        if paper.frame.midY > app.frame.height * 0.75 { app.swipeUp(velocity: .slow) }
+        try await Task.sleep(for: .seconds(1))
         press(paper)
         try await Task.sleep(for: .seconds(2))
         try await picture("16d-bog-på-papir")
@@ -451,7 +459,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         try await Task.sleep(for: .seconds(1))
         let was = winter.label, cover = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Frankenstein'")).firstMatch
         if cover.exists, cover.isHittable, winter.isHittable {
-            cover.press(forDuration: 0.6, thenDragTo: winter, withVelocity: .slow, thenHoldForDuration: 0.5)
+            cover.press(forDuration: 1.2, thenDragTo: winter, withVelocity: .slow, thenHoldForDuration: 1.5)
             try await Task.sleep(for: .seconds(2))
             XCTAssertNotEqual(winter.label, was, "The book was put in the collection")
         }

@@ -38,11 +38,14 @@ struct SignInView: View {
                     .frame(width: space.size.width, height: space.size.height).offset(x: -space.safe.leading, y: -space.safe.top)
             }
             .overlay(alignment: .topLeading) {
-                if isScanning {
-                    ScanView(space: space) { withAnimation(.smooth(duration: 0.4)) { isScanning = false } } done: { done() }
-                        .transition(reduceMotion ? .opacity : .modifier(active: Iris(open: 0, from: from), identity: Iris(open: 1, from: from)))
-                        .offset(x: -space.safe.leading, y: -space.safe.top)
+                // The iris is laid around what is in here, so this is what must be moved.
+                ZStack {
+                    if isScanning {
+                        ScanView(space: space) { withAnimation(.smooth(duration: 0.4)) { isScanning = false } } done: { done() }
+                            .transition(reduceMotion ? .opacity : .modifier(active: Iris(open: 0, from: from), identity: Iris(open: 1, from: from)))
+                    }
                 }
+                .frame(width: space.size.width, height: space.size.height).offset(x: -space.safe.leading, y: -space.safe.top)
             }
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
         }

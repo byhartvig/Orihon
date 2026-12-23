@@ -131,8 +131,20 @@ private struct YearChart: View {
     private static func id(_ year: Int, _ month: Int, _ day: Int) -> String { "\(year)-\(month < 10 ? "0" : "")\(month)-\(day < 10 ? "0" : "")\(day)" }
 
     var body: some View {
-        // What the names of the months leave to each day.
-        let cell = min(20, max(6, (width - 36) / 31))
+        let cell = min(20, max(6, width / 31))
+        HStack(spacing: 8) {
+            // Charts would lay the names on top of the first days.
+            VStack(spacing: 0) {
+                ForEach(Self.months, id: \.self) { Text(verbatim: $0).lineLimit(1).fixedSize().frame(maxHeight: .infinity) }
+            }
+            .font(.app(12, .caption)).dynamicTypeSize(...DynamicTypeSize.large).foregroundStyle(Color.quiet).accessibilityHidden(true)
+            chart(cell).onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        }
+        .frame(height: max(1, max(cell, 15) * 12))
+        .sensoryFeedback(.selection, trigger: day)
+    }
+
+    private func chart(_ cell: CGFloat) -> some View {
         Chart(dots) { dot in
             PointMark(x: .value("Day", dot.day), y: .value("Month", dot.month))
                 .symbolSize(size(dot, in: cell))
@@ -141,9 +153,7 @@ private struct YearChart: View {
         }
         .chartXScale(domain: 0.5...31.5)
         .chartYScale(domain: Self.months)
-        .chartXAxis(.hidden)
-        .chartYAxis { AxisMarks(position: .leading) { _ in AxisValueLabel().font(.app(12, .caption)).foregroundStyle(Color.quiet) } }
-        .chartLegend(.hidden)
+        .chartXAxis(.hidden).chartYAxis(.hidden).chartLegend(.hidden)
         .chartGesture { chart in
             SpatialTapGesture().onEnded { tap in
                 guard let x = chart.value(atX: tap.location.x, as: Double.self), let name = chart.value(atY: tap.location.y, as: String.self), let month = Self.months.firstIndex(of: name) else { return day = nil }
@@ -151,9 +161,6 @@ private struct YearChart: View {
                 day = pressed == day || year.days[pressed] == nil ? nil : pressed
             }
         }
-        .frame(height: max(1, max(cell, 15) * 12))
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        .sensoryFeedback(.selection, trigger: day)
     }
 
     /// Charts measures its symbols by area.

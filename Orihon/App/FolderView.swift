@@ -197,7 +197,8 @@ struct FolderForm: View {
             .navigationTitle(folder == nil ? "New collection" : "Edit collection").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
+                // As a confirmation iOS would fill it with black.
+                ToolbarItem(placement: .topBarTrailing) {
                     if isWorking { ProgressView() } else { Button("Save", systemImage: "checkmark", action: save).disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || chosen.isEmpty) }
                 }
             }

@@ -498,6 +498,7 @@ struct ReaderView: View {
         page.onLink = { openURL($0) }
         page.onMove = { position in
             library.setPages(position.pages, in: book)
+            Testing.note("moved to \(position.page) of \(position.pages), layout: \(position.byLayout), \(position.location), mode \(mode)")
             // Folding the phone moves the text around, but the reader is still at the same place.
             guard !position.byLayout else { return }
             clock.turned(to: position)

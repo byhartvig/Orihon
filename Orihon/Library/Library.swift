@@ -494,6 +494,7 @@ final class Library {
             try? FileManager.default.removeItem(at: folder)
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         }
+        Covers.shared.forget()
         onPhone = []
         downloads = [:]
     }
