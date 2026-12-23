@@ -12,6 +12,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
     @MainActor override func setUp() async throws {
         // A run takes long, so it goes on after a failure and tells as much as it can.
         continueAfterFailure = true
+        app.launchEnvironment = ["ORIHON_SITTING": "40", "ORIHON_PAGES": "http://localhost:8377/test/pages", "ORIHON_CODE": "http://localhost:8377/test/code", "ORIHON_NOTES": "http://localhost:8377/test/note"]
         app.launchArguments = ["-AppleLanguages", "(da)", "-AppleLocale", "da_DK"]
         _ = try await call("test/up")
         canFold = Fold.angle != nil
@@ -29,8 +30,16 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         }
     }
 
+    /// The book on paper by itself and first, so nothing else can stand in its way.
+    @MainActor func testFromPaper() async throws {
+        app.launch()
+        try await signIn()
+        try await scanBook()
+        signOut()
+        _ = try await call("test/forget")
+    }
+
     @MainActor func testReading() async throws {
-        app.launchEnvironment = ["ORIHON_SITTING": "40", "ORIHON_PAGES": "http://localhost:8377/test/pages", "ORIHON_CODE": "http://localhost:8377/test/code", "ORIHON_NOTES": "http://localhost:8377/test/note"]
         app.launch()
 
         // Signing in: first with the code a Bogreol shows on the web, then by hand with a wrong password first.
@@ -310,7 +319,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         XCTAssert(app.buttons["Close the book"].waitForExistence(timeout: 5))
 
         press(app.buttons["Close the book"])
-        try await scanBook()
+        try await Task.sleep(for: .seconds(2))
         // The label is iOS's own, in the language of the phone.
         press(app.buttons.matching(NSPredicate(format: "label IN {'Search', 'Søg'}")).firstMatch)
         let search = app.searchFields.firstMatch
@@ -367,11 +376,27 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         try await picture("01d-logget-ind")
         XCTAssert(app.buttons["Sort and more"].waitForExistence(timeout: 20), "The code signs in")
         try await Task.sleep(for: .seconds(2))
+        signOut()
+        try await Task.sleep(for: .seconds(2))
+    }
+
+    @MainActor private func signIn() async throws {
+        XCTAssert(app.textFields["Server address"].waitForExistence(timeout: 30))
+        try await Task.sleep(for: .seconds(3))
+        type("http://localhost:8377", in: app.textFields["Server address"])
+        type("reader", in: app.textFields["Username"])
+        type("correct horse", in: app.secureTextFields["Password"])
+        press(app.buttons["Sign in"].firstMatch)
+        XCTAssert(app.buttons["Continue"].firstMatch.waitForExistence(timeout: 20))
+        try await Task.sleep(for: .seconds(2))
+        dismissPasswords()
+    }
+
+    @MainActor private func signOut() {
         press(app.buttons["Sort and more"])
         press(app.buttons["Sign out"])
         press(app.alerts.buttons["Sign out"])
         XCTAssert(app.textFields["Server address"].waitForExistence(timeout: 10))
-        try await Task.sleep(for: .seconds(2))
     }
 
     /// A book on paper is held under the camera and its pages turned. Two of them are turned too soon, and shown afterwards.
@@ -458,7 +483,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         try await Task.sleep(for: .seconds(1))
     }
 
-    /// Collections: one from the server, one made here, and a book dragged into it.
+    /// Collections: one from the server, one made here, and a book put in it.
     @MainActor private func folders() async throws {
         let gothic = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Gothic'")).firstMatch
         press(gothic)
@@ -479,13 +504,15 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         let winter = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Winter'")).firstMatch
         XCTAssert(winter.waitForExistence(timeout: 10), "The collection is on the shelf")
         try await Task.sleep(for: .seconds(1))
-        let was = winter.label, cover = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Frankenstein'")).firstMatch
-        if cover.exists, cover.isHittable, winter.isHittable {
-            cover.press(forDuration: 1.2, thenDragTo: winter, withVelocity: .slow, thenHoldForDuration: 1.5)
-            try await Task.sleep(for: .seconds(2))
-            XCTAssertNotEqual(winter.label, was, "The book was put in the collection")
-        }
         try await picture("02d-samlinger")
+        // Through the book's menu. Here the simulator only opens it, also when the book is to be dragged.
+        let was = winter.label
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Frankenstein'")).firstMatch.press(forDuration: 1)
+        press(app.buttons["Add to collection"])
+        try await picture("02e-læg-i-samling")
+        press(app.buttons["Winter"])
+        try await Task.sleep(for: .seconds(3))
+        XCTAssertNotEqual(winter.label, was, "The book was put in the collection")
     }
 
     /// iOS changes its Home Screen from year to year, so this only takes pictures and stops where it can't go on.

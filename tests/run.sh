@@ -32,7 +32,7 @@ if [ "$1" = "iPhone Duo" ]; then
   step "Load $load"
 fi
 step "Testing"
-limit 2160 xcodebuild test-without-building -test-timeouts-enabled YES -default-test-execution-time-allowance 2100 -maximum-test-execution-time-allowance 2100 -project Orihon.xcodeproj -scheme Orihon -destination "id=$SIMULATOR" -derivedDataPath build 2>&1 | tee "$PICTURES/test.log" | grep -E "error:|\*\* |passed|failed|^Pose"
+limit 2760 xcodebuild test-without-building -test-timeouts-enabled YES -default-test-execution-time-allowance 2100 -maximum-test-execution-time-allowance 2100 -project Orihon.xcodeproj -scheme Orihon -destination "id=$SIMULATOR" -derivedDataPath build 2>&1 | tee "$PICTURES/test.log" | grep -E "error:|\*\* |passed|failed|^Pose"
 result=$?
 step "Done: $result"
 if [ $result != 0 ]; then

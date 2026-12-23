@@ -129,6 +129,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer(progress)
         if path == "/test/reading":
             return self.answer(list(sittings.values()))
+        if path == "/test/forget":
+            uploads.clear()
+            sittings.clear()
+            progress.pop("scanned", None)
+            BOOKS[:] = [b for b in BOOKS if b["id"] != "scanned"]
+            return self.answer({})
         if path in ("/test/down", "/test/up"):
             Handler.down = path == "/test/down"
             return self.answer({})
