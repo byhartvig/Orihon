@@ -3,9 +3,11 @@
  * here is sent back with `post`. See ReaderPage.swift for the other end.
  */
 import { makeBook } from "./foliate/view.js";
-import { collapse, compare } from "./foliate/epubcfi.js";
-import { DIM, Guide, noteBehind, sentencesOf } from "./along.js";
+import { collapse } from "./foliate/epubcfi.js";
+import { Guide, noteBehind, sentencesOf } from "./along.js";
 import { findInBook, showFound } from "./find.js";
+import { isHere, stroke, takeSelection, wordsOf } from "./marks.js";
+import { scalable, styles } from "./styles.js";
 
 const mount = document.getElementById("book");
 const post = (type, body = {}) => window.webkit.messageHandlers.reader.postMessage({ type, ...body });
@@ -15,31 +17,9 @@ const FACES = [["Literata", "normal", "Literata"], ["Literata", "italic", "Liter
   .map(([family, style, file]) => `@font-face { font-family: "${family}"; font-style: ${style}; font-weight: 200 900; src: url("${new URL(`/fonts/${file}.ttf`, location.href)}"); }`)
   .join("\n");
 
-const PARAGRAPHS = "p, li, blockquote, dd";
-
-/**
- * `look` is { size, font, bold, line, align, text, dark, turning, guide }. An empty font or align, and a line of 0, are the book's own.
- * The first sheet goes before the book's, so the book decides when it says something; the second goes after.
- */
-const styles = ({ size, font, bold, line, align, text, dark }) => [
-  `${FACES}
-  html { font-family: "Literata", Georgia, serif; line-height: 1.55; } a { color: inherit; }`,
-  // --theme-bg-color is what foliate paints behind the text. The paper is the app's, so the book's own is left out.
-  `html { --theme-bg-color: transparent; background: none !important; color-scheme: ${dark ? "dark" : "light"}; color: ${text} !important; font-size: ${size}% !important; -webkit-text-size-adjust: none; cursor: pointer; }
-  body, body * { color: inherit !important; background-color: transparent !important; }
-  ${font ? `html, body, body *:not(pre, code, pre *, code *) { font-family: ${font} !important; }` : ""}
-  ${bold ? `${PARAGRAPHS} { font-weight: 600 !important; }` : ""}
-  ${line ? `${PARAGRAPHS} { line-height: ${line} !important; }` : ""}
-  ${align ? `${PARAGRAPHS} { text-align: ${align}${align === "start" ? "; hyphens: manual !important; -webkit-hyphens: manual" : "; hyphens: auto !important; -webkit-hyphens: auto"} !important; }` : ""}
-  ${DIM(text)}`,
-];
-
 let view, renderer, guide;
 /** Counts the searches, and the times the book is made ready to be read aloud. Only the last goes on. */
 let search = 0, script = 0;
-
-/** Sizes in px and pt would otherwise ignore the chosen text size. */
-const scalable = (css) => css.replace(/(font-size\s*:\s*)([\d.]+)(px|pt)/gi, (_, name, n, unit) => `${name}${n / (unit.toLowerCase() === "px" ? 16 : 12)}rem`);
 
 const contents = (items) => (items ?? []).map((i) => ({ id: String(i.id ?? ""), label: i.label?.trim() ?? "", target: i.href ?? "", items: contents(i.subitems) }));
 
@@ -87,32 +67,11 @@ function marked() {
   if (!view?.lastLocation) return;
   post("marked", { places: bookmarks.filter((place) => {
     try {
-      return isHere(place);
+      return isHere(view, place);
     } catch {
       return false;
     }
   }) });
-}
-
-function isHere(place) {
-  const { cfi, section } = view.lastLocation, first = collapse(cfi);
-  const { index, anchor } = view.resolveNavigation(place) ?? {};
-  if (index !== section?.current) return false;
-  const doc = view.isFixedLayout ? null : renderer.getContents()[0]?.doc;
-  const across = doc && !renderer.scrolled && doc.defaultView.getComputedStyle(doc.body);
-  if (!across || across.direction === "rtl" || across.writingMode !== "horizontal-tb") {
-    return compare(place, first) >= 0 && (view.isFixedLayout || compare(place, collapse(cfi, true)) < 0);
-  }
-  // The page foliate would turn to. What it calls the end of a page may be a line break that belongs to the next.
-  const at = anchor(doc);
-  let rects = at.getClientRects();
-  if (at.collapsed && at.startContainer.nodeType === Node.TEXT_NODE) {
-    const range = at.cloneRange();
-    range.setEnd(at.startContainer, Math.min(at.startOffset + 1, at.startContainer.length));
-    rects = range.getClientRects();
-  }
-  const rect = [...rects].find((r) => r.width > 0 && r.height > 0) ?? rects[0] ?? at.startContainer.getBoundingClientRect?.();
-  return !!rect && Math.floor(rect.left / renderer.size) + 1 === renderer.page;
 }
 
 /**
@@ -154,7 +113,7 @@ function moved({ detail: { reason } }) {
     chapter: tocItem?.label?.trim() ?? "",
     chapterId: String(tocItem?.id ?? ""),
     // The first words on the page, to know a bookmark by.
-    text: (range?.toString() ?? "").slice(0, 400).replace(/\s+/g, " ").trim().slice(0, 140),
+    text: wordsOf(range, 400).slice(0, 140),
     page: Math.min((pages?.current ?? 0) + 1, pages?.total ?? 1),
     pages: pages?.total ?? 1,
     minutesInChapter: Math.round(time?.section ?? 0),
@@ -170,45 +129,6 @@ function moved({ detail: { reason } }) {
 
 /** The underlined places, and the one just made, which is drawn as if by hand. */
 let lines = [], fresh = null;
-
-/** The words of a range, line by line, without the boxes of the paragraphs around them. */
-function rows(range) {
-  const doc = range.startContainer.ownerDocument, found = [];
-  const walker = doc.createTreeWalker(range.commonAncestorContainer, NodeFilter.SHOW_TEXT);
-  for (let node = walker.currentNode.nodeType === Node.TEXT_NODE ? walker.currentNode : walker.nextNode(); node; node = walker.nextNode()) {
-    if (!range.intersectsNode(node) || !node.data.trim()) continue;
-    const part = doc.createRange();
-    part.setStart(node, node === range.startContainer ? range.startOffset : 0);
-    part.setEnd(node, node === range.endContainer ? range.endOffset : node.length);
-    for (const { left, right, bottom, height, width } of part.getClientRects()) {
-      if (width < 0.5) continue;
-      const last = found.at(-1);
-      // Words in italics are their own box on the same line.
-      if (last && Math.abs(last.bottom - bottom) < 2 && Math.abs(last.right - left) < 2) last.right = right;
-      else found.push({ left, right, bottom, height });
-    }
-  }
-  return found;
-}
-
-const SVG = "http://www.w3.org/2000/svg";
-function stroke(range, color, isFresh) {
-  const group = document.createElementNS(SVG, "g");
-  let delay = 0;
-  for (const { left, right, bottom, height } of rows(range)) {
-    const el = document.createElementNS(SVG, "rect"), thick = Math.max(1.5, height * 0.065);
-    for (const [name, value] of Object.entries({ x: left, y: bottom - height * 0.12, width: right - left, height: thick, rx: thick / 2, fill: color })) el.setAttribute(name, value);
-    if (isFresh && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      const duration = 80 + (right - left) * 0.5;
-      el.style.transformBox = "fill-box";
-      el.style.transformOrigin = "left";
-      el.animate([{ transform: "scaleX(0)" }, { transform: "none" }], { duration, delay, fill: "backwards", easing: "ease-out" });
-      delay += duration;
-    }
-    group.append(el);
-  }
-  return group;
-}
 
 const BLOCKS = "h1, h2, h3, h4, h5, h6, p, li, blockquote, dd, pre";
 
@@ -233,30 +153,12 @@ window.reader = {
   },
   /** Underlines the words that are selected, when there are any. */
   underline() {
-    const content = view && !view.isFixedLayout && renderer.getContents()[0], selection = content?.doc.getSelection();
-    if (!selection?.rangeCount || selection.isCollapsed) return;
-    const range = selection.getRangeAt(0).cloneRange(), { doc, index } = content;
-    selection.removeAllRanges();
-    const text = range.toString().replace(/\s+/g, " ").trim();
-    if (!text) return;
-    const place = view.getCFI(index, range);
-    if (lines.includes(place)) return;
-    const around = (start) => {
-      const other = doc.createRange();
-      other.selectNodeContents(doc.body);
-      if (start) other.setEnd(range.startContainer, range.startOffset);
-      else other.setStart(range.endContainer, range.endOffset);
-      const words = other.toString().replace(/\s+/g, " ").trim();
-      return start ? words.slice(-400) : words.slice(0, 400);
-    };
-    // How far down the page it is, so that notes come in the order of the book.
-    const [first] = rows(range), { fraction, tocItem, location: pages } = view.lastLocation;
-    const across = renderer.scrolled || !first ? 0 : (first.left % renderer.size) / renderer.size, columns = renderer.columnCount ?? 1;
-    const down = renderer.scrolled || !first ? 0 : (Math.floor(across * columns) + first.bottom / innerHeight) / columns;
-    lines.push(place);
-    fresh = place;
-    view.addAnnotation({ value: place }).then(() => (fresh = null));
-    post("underlined", { place, text, before: around(true), after: around(false), chapter: tocItem?.label?.trim() ?? "", fraction: Math.min(1, (fraction || 0) + (Math.min(0.99, Math.max(0, down)) / (pages?.total || 1))) });
+    const taken = takeSelection(view);
+    if (!taken || lines.includes(taken.place)) return;
+    lines.push(taken.place);
+    fresh = taken.place;
+    view.addAnnotation({ value: taken.place }).then(() => (fresh = null));
+    post("underlined", taken);
   },
   /** `places` are all that should be underlined now. */
   setLines(places) {
@@ -351,7 +253,7 @@ window.reader = {
     const flow = look.turning === "scroll" ? "scrolled" : "paginated";
     if ((renderer.getAttribute("flow") ?? "paginated") !== flow) renderer.setAttribute("flow", flow);
     renderer.toggleAttribute("animated", look.turning === "slide" && !matchMedia("(prefers-reduced-motion: reduce)").matches);
-    renderer.setStyles(styles(look));
+    renderer.setStyles(styles(FACES, look));
     guide.set(look.guide ?? "off");
   },
   /** The book from this page on, as sentences to read aloud. All of it, since nothing here goes on while the app is away. */

@@ -1,0 +1,27 @@
+import { DIM } from "./along.js";
+
+/** How the text of a book is set. The same file is in the app Orihon. */
+const PARAGRAPHS = "p, li, blockquote, dd";
+
+/**
+ * `look` is { size, font, bold, line, align, text, dark, turning, guide }. An empty font or align, and a line of 0, are the book's own.
+ * `faces` is the @font-face rules for the typefaces. The first sheet goes before the book's, so the book decides when it says
+ * something; the second goes after.
+ */
+export const styles = (faces, { size, font, bold, line, align, text, dark }) => [
+  `${faces}
+  html { font-family: "Literata", Georgia, serif; line-height: 1.55; } a { color: inherit; }`,
+  // --theme-bg-color is what foliate paints behind the text. The paper is the page's, so the book's own is left out.
+  `html { --theme-bg-color: transparent; background: none !important; color-scheme: ${dark ? "dark" : "light"}; color: ${text} !important; font-size: ${size}% !important; -webkit-text-size-adjust: none; }
+  /* iOS only sends click events for elements that look pressable. */
+  @media (hover: none) { html { cursor: pointer; } }
+  body, body * { color: inherit !important; background-color: transparent !important; }
+  ${font ? `html, body, body *:not(pre, code, pre *, code *) { font-family: ${font} !important; }` : ""}
+  ${bold ? `${PARAGRAPHS} { font-weight: 600 !important; }` : ""}
+  ${line ? `${PARAGRAPHS} { line-height: ${line} !important; }` : ""}
+  ${align ? `${PARAGRAPHS} { text-align: ${align}${align === "start" ? "; hyphens: manual !important; -webkit-hyphens: manual" : "; hyphens: auto !important; -webkit-hyphens: auto"} !important; }` : ""}
+  ${DIM(text)}`,
+];
+
+/** Sizes in px and pt would otherwise ignore the chosen text size. */
+export const scalable = (css) => css.replace(/(font-size\s*:\s*)([\d.]+)(px|pt)/gi, (_, name, n, unit) => `${name}${n / (unit.toLowerCase() === "px" ? 16 : 12)}rem`);
