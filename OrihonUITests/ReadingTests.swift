@@ -201,7 +201,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         XCTAssertEqual(look.label, "Yours")
         try await picture("12b-større")
         lift(look, -260)
-        press(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Typeface'")))
+        press(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Typeface'")).firstMatch)
         try await Task.sleep(for: .seconds(1))
         try await picture("12c-skrift")
         press(app.buttons["New York"])
@@ -295,13 +295,13 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         // The ring shows how far the book is read. It is turned to go somewhere else in it, and pressed to put the controls away.
         XCTAssert(ring.waitForExistence(timeout: 5))
         XCTAssertEqual(ring.frame.width, 48, accuracy: 1)
-        let before = ring.value as? String
+        let shown = ring.value as? String
         try await Task.sleep(for: .seconds(1))
         try await picture("15b-ring")
         let middle = ring.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         middle.withOffset(CGVector(dx: 0, dy: -18)).press(forDuration: 0.1, thenDragTo: middle.withOffset(CGVector(dx: 30, dy: 4)), withVelocity: .slow, thenHoldForDuration: 0.3)
         try await Task.sleep(for: .seconds(3))
-        XCTAssertNotEqual(ring.value as? String, before, "The ring was turned")
+        XCTAssertNotEqual(ring.value as? String, shown, "The ring was turned")
         try await picture("15c-ring-drejet")
         press(ring)
         try await Task.sleep(for: .seconds(2))
@@ -336,7 +336,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         goBack()
         try await Task.sleep(for: .seconds(2))
         // The label is iOS's own, in the language of the phone.
-        press(app.buttons.matching(NSPredicate(format: "label IN {'Search', 'Søg'}")))
+        press(app.buttons.matching(NSPredicate(format: "label IN {'Search', 'Søg'}")).firstMatch)
         let search = app.searchFields.firstMatch
         XCTAssert(search.waitForExistence(timeout: 5), "The search opens")
         if search.exists {
