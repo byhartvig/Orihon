@@ -12,10 +12,13 @@ struct ShelfView: View {
     let open: (Book.ID) -> Void
     let openFolder: (Folder.ID) -> Void
     let read: (Book) -> Void
+    let readAt: (Book, FoundBook.Place) -> Void
     @AppStorage("order") private var order = Order.added
     @AppStorage("shown") private var which = Shown.all
     @State private var search = ""
     @State private var isSearching = false
+    /// Where the words are in the text of the books, and which words.
+    @State private var inside: (words: String, books: [FoundBook]) = ("", [])
     @State private var isSigningIn = false
     @State private var isLeaving = false
     @State private var isScanning = false
@@ -35,14 +38,16 @@ struct ShelfView: View {
                     heading.padding(.bottom, 8)
                 }
                 BookGrid(books: books, shown: shown, covers: covers) { open($0) }
+                if isSearching, !inside.books.isEmpty { insideBooks.padding(.top, books.isEmpty ? 0 : 40) }
             }
             .padding(.horizontal, 24).padding(.top, 20).padding(.bottom, 24)
         }
         .background(Color.page)
         .overlay {
-            if books.isEmpty, isSearching || library.current == nil, isSearching || which == .all {
+            if books.isEmpty, inside.books.isEmpty || !isSearching, isSearching || library.current == nil, isSearching || which == .all {
                 if isSearching {
-                    ContentUnavailableView.search(text: search)
+                    // Looking through all the books takes a moment.
+                    if inside.words == wanted || wanted.count < 3 { ContentUnavailableView.search(text: search) } else { ProgressView() }
                 } else if library.isRefreshing {
                     ProgressView()
                 } else {
@@ -53,7 +58,15 @@ struct ShelfView: View {
         .refreshable { await library.refresh() }
         .scrollDismissesKeyboard(.immediately)
         // On a closed iPhone Duo iOS puts all of this down the side.
-        .searchable(text: $search, isPresented: $isSearching, prompt: "Title or author")
+        .searchable(text: $search, isPresented: $isSearching, prompt: "Search your books")
+        .task(id: isSearching ? wanted : "") {
+            guard isSearching, wanted.count > 2 else { return inside = ("", []) }
+            // Not at every letter.
+            try? await Task.sleep(for: .milliseconds(300))
+            if Task.isCancelled { return }
+            let words = wanted, found = await library.search(words)
+            if !Task.isCancelled { withAnimation(.smooth) { inside = (words, found) } }
+        }
         .searchToolbarBehavior(.minimize)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) { menu }
@@ -127,6 +140,34 @@ struct ShelfView: View {
                 .font(.app(15, .subheadline)).foregroundStyle(Color.quiet).frame(minHeight: 44).buttonStyle(.plain)
             }
         }
+    }
+
+    private var wanted: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    /// The words, with a little of what is around them. A press opens the book there.
+    private var insideBooks: some View {
+        VStack(alignment: .leading, spacing: 28) {
+            Text("In the books").font(.app(18, .headline)).fontWeight(.semibold).accessibilityAddTraits(.isHeader)
+            ForEach(inside.books) { found in
+                if let book = library.book(found.id) {
+                    HStack(alignment: .top, spacing: 16) {
+                        Button { open(book.id) } label: { Cover(book: book).frame(width: 52) }.buttonStyle(CoverButton()).accessibilityLabel(book.title)
+                        VStack(alignment: .leading, spacing: 14) {
+                            Text(book.title).font(.app(15, .subheadline)).fontWeight(.semibold).lineLimit(1)
+                            ForEach(found.places, id: \.self) { place in
+                                Button { readAt(book, place) } label: {
+                                    Text("\(Text(verbatim: place.before))\(Text(verbatim: place.match).bold())\(Text(verbatim: place.after))")
+                                        .font(.book(16)).lineSpacing(3).lineLimit(3).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                            if found.more > 0 { Text("\(found.more) more in this book").font(.app(14, .subheadline)).foregroundStyle(Color.quiet) }
+                        }
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// Something the reader once underlined, met again.

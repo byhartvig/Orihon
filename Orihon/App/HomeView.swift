@@ -16,7 +16,9 @@ struct HomeView: View {
     @State private var path: [Step] = []
     /// The book last looked at. It moves over to the right page when the phone is opened, and back when it is closed.
     @State private var chosen: Book.ID?
-    @State private var reading: Book?
+    @State private var reading: Opened?
+    /// A book, and the words in it that were searched for.
+    private struct Opened: Identifiable { let book: Book; var place: FoundBook.Place?; var id: Book.ID { book.id } }
     /// The line pressed in a widget.
     private struct Noted: Identifiable { let book: Book; let line: Underline; var id: String { line.id } }
     @State private var noted: Noted?
@@ -29,7 +31,7 @@ struct HomeView: View {
             let half = space.size.width / 2
             HStack(spacing: 0) {
                 NavigationStack(path: $path) {
-                    ShelfView(shown: space.isSpread ? shown?.id : nil, covers: covers, open: { show($0, from: nil, isSpread: space.isSpread) }, openFolder: { path.append(.folder($0)) }, read: read)
+                    ShelfView(shown: space.isSpread ? shown?.id : nil, covers: covers, open: { show($0, from: nil, isSpread: space.isSpread) }, openFolder: { path.append(.folder($0)) }, read: read, readAt: read)
                         .navigationDestination(for: Step.self) { step in
                             Group {
                                 switch step {
@@ -68,7 +70,7 @@ struct HomeView: View {
             }
         }
         .background(Color.page)
-        .fullScreenCover(item: $reading) { book in if book.isPdf { PdfReaderView(book: book) } else { ReaderView(book: book) } }
+        .fullScreenCover(item: $reading) { opened in if opened.book.isPdf { PdfReaderView(book: opened.book) } else { ReaderView(book: opened.book, at: opened.place) } }
         .sheet(item: $noted) { noted in
             NoteSheet(book: noted.book, line: noted.line) {
                 self.noted = nil
@@ -116,8 +118,9 @@ struct HomeView: View {
         }
     }
 
-    private func read(_ book: Book) {
-        Task { if await library.fetch(book) { reading = book } }
+    private func read(_ book: Book) { read(book, at: nil) }
+    private func read(_ book: Book, at place: FoundBook.Place?) {
+        Task { if await library.fetch(book) { reading = Opened(book: book, place: place) } }
     }
 }
 

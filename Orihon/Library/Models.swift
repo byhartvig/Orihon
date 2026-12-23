@@ -31,9 +31,26 @@ nonisolated struct Book: Codable, Identifiable, Hashable, Sendable {
     /// The server writes "Dune #2".
     var inSeries: (name: String, number: String)? {
         guard let series else { return nil }
-        guard let sign = series.range(of: " #", options: .backwards) else { return (series, "") }
-        return (String(series[..<sign.lowerBound]), String(series[sign.upperBound...]))
+        guard let sign = series.range(of: " #") else { return (series, "") }
+        // The first is enough when it is in more than one.
+        return (String(series[..<sign.lowerBound]), String(series[sign.upperBound...].prefix { $0 != "," }))
     }
+}
+
+/// A book with the words that were searched for.
+nonisolated struct FoundBook: Decodable, Identifiable, Sendable {
+    struct Place: Codable, Hashable, Sendable {
+        /// The part of the book, as foliate counts them.
+        var section: Int
+        var label: String
+        var before: String
+        var match: String
+        var after: String
+    }
+    var id: Book.ID
+    /// How many places there are besides these.
+    var more: Int
+    var places: [Place]
 }
 
 /// What can be corrected about a book.

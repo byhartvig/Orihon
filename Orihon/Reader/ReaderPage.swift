@@ -185,6 +185,9 @@ final class ReaderPage: NSObject {
     /// Goes to a place that was found, and marks the words for a moment.
     func show(_ target: String) { run("reader.show(value)", target) }
 
+    /// The same with words that were searched for in all the books.
+    func show(_ found: FoundBook.Place) { run("reader.showWords(value)", ["section": found.section, "before": found.before, "match": found.match, "after": found.after]) }
+
     private func run(_ script: String, _ value: Any = 0) {
         webView.callAsyncJavaScript(script, arguments: ["value": value], in: nil, in: .page) { [weak self] result in
             // Without this a book that can't be opened would only go on loading.

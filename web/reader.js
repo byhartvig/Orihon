@@ -5,7 +5,7 @@
 import { makeBook } from "./foliate/view.js";
 import { collapse } from "./foliate/epubcfi.js";
 import { Guide, noteBehind, sentencesOf } from "./along.js";
-import { findInBook, showFound } from "./find.js";
+import { findInBook, placeOf, showFound } from "./find.js";
 import { isHere, stroke, takeSelection, wordsOf } from "./marks.js";
 import { scalable, styles } from "./styles.js";
 
@@ -313,6 +313,11 @@ window.reader = {
   async show(target) {
     await view.goTo(target);
     showFound(view, target);
+  },
+  /** The same with words the server found, which only knows about where they are. */
+  async showWords(words) {
+    const target = await placeOf(view, words);
+    if (target) await this.show(target);
   },
   turn,
   go: (target) => view.goTo(target),

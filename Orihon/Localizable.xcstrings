@@ -234,7 +234,10 @@
     "Number" : {},
     "Delete “%@”?" : {},
     "Opens the book you are reading, at the page you left." : {},
-    "Book" : {}
+    "Book" : {},
+    "Search your books" : {},
+    "In the books" : {},
+    "%lld more in this book" : {}
   },
   "version" : "1.0"
 }

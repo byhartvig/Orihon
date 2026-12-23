@@ -412,6 +412,12 @@ final class Library {
         }
     }
 
+    /// Where words are in the text of the books. Nothing without the server.
+    func search(_ words: String) async -> [FoundBook] {
+        guard words.count > 2, let found = try? await signedIn.search(words) else { return [] }
+        return found.filter { book($0.id) != nil }
+    }
+
     /// The others in the same series, in their order.
     func series(of book: Book) -> [Book] {
         guard let series = book.inSeries else { return [] }

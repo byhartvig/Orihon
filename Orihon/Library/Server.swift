@@ -187,10 +187,16 @@ actor Server {
 
     // MARK: The books themselves
 
+    /// Words in the text of all the books. Only Bogreol knows this; another server answers 404.
+    func search(_ words: String) async throws -> [FoundBook] {
+        struct Answer: Decodable { var books: [FoundBook] }
+        return try await decode(Answer.self, from: request("api/bogreol/search", query: [URLQueryItem(name: "q", value: words)])).books
+    }
+
     func change(_ book: String, to details: BookDetails, from old: BookDetails) async throws {
         struct Name: Encodable { var name: String }
         struct Series: Encodable { var name: String; var sequence: String }
-        struct Metadata: Encodable { var title: String; var authors: [Name]; var series: [Series]; var description: String? }
+        struct Metadata: Encodable { var title: String?; var authors: [Name]?; var series: [Series]?; var description: String? }
         struct Body: Encodable { var metadata: Metadata }
         func trimmed(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
         let authors = details.author.split(separator: ",").map { Name(name: trimmed(String($0))) }.filter { !$0.name.isEmpty }
@@ -198,8 +204,10 @@ actor Server {
         var request = request("api/items/\(book)/media")
         request.httpMethod = "PATCH"
         request.setValue("application/json", forHTTPHeaderField: "content-type")
-        // The description may be HTML on the server. Left out, it stays as it is.
-        request.httpBody = try JSONEncoder().encode(Body(metadata: Metadata(title: trimmed(details.title), authors: authors, series: series, description: details.about == old.about ? nil : trimmed(details.about))))
+        // What is left out stays as it is. The server may know more than is shown here, as a description in HTML or a second series.
+        let metadata = Metadata(title: details.title == old.title ? nil : trimmed(details.title), authors: details.author == old.author ? nil : authors,
+                                series: (details.series, details.number) == (old.series, old.number) ? nil : series, description: details.about == old.about ? nil : trimmed(details.about))
+        request.httpBody = try JSONEncoder().encode(Body(metadata: metadata))
         _ = try await data(for: request)
     }
 

@@ -15,7 +15,7 @@ export function* matches(text, query) {
   if (!wanted) return;
   // "fur" also finds "für", but "für" only finds itself.
   const isBare = bare(wanted) === wanted, inside = isBare ? bare(lower(text)) : lower(text);
-  const pattern = [...wanted].map((c) => (c === " " ? "\\s+" : c.replace(/[\\^$.*+?()[\]{}|/-]/g, "\\$&"))).join("\u00ad*");
+  const pattern = [...wanted].map((c) => (c === " " ? "\\s+" : c.replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&"))).join("\u00ad*");
   for (const { index: start, 0: { length } } of inside.matchAll(new RegExp(pattern, "gu"))) {
     const end = start + length;
     const before = tidy(text.slice(Math.max(0, start - AROUND), start)).trimStart(), after = tidy(text.slice(end, end + AROUND * 2)).trimEnd();
@@ -55,6 +55,24 @@ export async function* findInBook(view, query) {
     const doc = await section.createDocument();
     for (const { range, ...words } of findIn(doc, query)) yield { ...words, label: view.getProgressOf(index, range).tocItem?.label?.trim() ?? "", target: view.getCFI(index, range) };
   }
+}
+
+/** The place of words that the server found in a part of the book, or null. It tells what is just before and after them, as they may be there more than once. */
+export async function placeOf(view, { section, before, match, after }) {
+  const doc = await view.book.sections[section]?.createDocument?.();
+  if (!doc) return null;
+  const alike = (a, b) => {
+    let n = 0;
+    while (n < a.length && a[n] === b[n]) n++;
+    return n;
+  };
+  const back = (text) => [...tidy(text)].reverse(), wanted = back(before), next = [...tidy(after)];
+  let best = null, most = -1;
+  for (const f of findIn(doc, match)) {
+    const score = alike(back(f.before), wanted) + alike([...f.after], next);
+    if (score > most) [best, most] = [f.range, score];
+  }
+  return best && view.getCFI(section, best);
 }
 
 /** Marks the words one went to, and lets the mark fade when the eye has found them. */

@@ -9,6 +9,8 @@ struct ReaderView: View {
     @AppStorage("look") private var look = PageLook()
 
     let book: Book
+    /// Words that were found in it, to begin at. Nil when they are shown.
+    @State private var wanted: FoundBook.Place?
     @State private var page: ReaderPage
     @State private var clock: ReadingClock
     /// The page fills the screen while it is read. Otherwise it lies on a table as a card, with the controls or its other looks around it.
@@ -48,8 +50,9 @@ struct ReaderView: View {
     /// How high the settings are below the looks. Nil when there is room for them beside.
     @State private var sheetHeight: CGFloat?
 
-    init(book: Book) {
+    init(book: Book, at wanted: FoundBook.Place? = nil) {
         self.book = book
+        _wanted = State(initialValue: wanted)
         _page = State(initialValue: ReaderPage(book: Library.file(of: book)))
         _clock = State(initialValue: ReadingClock(book: book.id))
     }
@@ -117,6 +120,11 @@ struct ReaderView: View {
             clock.stop()
         }
         .onAppear(perform: listen)
+        .onChange(of: page.isOpen) {
+            guard page.isOpen, let place = wanted else { return }
+            wanted = nil
+            jump { page.show(place) }
+        }
         .sheet(isPresented: $showsContents) {
             ContentsView(book: book, page: page, bookmarks: library.bookmarks(in: book), lines: library.lines(in: book)) { target, isFound in
                 showsContents = false

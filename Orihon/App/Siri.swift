@@ -33,7 +33,7 @@ nonisolated struct BookQuery: EntityStringQuery {
     }
 }
 
-nonisolated struct OpenBook: OpenIntent {
+struct OpenBook: OpenIntent {
     static let title: LocalizedStringResource = "Open a book"
     static let openAppWhenRun = true
     @Parameter(title: "Book") var target: BookEntity
@@ -44,7 +44,7 @@ nonisolated struct OpenBook: OpenIntent {
     }
 }
 
-nonisolated struct ContinueReading: AppIntent {
+struct ContinueReading: AppIntent {
     static let title: LocalizedStringResource = "Continue reading"
     static let description = IntentDescription("Opens the book you are reading, at the page you left.")
     static let openAppWhenRun = true
@@ -55,7 +55,7 @@ nonisolated struct ContinueReading: AppIntent {
     }
 }
 
-nonisolated struct Shortcuts: AppShortcutsProvider {
+struct Shortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: ContinueReading(), phrases: ["Continue reading in \(.applicationName)", "Open my book in \(.applicationName)"], shortTitle: "Continue reading", systemImageName: "book")
         AppShortcut(intent: OpenBook(), phrases: ["Open \(\.$target) in \(.applicationName)", "Read \(\.$target) in \(.applicationName)"], shortTitle: "Open a book", systemImageName: "books.vertical")
