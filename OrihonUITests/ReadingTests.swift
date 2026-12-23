@@ -775,7 +775,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         app.activate()
         // A slow Mac may need more than a moment to send it.
         var sent = during
-        for _ in 0..<20 {
+        for _ in 0..<50 {
             try await Task.sleep(for: .seconds(1))
             sent = try await place("alice")
             if sent != during { break }

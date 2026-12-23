@@ -56,10 +56,13 @@ struct Dial: View {
 
     private func follow(_ drag: DragGesture.Value) {
         let x = drag.location.x - Self.size / 2, y = drag.location.y - Self.size / 2
-        guard let last = angle else {
-            if hypot(drag.translation.width, drag.translation.height) > 8 { (angle, place) = (atan2(y, x), fraction) }
-            return
+        if angle == nil {
+            guard hypot(drag.translation.width, drag.translation.height) > 8 else { return }
+            // From where the finger came down: a quick one may only be told of once.
+            let from = CGPoint(x: drag.startLocation.x - Self.size / 2, y: drag.startLocation.y - Self.size / 2)
+            (angle, place) = (hypot(from.x, from.y) > 8 ? atan2(from.y, from.x) : atan2(y, x), fraction)
         }
+        guard let last = angle else { return }
         // Too close to the middle, the smallest move is a large turn.
         guard hypot(x, y) > 8 else { return }
         let now = atan2(y, x)

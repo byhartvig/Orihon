@@ -57,6 +57,7 @@ final class Library {
     private(set) var isRefreshing = false
     /// Something changed while the list was being fetched, so it may already be out of date.
     @ObservationIgnored private var refreshesAgain = false
+    @ObservationIgnored private var trying: Task<Void, Never>?
     /// The last attempt to reach the server failed.
     private(set) var isOffline = false
     /// The server no longer accepts the login. The books on the phone can still be read.
@@ -663,7 +664,21 @@ final class Library {
     }
 
     private func noteFailure(_ error: Error) {
-        if error as? ServerError == .signedOut { needsLogin = true } else if !(error is CancellationError), (error as? URLError)?.code != .cancelled { isOffline = true }
+        if error as? ServerError == .signedOut { needsLogin = true } else if !(error is CancellationError), (error as? URLError)?.code != .cancelled {
+            isOffline = true
+            tryAgain()
+        }
+    }
+
+    /// While the app is open it asks for the server now and then, so what was read without it is sent as soon as it is back.
+    private func tryAgain() {
+        guard trying == nil else { return }
+        trying = Task {
+            try? await Task.sleep(for: .seconds(30))
+            trying = nil
+            // When the app is opened again it asks by itself.
+            if isOffline, UIApplication.shared.applicationState == .active { await refresh() }
+        }
     }
 
     // MARK: Widgets

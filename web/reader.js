@@ -313,7 +313,18 @@ window.reader = {
       // The words in a comic may be small. In other books it is the text that is made larger.
       if (view.isFixedLayout) document.querySelector("meta[name=viewport]").content = "width=device-width, initial-scale=1, maximum-scale=5, viewport-fit=cover";
       else {
-        const jump = renderer.scrollToAnchor.bind(renderer);
+        const jump = renderer.scrollToAnchor.bind(renderer), pull = renderer.scrollBy.bind(renderer), snap = renderer.snap.bind(renderer);
+        // foliate finds the nearest page after every touch, also a press. While the page is changing its size, that could be the one before.
+        let isPulled = false;
+        renderer.scrollBy = (x, y) => {
+          isPulled = true;
+          return pull(x, y);
+        };
+        renderer.snap = (x, y) => {
+          if (!isPulled) return;
+          isPulled = false;
+          return snap(x, y);
+        };
         renderer.scrollToAnchor = (anchor, select) => {
           kept = anchor;
           return jump(anchor, select);
