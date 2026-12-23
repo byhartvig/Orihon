@@ -1,5 +1,6 @@
 # Orihon
 
+- `Shared` is part of both the app and `OrihonWidgets`: colours, typefaces, what the widgets know (`Glance`) and how they look. The app writes a `Glance` in the folder of the app group when it is left; the widgets never ask the server, and signing out empties it.
 - `Orihon/App` is the shelf and the book page, `Orihon/Reader` the reader, `Orihon/Library` the server, the phone's own copy and the keychain. `web/` is the page the book is shown in, without a build step.
 - The folder is `web/` and not `reader/`, because a Mac doesn't tell `Reader` and `reader` apart.
 - The app speaks Audiobookshelf's API. Audiobookshelf is GPL-3.0: follow the format of its answers, but don't copy its code.
@@ -11,6 +12,7 @@
 - The page is a thing that can be put down: read, it fills the screen; pressed, it lies on a table as a card with the controls around it (`ReaderView`); and beside it lie its other looks, with one wheel for every setting (`LookView`). A new setting is a new word on the wheel, not a new panel. What there is to choose on the shelf is behind its heading.
 - `Orihon/Paper` underlines in books on paper. The picture never leaves the phone and isn't kept, only the words are. A book on paper is a `Book` with the format `paper`, known only to this phone; the server is told its title when something is looked up.
 - Notes are only on this phone, and must not be sent to the server. Keeping them on several devices waits for a way that goes through Apple.
+- How far one has read is a thread, `BookProgress`: at the side of a closed iPhone Duo, where it is the slider too, and in the widgets. Other screens keep the slider below the page.
 - Ten minutes of reading is the ribbon pulled all the way out. It has no numbers, no streaks and no messages.
 - `Testing.swift` is all the app knows of the test, and only in debug builds.
 - Underlining has no menu: the line is drawn when the finger is lifted (`PageWebView`, `reader.underline`). What was found out about it has small raised numbers that open the sources, never a list of them (`NoteView`). Open like a book, the note lies on the page across from the line.
@@ -20,8 +22,8 @@
 - No `@Environment(\.dismiss)` in a page inside a `NavigationStack`, such as `BookView`: it can draw the page over and over. `HomeView` closes it instead.
 - `PageLook` needs its own `==`. It is kept as text, and Swift would otherwise compare the texts, which made the reader set the book again and again.
 - A closure given to UIKit or SwiftUI that may run off the main thread (a `UIColor` for light and dark, a `Shape`'s path) must be made in `nonisolated` code. Everything else here belongs to the main thread, and Swift stops the app when that is broken.
-- Colours are white, greys and near-black, in `Look.swift`. The red is only for how far you have read and for places the reader has marked, never for errors.
-- As little text as possible, no borders, rounded corners. Texts are in `Localizable.xcstrings`, in English and Danish; Danish is short and in sentence case.
+- Colours are white, greys and near-black, in `Shared/Look.swift`. The red is only for how far you have read and for places the reader has marked, never for errors.
+- As little text as possible, no borders, rounded corners. Everything the reader sees is in English, whatever the language of the phone: short, and in sentence case. Numbers, lists and languages are written with `Locale.app`.
 - `Cloth.swift` is the ribbon's fall, with fixed steps, so it falls alike on all screens. With Reduce Motion it doesn't swing.
 - `web/foliate` is foliate-js 1.0.1 from npm, only the files epub needs. The one change is that `fixed-layout.js` no longer imports a stylesheet polyfill. Put own code in `web/reader.js`.
 - The test in `OrihonUITests` runs on GitHub, on both phones, against `tests/server.py`. Look at its pictures after a change; it only notices what it asks about.

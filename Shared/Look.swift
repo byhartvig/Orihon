@@ -118,3 +118,8 @@ struct Ring: ViewModifier {
             .overlay { if isChosen { RoundedRectangle(cornerRadius: radius + 4, style: .continuous).strokeBorder(Color.primary, lineWidth: 2).padding(-4) } }
     }
 }
+
+nonisolated extension Locale {
+    /// The app is in English on every phone, and so are its numbers, lists and names of languages.
+    static let app = Locale(identifier: "en")
+}

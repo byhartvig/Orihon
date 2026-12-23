@@ -34,19 +34,19 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         app.launch()
 
         // Signing in, with a wrong password first.
-        let address = app.textFields["Serverens adresse"]
+        let address = app.textFields["Server address"]
         XCTAssert(address.waitForExistence(timeout: 20))
         try await picture("01-log-ind")
         type("http://localhost:8377", in: address)
-        type("reader", in: app.textFields["Brugernavn"])
-        type("wrong", in: app.secureTextFields["Adgangskode"])
-        press(app.buttons["Log ind"].firstMatch)
-        XCTAssert(app.staticTexts["Forkert brugernavn eller adgangskode"].waitForExistence(timeout: 10))
-        type("correct horse", in: app.secureTextFields["Adgangskode"])
-        press(app.buttons["Log ind"].firstMatch)
+        type("reader", in: app.textFields["Username"])
+        type("wrong", in: app.secureTextFields["Password"])
+        press(app.buttons["Sign in"].firstMatch)
+        XCTAssert(app.staticTexts["Wrong username or password"].waitForExistence(timeout: 10))
+        type("correct horse", in: app.secureTextFields["Password"])
+        press(app.buttons["Sign in"].firstMatch)
 
         // The shelf, closed and open.
-        let resume = app.buttons["Læs videre"].firstMatch
+        let resume = app.buttons["Continue"].firstMatch
         XCTAssert(resume.waitForExistence(timeout: 20))
         try await Task.sleep(for: .seconds(2))
         dismissPasswords()
@@ -69,18 +69,18 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         }
 
         // What the book lacks is found from its page. The first time a key is needed.
-        let find = app.buttons["Find oplysninger"].firstMatch
+        let find = app.buttons["Find details"].firstMatch
         for _ in 0..<5 where !find.exists || !find.isHittable { app.swipeUp() }
         try await picture("05e-find")
         press(find)
-        let key = app.secureTextFields["Nøgle"].firstMatch
+        let key = app.secureTextFields["Key"].firstMatch
         XCTAssert(key.waitForExistence(timeout: 10), "The key is asked for")
         type("wrong", in: key)
-        press(app.buttons["Gem"])
-        XCTAssert(app.staticTexts["DeepSeek afviser nøglen"].waitForExistence(timeout: 10))
+        press(app.buttons["Save"])
+        XCTAssert(app.staticTexts["DeepSeek doesn’t accept the key"].waitForExistence(timeout: 10))
         try await picture("05f-nøgle")
         type("sk-only-for-the-test", in: key)
-        press(app.buttons["Gem"])
+        press(app.buttons["Save"])
         XCTAssert(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'The Un-Dead'")).firstMatch.waitForExistence(timeout: 15), "What was found is on the page")
         try await picture("05g-fundet")
         goBack()
@@ -119,7 +119,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         XCTAssert(turned.hasPrefix("epubcfi("), "The place is saved on the server: \(turned)")
 
         // The ribbon: pulled down it marks the page, and only that one.
-        let ribbon = app.descendants(matching: .any)["Bogmærke"].firstMatch
+        let ribbon = app.descendants(matching: .any)["Bookmark"].firstMatch
         XCTAssert(ribbon.waitForExistence(timeout: 5))
         try await picture("10a-bånd")
         pull(ribbon, 90)
@@ -163,7 +163,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         let answer = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'handwritten'")).firstMatch
         XCTAssert(answer.waitForExistence(timeout: 10), "The passage is looked up")
         try await picture("10e-opslag")
-        let note = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == 'Skriv en note'")).firstMatch
+        let note = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == 'Write a note'")).firstMatch
         if note.exists {
             note.tap()
             note.typeText("Slangen igen")
@@ -180,50 +180,50 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
 
         // The controls, the contents and the way back.
         tap(0.5)
-        XCTAssert(app.buttons["Indhold"].waitForExistence(timeout: 5))
+        XCTAssert(app.buttons["Contents"].waitForExistence(timeout: 5))
         try await Task.sleep(for: .seconds(1))
         try await picture("11-knapper")
-        press(app.buttons["Udseende"])
+        press(app.buttons["Appearance"])
         let look = app.staticTexts["look"].firstMatch
         XCTAssert(look.waitForExistence(timeout: 10))
         try await Task.sleep(for: .seconds(1))
         XCTAssertEqual(look.label, "Original")
         try await picture("12-udseender")
-        try await choose("Rolig")
+        try await choose("Calm")
         try await picture("12a-rolig")
         // The wheel, and what it turns.
-        turn("Størrelse", 60)
+        turn("Size", 60)
         try await Task.sleep(for: .seconds(1))
-        XCTAssertEqual(look.label, "Dit eget")
-        turn("Indstilling", 104)
-        XCTAssert(app.descendants(matching: .any)["Skrift"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(look.label, "Yours")
+        turn("Setting", 104)
+        XCTAssert(app.descendants(matching: .any)["Typeface"].firstMatch.waitForExistence(timeout: 5))
         try await Task.sleep(for: .seconds(1))
         try await picture("12b-skrift")
-        turn("Indstilling", 104)
+        turn("Setting", 104)
         try await Task.sleep(for: .seconds(1))
         try await picture("12c-papir")
-        press(app.buttons["Færdig"])
+        press(app.buttons["Done"])
         try await Task.sleep(for: .seconds(2))
         try await picture("12d-dit-eget")
         tap(0.5)
-        press(app.buttons["Udseende"])
+        press(app.buttons["Appearance"])
         XCTAssert(look.waitForExistence(timeout: 10))
-        try await choose("Nat")
+        try await choose("Night")
         try await picture("12e-nat")
         try await choose("Original", forward: false)
-        press(app.buttons["Færdig"])
+        press(app.buttons["Done"])
         try await Task.sleep(for: .seconds(2))
-        if !app.buttons["Indhold"].exists { tap(0.5) }
-        press(app.buttons["Indhold"])
+        if !app.buttons["Contents"].exists { tap(0.5) }
+        press(app.buttons["Contents"])
         let chapter = app.buttons["Down the Rabbit-Hole"].firstMatch
         for _ in 0..<4 where !chapter.exists || !chapter.isHittable { app.collectionViews.firstMatch.swipeDown() }
         XCTAssert(chapter.waitForExistence(timeout: 5))
         try await picture("13-indhold")
-        press(app.buttons["Noter"])
+        press(app.buttons["Notes"])
         try await Task.sleep(for: .seconds(1))
         try await picture("13b-noter")
         XCTAssert(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Slangen igen'")).firstMatch.exists, "The note is in the list")
-        press(app.buttons["Kapitler"])
+        press(app.buttons["Chapters"])
         XCTAssert(chapter.waitForExistence(timeout: 5))
         for _ in 0..<4 where !chapter.isHittable { app.collectionViews.firstMatch.swipeDown() }
         press(chapter)
@@ -233,7 +233,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         tap(0.92)
         try await Task.sleep(for: .seconds(1))
         tap(0.5)
-        let back = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Tilbage til side'")).firstMatch
+        let back = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Back to page'")).firstMatch
         XCTAssert(back.waitForExistence(timeout: 5), "The reader still works, and remembers where the reading was")
         try await picture("14-tilbage")
         press(back)
@@ -243,7 +243,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
 
         // Without a server: the page is saved on the phone, and sent when there is one again.
         _ = try await call("test/down")
-        if app.buttons["Luk bogen"].exists { tap(0.5) }
+        if app.buttons["Close the book"].exists { tap(0.5) }
         tap(0.92)
         try await Task.sleep(for: .seconds(3))
         let during = try await place("alice")
@@ -273,30 +273,95 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         }
         XCTAssertNotEqual(sent, during, "The page read offline has reached the server")
         try await picture("15-til-sidst")
+        tap(0.5)
+
+        // Closed, an iPhone Duo has a thread at its side that shows how far the book is read, and can be pulled.
+        if canFold {
+            let thread = app.descendants(matching: .any)["Place in the book"].firstMatch
+            XCTAssert(thread.waitForExistence(timeout: 5))
+            let before = thread.value as? String
+            try await Task.sleep(for: .seconds(1))
+            try await picture("15b-tråd")
+            let middle = thread.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+            middle.press(forDuration: 0.1, thenDragTo: thread.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)), withVelocity: .slow, thenHoldForDuration: 0.1)
+            try await Task.sleep(for: .seconds(3))
+            XCTAssertNotEqual(thread.value as? String, before, "The thread is a slider too")
+            try await picture("15c-tråd-trukket")
+            tap(0.5)
+            try await Task.sleep(for: .seconds(2))
+            try await picture("15d-tråd-læser")
+            tap(0.5)
+        }
 
         // A book on paper: the words are found on the picture of a page, and a finger underlines them.
-        tap(0.5)
-        press(app.buttons["Luk bogen"])
-        press(app.buttons["Fra papir"])
-        XCTAssert(app.staticTexts["Stryg over ordene"].waitForExistence(timeout: 60), "The words on the page are found")
+        press(app.buttons["Close the book"])
+        press(app.buttons["From paper"])
+        XCTAssert(app.staticTexts["Draw over the words"].waitForExistence(timeout: 60), "The words on the page are found")
         try await picture("16-fra-papir")
         let words = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Dagny'")).firstMatch
         print("Read from paper: \(words.exists ? words.label : "nothing")")
         let onPage = app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.42))
         onPage.press(forDuration: 0.1, thenDragTo: onPage.withOffset(CGVector(dx: 90, dy: 24)), withVelocity: .slow, thenHoldForDuration: 0.1)
         try await picture("16b-streget")
-        press(app.buttons["Gem"])
-        type("Prøvesider", in: app.textFields["Titel"].firstMatch)
+        press(app.buttons["Save"])
+        type("Prøvesider", in: app.textFields["Title"].firstMatch)
         try await picture("16c-hvilken-bog")
-        press(app.buttons["Ny bog"])
+        press(app.buttons["New book"])
         try await Task.sleep(for: .seconds(1))
-        press(app.buttons["Luk"])
+        press(app.buttons["Close"])
         let paper = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Prøvesider'")).firstMatch
         XCTAssert(paper.waitForExistence(timeout: 10), "The book on paper is on the shelf")
         press(paper)
         try await Task.sleep(for: .seconds(2))
         try await picture("16d-bog-på-papir")
-        XCTAssert(app.buttons["Streg under"].exists)
+        XCTAssert(app.buttons["Underline"].exists)
+
+        // The widgets: first as the app draws them, then on the real Home Screen.
+        XCUIDevice.shared.press(.home)
+        try await Task.sleep(for: .seconds(3))
+        app.terminate()
+        app.launchEnvironment["ORIHON_WIDGETS"] = "1"
+        app.launch()
+        try await Task.sleep(for: .seconds(3))
+        try await picture("17-widgets")
+        XCTAssert(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Lewis Carroll'")).firstMatch.exists, "The book in the widget is the one being read")
+        app.terminate()
+        try await addWidget()
+    }
+
+    /// iOS changes its Home Screen from year to year, so this only takes pictures and stops where it can't go on.
+    @MainActor private func addWidget() async throws {
+        let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        XCUIDevice.shared.press(.home)
+        try await Task.sleep(for: .seconds(2))
+        let icon = home.icons["Orihon"].firstMatch
+        guard icon.waitForExistence(timeout: 5), icon.isHittable else { return try await picture("18a-ingen-ikon") }
+        icon.press(forDuration: 1.5)
+        try await Task.sleep(for: .seconds(1))
+        try await picture("18a-ikon")
+        for (name, step) in [("Edit Home Screen", "18b-redigér"), ("Edit", "18c-menu"), ("Add Widget", "18d-vælg")] {
+            let button = home.buttons[name].firstMatch
+            guard button.waitForExistence(timeout: 5) else { return try await picture("\(step)-ikke-der") }
+            button.tap()
+            try await Task.sleep(for: .seconds(2))
+            try await picture(step)
+        }
+        let search = home.searchFields.firstMatch
+        guard search.waitForExistence(timeout: 5) else { return }
+        search.tap()
+        search.typeText("Orihon")
+        try await Task.sleep(for: .seconds(2))
+        try await picture("18e-søgt")
+        let found = home.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Orihon' AND elementType IN {9, 48, 75}")).allElementsBoundByIndex.last { $0.isHittable }
+        guard let found else { return }
+        found.tap()
+        try await Task.sleep(for: .seconds(4))
+        try await picture("18f-widget")
+        let add = home.buttons.matching(NSPredicate(format: "label CONTAINS 'Add Widget'")).firstMatch
+        guard add.exists else { return }
+        add.tap()
+        try await Task.sleep(for: .seconds(5))
+        try await picture("18g-hjemmeskærm")
     }
 
     // MARK: Helpers

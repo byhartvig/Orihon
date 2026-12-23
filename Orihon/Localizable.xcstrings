@@ -1,376 +1,43 @@
 {
   "sourceLanguage": "en",
   "strings": {
-    "%@ left in the book": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ tilbage i bogen"
-          }
-        }
-      }
-    },
-    "%lld min left in the chapter": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld min. tilbage i kapitlet"
-          }
-        }
-      }
-    },
-    "%lld of %lld": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$lld af %2$lld"
-          }
-        }
-      }
-    },
-    "Add a key for DeepSeek to look it up": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tilføj en nøgle til DeepSeek for at slå op"
-          }
-        }
-      }
-    },
-    "Add them on the server": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tilføj dem på serveren"
-          }
-        }
-      }
-    },
-    "Airy": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Luftig"
-          }
-        }
-      }
-    },
-    "Another page": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "En anden side"
-          }
-        }
-      }
-    },
-    "Appearance": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Udseende"
-          }
-        }
-      }
-    },
-    "At once": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Straks"
-          }
-        }
-      }
-    },
-    "Author": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Forfatter"
-          }
-        }
-      }
-    },
-    "Automatic": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Automatisk"
-          }
-        }
-      }
-    },
-    "Back to page %lld": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tilbage til side %lld"
-          }
-        }
-      }
-    },
-    "Bold": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fed"
-          }
-        }
-      }
-    },
-    "Bookmark": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bogmærke"
-          }
-        }
-      }
-    },
-    "Books are removed from this phone. Some places in them haven’t reached the server yet and may be lost.": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bøgerne fjernes fra telefonen. Nogle læseplaceringer er ikke nået til serveren endnu og kan gå tabt."
-          }
-        }
-      }
-    },
-    "Books are removed from this phone. They stay on the server.": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bøgerne fjernes fra telefonen. De bliver på serveren."
-          }
-        }
-      }
-    },
-    "Calm": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rolig"
-          }
-        }
-      }
-    },
-    "Cancel": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Annuller"
-          }
-        }
-      }
-    },
-    "Chapters": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kapitler"
-          }
-        }
-      }
-    },
-    "Classic": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Klassisk"
-          }
-        }
-      }
-    },
-    "Clean": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ren"
-          }
-        }
-      }
-    },
-    "Clear": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tydelig"
-          }
-        }
-      }
-    },
-    "Close": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Luk"
-          }
-        }
-      }
-    },
-    "Close the book": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Luk bogen"
-          }
-        }
-      }
-    },
-    "Close the search": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Luk søgningen"
-          }
-        }
-      }
-    },
-    "Contents": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Indhold"
-          }
-        }
-      }
-    },
-    "Continue": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Læs videre"
-          }
-        }
-      }
-    },
-    "Copy": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kopiér"
-          }
-        }
-      }
-    },
-    "DeepSeek doesn’t accept the key": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "DeepSeek afviser nøglen"
-          }
-        }
-      }
-    },
-    "Done": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Færdig"
-          }
-        }
-      }
-    },
-    "Draw over the words": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stryg over ordene"
-          }
-        }
-      }
-    },
-    "Edge": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kant"
-          }
-        }
-      }
-    },
-    "Evening": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aften"
-          }
-        }
-      }
-    },
-    "File": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fil"
-          }
-        }
-      }
-    },
-    "Find details": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Find oplysninger"
-          }
-        }
-      }
-    },
+    "%@ left in the book": {},
+    "%lld min left in the chapter": {},
+    "%lld of %lld": {},
+    "Add a key for DeepSeek to look it up": {},
+    "Add them on the server": {},
+    "Airy": {},
+    "Another page": {},
+    "Appearance": {},
+    "At once": {},
+    "Author": {},
+    "Automatic": {},
+    "Back to page %lld": {},
+    "Bold": {},
+    "Bookmark": {},
+    "Books are removed from this phone. Some places in them haven’t reached the server yet and may be lost.": {},
+    "Books are removed from this phone. They stay on the server.": {},
+    "Calm": {},
+    "Cancel": {},
+    "Chapters": {},
+    "Classic": {},
+    "Clean": {},
+    "Clear": {},
+    "Close": {},
+    "Close the book": {},
+    "Close the search": {},
+    "Contents": {},
+    "Continue": {},
+    "Copy": {},
+    "DeepSeek doesn’t accept the key": {},
+    "Done": {},
+    "Draw over the words": {},
+    "Edge": {},
+    "Evening": {},
+    "File": {},
+    "Find details": {},
     "Find details for %lld books": {
       "localizations": {
-        "da": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Find oplysninger til %lld bog"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Find oplysninger til %lld bøger"
-                }
-              }
-            }
-          }
-        },
         "en": {
           "variations": {
             "plural": {
@@ -391,1066 +58,114 @@
         }
       }
     },
-    "Finding details…": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Finder oplysninger…"
-          }
-        }
-      }
-    },
-    "Finding details… %lld left": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Finder oplysninger… %lld tilbage"
-          }
-        }
-      }
-    },
-    "Finished": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Læst"
-          }
-        }
-      }
-    },
-    "First published": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Først udgivet"
-          }
-        }
-      }
-    },
-    "Fog": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tåge"
-          }
-        }
-      }
-    },
-    "From paper": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fra papir"
-          }
-        }
-      }
-    },
-    "Keep on this phone": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Behold på telefonen"
-          }
-        }
-      }
-    },
-    "Key": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nøgle"
-          }
-        }
-      }
-    },
-    "Key for DeepSeek": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nøgle til DeepSeek"
-          }
-        }
-      }
-    },
-    "Language": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sprog"
-          }
-        }
-      }
-    },
-    "Linen": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Linned"
-          }
-        }
-      }
-    },
-    "Lines": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Linjer"
-          }
-        }
-      }
-    },
-    "Look up again": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Slå op igen"
-          }
-        }
-      }
-    },
-    "Looking it up…": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Slår op…"
-          }
-        }
-      }
-    },
-    "Loose": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Løs"
-          }
-        }
-      }
-    },
-    "Make a key at [platform.deepseek.com](https://platform.deepseek.com/api_keys) and paste it here.": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lav en nøgle på [platform.deepseek.com](https://platform.deepseek.com/api_keys), og indsæt den her."
-          }
-        }
-      }
-    },
-    "Margins": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Margener"
-          }
-        }
-      }
-    },
-    "Mark as finished": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Markér som læst"
-          }
-        }
-      }
-    },
-    "Mark as unread": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Markér som ulæst"
-          }
-        }
-      }
-    },
-    "More": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mere"
-          }
-        }
-      }
-    },
-    "Narrow": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Smal"
-          }
-        }
-      }
-    },
-    "New book": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ny bog"
-          }
-        }
-      }
-    },
-    "Newest": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nyeste"
-          }
-        }
-      }
-    },
-    "Next page": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Næste side"
-          }
-        }
-      }
-    },
-    "Night": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nat"
-          }
-        }
-      }
-    },
-    "No books yet": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ingen bøger endnu"
-          }
-        }
-      }
-    },
-    "No words were found": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jeg fandt ingen ord"
-          }
-        }
-      }
-    },
-    "Normal": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Normal"
-          }
-        }
-      }
-    },
-    "Notes": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Noter"
-          }
-        }
-      }
-    },
-    "Nothing more was found": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jeg fandt ikke mere"
-          }
-        }
-      }
-    },
-    "Nothing was found": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jeg fandt ikke noget"
-          }
-        }
-      }
-    },
-    "Offline": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Offline"
-          }
-        }
-      }
-    },
-    "Open Settings": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Åbn Indstillinger"
-          }
-        }
-      }
-    },
-    "Original": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Original"
-          }
-        }
-      }
-    },
-    "Original title": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Originaltitel"
-          }
-        }
-      }
-    },
-    "Orihon may not use the camera": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Orihon må ikke bruge kameraet"
-          }
-        }
-      }
-    },
-    "Page %lld of %lld": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Side %1$lld af %2$lld"
-          }
-        }
-      }
-    },
-    "Pages": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sider"
-          }
-        }
-      }
-    },
-    "Paper": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Papir"
-          }
-        }
-      }
-    },
-    "Password": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Adgangskode"
-          }
-        }
-      }
-    },
-    "PDFs can’t be opened here yet": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pdf kan ikke åbnes her endnu"
-          }
-        }
-      }
-    },
-    "Place in the book": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sted i bogen"
-          }
-        }
-      }
-    },
-    "Previous page": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Forrige side"
-          }
-        }
-      }
-    },
-    "Published": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Udgivet"
-          }
-        }
-      }
-    },
-    "Publisher": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Forlag"
-          }
-        }
-      }
-    },
-    "Read": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Læs"
-          }
-        }
-      }
-    },
-    "Read again": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Læs igen"
-          }
-        }
-      }
-    },
-    "Read for ten minutes": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Læs i ti minutter"
-          }
-        }
-      }
-    },
-    "Remove": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fjern"
-          }
-        }
-      }
-    },
-    "Remove from this phone": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fjern fra telefonen"
-          }
-        }
-      }
-    },
-    "Remove the book": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fjern bogen"
-          }
-        }
-      }
-    },
-    "Remove the book?": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fjern bogen?"
-          }
-        }
-      }
-    },
-    "Remove the line": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fjern stregen"
-          }
-        }
-      }
-    },
-    "Sand": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sand"
-          }
-        }
-      }
-    },
-    "Save": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gem"
-          }
-        }
-      }
-    },
-    "Scroll": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rul"
-          }
-        }
-      }
-    },
-    "Search": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Søg"
-          }
-        }
-      }
-    },
-    "Series": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Serie"
-          }
-        }
-      }
-    },
-    "Server address": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Serverens adresse"
-          }
-        }
-      }
-    },
-    "Setting": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Indstilling"
-          }
-        }
-      }
-    },
-    "Show": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vis"
-          }
-        }
-      }
-    },
-    "Show all": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vis alt"
-          }
-        }
-      }
-    },
-    "Show less": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vis mindre"
-          }
-        }
-      }
-    },
-    "Shows something else": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Viser noget andet"
-          }
-        }
-      }
-    },
-    "Sign in": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Log ind"
-          }
-        }
-      }
-    },
-    "Sign in again": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Log ind igen"
-          }
-        }
-      }
-    },
-    "Sign out": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Log ud"
-          }
-        }
-      }
-    },
-    "Sign out?": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Log ud?"
-          }
-        }
-      }
-    },
-    "Size": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Størrelse"
-          }
-        }
-      }
-    },
-    "Slate": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Skifer"
-          }
-        }
-      }
-    },
-    "Slide": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glid"
-          }
-        }
-      }
-    },
-    "Sort by": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sortér efter"
-          }
-        }
-      }
-    },
-    "Straight": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lige"
-          }
-        }
-      }
-    },
-    "Subjects": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Emner"
-          }
-        }
-      }
-    },
-    "Take the picture": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tag billedet"
-          }
-        }
-      }
-    },
-    "That isn’t a web address": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Det er ikke en webadresse"
-          }
-        }
-      }
-    },
-    "The book couldn’t be fetched": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bogen kunne ikke hentes"
-          }
-        }
-      }
-    },
-    "The book couldn’t be opened": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bogen kunne ikke åbnes"
-          }
-        }
-      }
-    },
-    "The book’s": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bogens"
-          }
-        }
-      }
-    },
-    "The key couldn’t be saved": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nøglen kunne ikke gemmes"
-          }
-        }
-      }
-    },
-    "The key is kept on your own server. The book’s title and author, and what you look up, are sent to DeepSeek.": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nøglen gemmes på din egen server. Bogens titel og forfatter, og det du slår op, sendes til DeepSeek."
-          }
-        }
-      }
-    },
-    "The server can’t be reached": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Serveren svarer ikke"
-          }
-        }
-      }
-    },
-    "There is no Bogreol or Audiobookshelf at that address": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Der er ingen Bogreol eller Audiobookshelf på den adresse"
-          }
-        }
-      }
-    },
-    "There is no camera": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Der er ikke noget kamera"
-          }
-        }
-      }
-    },
-    "There was no answer. Try again later": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Der kom ikke noget svar. Prøv igen senere"
-          }
-        }
-      }
-    },
-    "Tight": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tæt"
-          }
-        }
-      }
-    },
-    "Title": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Titel"
-          }
-        }
-      }
-    },
-    "Title or author": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Titel eller forfatter"
-          }
-        }
-      }
-    },
-    "Too many attempts. Try again in a few minutes": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "For mange forsøg. Prøv igen om et par minutter"
-          }
-        }
-      }
-    },
-    "Turning pages": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sideskift"
-          }
-        }
-      }
-    },
-    "Typeface": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Skrift"
-          }
-        }
-      }
-    },
-    "Underline": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Streg under"
-          }
-        }
-      }
-    },
-    "Untitled": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uden titel"
-          }
-        }
-      }
-    },
-    "Username": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Brugernavn"
-          }
-        }
-      }
-    },
-    "Weight": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tykkelse"
-          }
-        }
-      }
-    },
-    "What you have underlined in it is deleted too.": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Det, du har streget under i den, bliver også slettet."
-          }
-        }
-      }
-    },
-    "Which book?": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hvilken bog?"
-          }
-        }
-      }
-    },
-    "White": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hvid"
-          }
-        }
-      }
-    },
-    "Wide": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bred"
-          }
-        }
-      }
-    },
-    "Write a note": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Skriv en note"
-          }
-        }
-      }
-    },
-    "Wrong username or password": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Forkert brugernavn eller adgangskode"
-          }
-        }
-      }
-    },
-    "You have to be online for this": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Du skal være online for at gøre det"
-          }
-        }
-      }
-    },
-    "Your DeepSeek account is empty": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Der er ikke flere penge på din DeepSeek-konto"
-          }
-        }
-      }
-    },
-    "Your notes are only on this phone and are deleted.": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dine noter findes kun på denne telefon og bliver slettet."
-          }
-        }
-      }
-    },
-    "Your server can’t do this": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Din server kan ikke gøre det"
-          }
-        }
-      }
-    },
-    "Yours": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dit eget"
-          }
-        }
-      }
-    }
+    "Finding details…": {},
+    "Finding details… %lld left": {},
+    "Finished": {},
+    "First published": {},
+    "Fog": {},
+    "From paper": {},
+    "Keep on this phone": {},
+    "Key": {},
+    "Key for DeepSeek": {},
+    "Language": {},
+    "Linen": {},
+    "Lines": {},
+    "Look up again": {},
+    "Looking it up…": {},
+    "Loose": {},
+    "Make a key at [platform.deepseek.com](https://platform.deepseek.com/api_keys) and paste it here.": {},
+    "Margins": {},
+    "Mark as finished": {},
+    "Mark as unread": {},
+    "More": {},
+    "Narrow": {},
+    "New book": {},
+    "Newest": {},
+    "Next page": {},
+    "Night": {},
+    "No books yet": {},
+    "No words were found": {},
+    "Normal": {},
+    "Notes": {},
+    "Nothing more was found": {},
+    "Nothing underlined yet": {},
+    "Nothing was found": {},
+    "Offline": {},
+    "Open Settings": {},
+    "Original": {},
+    "Original title": {},
+    "Orihon may not use the camera": {},
+    "Page %lld of %lld": {},
+    "Pages": {},
+    "Paper": {},
+    "Password": {},
+    "PDFs can’t be opened here yet": {},
+    "Pick a book": {},
+    "Place in the book": {},
+    "Previous page": {},
+    "Published": {},
+    "Publisher": {},
+    "Read": {},
+    "Read again": {},
+    "Read for ten minutes": {},
+    "Remove": {},
+    "Remove from this phone": {},
+    "Remove the book": {},
+    "Remove the book?": {},
+    "Remove the line": {},
+    "Sand": {},
+    "Save": {},
+    "Scroll": {},
+    "Search": {},
+    "Series": {},
+    "Server address": {},
+    "Setting": {},
+    "Show": {},
+    "Show all": {},
+    "Show less": {},
+    "Shows something else": {},
+    "Sign in": {},
+    "Sign in again": {},
+    "Sign out": {},
+    "Sign out?": {},
+    "Size": {},
+    "Slate": {},
+    "Slide": {},
+    "Sort by": {},
+    "Straight": {},
+    "Subjects": {},
+    "Take the picture": {},
+    "That isn’t a web address": {},
+    "The book couldn’t be fetched": {},
+    "The book couldn’t be opened": {},
+    "The book’s": {},
+    "The key couldn’t be saved": {},
+    "The key is kept on your own server. The book’s title and author, and what you look up, are sent to DeepSeek.": {},
+    "The server can’t be reached": {},
+    "There is no Bogreol or Audiobookshelf at that address": {},
+    "There is no camera": {},
+    "There was no answer. Try again later": {},
+    "Tight": {},
+    "Title": {},
+    "Title or author": {},
+    "Too many attempts. Try again in a few minutes": {},
+    "Turning pages": {},
+    "Typeface": {},
+    "Underline": {},
+    "Untitled": {},
+    "Username": {},
+    "Weight": {},
+    "What you have underlined in it is deleted too.": {},
+    "Which book?": {},
+    "White": {},
+    "Wide": {},
+    "Write a note": {},
+    "Wrong username or password": {},
+    "You have to be online for this": {},
+    "Your DeepSeek account is empty": {},
+    "Your notes are only on this phone and are deleted.": {},
+    "Your server can’t do this": {},
+    "Yours": {}
   },
   "version": "1.0"
 }

@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import UIKit
+import WidgetKit
 
 /// Everything the app knows: the books, where you are in them, and which ones are on the phone.
 /// It is all kept on disk, so the app opens at once and works without a connection.
@@ -49,6 +50,8 @@ final class Library {
     @ObservationIgnored private var server: Server?
     @ObservationIgnored private var writing: Task<Void, Never>?
     @ObservationIgnored private var sending: Task<Void, Never>?
+    @ObservationIgnored private var telling: Task<Void, Never>?
+    @ObservationIgnored private var told: Glance?
 
     private static let folder = URL.applicationSupportDirectory.appending(path: "Orihon")
     private static let file = folder.appending(path: "library.json")
@@ -109,6 +112,7 @@ final class Library {
         Keychain.clear()
         try? FileManager.default.removeItem(at: Self.file)
         removeFiles()
+        tellWidgets()
     }
 
     // MARK: Books and places
@@ -133,6 +137,7 @@ final class Library {
             saved!.books = books.sorted { $0.addedAt > $1.addedAt }
             isOffline = false
             write()
+            tellWidgets()
         } catch {
             noteFailure(error)
         }
@@ -197,12 +202,11 @@ final class Library {
         write()
     }
 
-    /// One of the reader's own lines, the next one each day. Those drawn today are still remembered.
+    private var allLines: [(book: Book, line: Underline)] { books.flatMap { book in lines(in: book).map { (book: book, line: $0) } } }
+
+    /// The same as the widget shows.
     var lineOfTheDay: (book: Book, line: Underline)? {
-        let calendar = Calendar.current, today = calendar.startOfDay(for: calendar.date(byAdding: .day, value: Testing.days, to: .now) ?? .now)
-        let lines = books.flatMap { book in lines(in: book).map { (book: book, line: $0) } }.filter { ($0.line.madeAt ?? 0) < today.timeIntervalSince1970 * 1000 }
-        guard !lines.isEmpty, let day = calendar.ordinality(of: .day, in: .era, for: today) else { return nil }
-        return lines.sorted { ($0.line.madeAt ?? 0) < ($1.line.madeAt ?? 0) }[day % lines.count]
+        Glance.line(of: allLines, on: Calendar.current.date(byAdding: .day, value: Testing.days, to: .now) ?? .now) { $0.line.madeAt ?? 0 }
     }
 
     func addPaperBook(title: String, author: String) -> Book.ID {
@@ -230,7 +234,7 @@ final class Library {
         lookUps[name] = .asking
         Task {
             do {
-                let answer = try await server.lookUp((line.text, line.before, line.after), in: book, language: Bundle.main.preferredLocalizations.first ?? "en")
+                let answer = try await server.lookUp((line.text, line.before, line.after), in: book, language: "en")
                 change(line, in: book) { $0.answer = answer }
                 lookUps[name] = nil
             } catch {
@@ -339,6 +343,31 @@ final class Library {
 
     private func noteFailure(_ error: Error) {
         if error as? ServerError == .signedOut { needsLogin = true } else if !(error is CancellationError), (error as? URLError)?.code != .cancelled { isOffline = true }
+    }
+
+    // MARK: Widgets
+
+    /// Writes down what the widgets show, when it has changed. Called when the app is left, not at every page.
+    func tellWidgets() {
+        let book = current
+        let reading = book.map { Glance.Reading(id: $0.id, title: $0.title, author: $0.author, fraction: place(in: $0)?.fraction ?? 0, pages: pages(in: $0), updatedAt: $0.updatedAt) }
+        let lines = allLines.map { Glance.Line(id: $0.line.id, text: String($0.line.text.prefix(400)), book: $0.book.id, title: $0.book.title, madeAt: $0.line.madeAt ?? 0) }
+        let glance = Glance(reading: reading, lines: lines)
+        guard glance != told else { return }
+        told = glance
+        telling?.cancel()
+        let time = UIApplication.shared.beginBackgroundTask()
+        telling = Task {
+            defer { UIApplication.shared.endBackgroundTask(time) }
+            var cover: Data?
+            if let book, let image = await Covers.shared.image(of: book, from: self), image.size.height > 0 {
+                let small = await image.byPreparingThumbnail(ofSize: CGSize(width: 480 * image.size.width / image.size.height, height: 480))
+                cover = small?.jpegData(compressionQuality: 0.85)
+            }
+            if Task.isCancelled { return }
+            glance.write(cover: cover)
+            WidgetCenter.shared.reloadAllTimelines()
+        }
     }
 
     // MARK: Files

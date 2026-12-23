@@ -8,15 +8,16 @@ struct OrihonApp: App {
     var body: some Scene {
         WindowGroup {
             Group {
-                if library.isSignedIn { HomeView() } else { SignInView() }
+                if Testing.showsWidgets { WidgetSamples() } else if library.isSignedIn { HomeView() } else { SignInView() }
             }
             .font(.app(16))
             .foregroundStyle(Color.ink)
             .tint(.ink)
             .environment(library)
+            .environment(\.locale, .app)
         }
         .onChange(of: phase, initial: true) {
-            if phase == .active { Task { await library.refresh() } }
+            if phase == .active { Task { await library.refresh() } } else { library.tellWidgets() }
         }
     }
 }

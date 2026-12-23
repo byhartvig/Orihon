@@ -69,7 +69,7 @@ struct BookView: View {
         guard let place = library.place(in: book) else { return nil }
         if place.isFinished { return String(localized: "Finished") }
         guard place.fraction > 0 else { return nil }
-        guard let pages = library.pages(in: book) else { return place.fraction.formatted(.percent.precision(.fractionLength(0))) }
+        guard let pages = library.pages(in: book) else { return place.fraction.formatted(.percent.precision(.fractionLength(0)).locale(.app)) }
         return String(localized: "Page \(max(1, Int((place.fraction * Double(pages)).rounded()))) of \(pages)")
     }
 
@@ -91,15 +91,15 @@ struct BookView: View {
 
     private var facts: some View {
         VStack(spacing: 14) {
-            fact("Pages", library.pages(in: book).map { $0.formatted() })
+            fact("Pages", library.pages(in: book).map { $0.formatted(.number.locale(.app)) })
             fact("Series", book.series)
             fact("Publisher", book.publisher)
             fact("Published", book.year)
             fact("First published", book.firstPublished == book.year ? nil : book.firstPublished)
             fact("Original title", book.originalTitle)
-            fact("Language", book.language.map { Locale.current.localizedString(forIdentifier: $0)?.localizedCapitalized ?? $0 })
-            fact("Subjects", book.genres.isEmpty ? nil : book.genres.formatted(.list(type: .and)))
-            fact("File", book.isPaper ? nil : "\(book.format.uppercased()), \(book.size.formatted(.byteCount(style: .file)))")
+            fact("Language", book.language.map { Locale.app.localizedString(forIdentifier: $0)?.localizedCapitalized ?? $0 })
+            fact("Subjects", book.genres.isEmpty ? nil : book.genres.formatted(.list(type: .and).locale(.app)))
+            fact("File", book.isPaper ? nil : "\(book.format.uppercased()), \(book.size.formatted(.byteCount(style: .file).locale(.app)))")
         }
         .font(.app(15, .subheadline))
     }

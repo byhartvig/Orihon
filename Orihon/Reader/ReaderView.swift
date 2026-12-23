@@ -61,6 +61,7 @@ struct ReaderView: View {
                 } else if mode == .controls {
                     controls(space).transition(.opacity)
                 }
+                if let strip = strip(space) { thread(strip) }
             }
             .frame(width: space.size.width, height: space.size.height, alignment: .top)
             .offset(x: -space.safe.leading, y: -space.safe.top)
@@ -174,7 +175,7 @@ struct ReaderView: View {
         case .reading: return (max(0.7, 1 - (1 - pinch) * 0.6), .zero)
         case .controls:
             guard space.tableFold == nil else { return (1, .zero) }
-            let edges = edges(space), top = edges.top + 60, bottom = edges.bottom + 72
+            let edges = edges(space), top = edges.top + 60, bottom = edges.bottom + (strip(space) == nil ? 72 : 36)
             let width = space.size.width - edges.leading - edges.trailing
             // An open book stays with its middle over the bend.
             let x = isSpread(space) ? 0 : (edges.leading - edges.trailing) / 2
@@ -210,6 +211,14 @@ struct ReaderView: View {
         return .init(cards: cards, wheels: wheels, scale: max(0.1, min((cards.height - 68) / page.height, width * 0.7 / page.width)))
     }
 
+    /// A closed iPhone Duo keeps a strip free at its side, for the clock at the top and buttons below it. The rest is for the thread.
+    private func strip(_ space: Space) -> CGRect? {
+        let width = space.safe.trailing, top: CGFloat = 190, bottom = max(space.safe.bottom, 16) + 20
+        guard !isSpread(space), space.tableFold == nil, width - space.safe.leading > 40, space.size.height - top - bottom > 160 else { return nil }
+        // iOS has the middle of its clock and buttons 48 from the edge.
+        return CGRect(x: space.size.width - 78, y: top, width: 60, height: space.size.height - top - bottom)
+    }
+
     /// Standing on a table, the book is on the upper half and the controls on the lower.
     private func pageHeight(_ space: Space) -> CGFloat { space.tableFold?.minY ?? space.size.height }
 
@@ -234,9 +243,9 @@ struct ReaderView: View {
     private func foot(_ position: ReaderPage.Position) -> String {
         switch look.foot {
         case .page: "\(position.page)"
-        case .percent: position.fraction.formatted(.percent.precision(.fractionLength(0)))
+        case .percent: position.fraction.formatted(.percent.precision(.fractionLength(0)).locale(.app))
         case .chapter: String(localized: "\(max(1, position.minutesInChapter)) min left in the chapter")
-        case .book: String(localized: "\(Duration.seconds(max(1, position.minutesInBook) * 60).formatted(.units(allowed: [.hours, .minutes], width: .narrow))) left in the book")
+        case .book: String(localized: "\(Duration.seconds(max(1, position.minutesInBook) * 60).formatted(.units(allowed: [.hours, .minutes], width: .narrow).locale(.app))) left in the book")
         case .nothing: " "
         }
     }
@@ -304,7 +313,7 @@ struct ReaderView: View {
                 // Folded like a book, the slider keeps to the right page instead of crossing the bend.
                 if space.bookFold != nil { Color.clear.frame(height: 1) }
                 VStack(spacing: 0) {
-                    slider
+                    if strip(space) == nil { slider }
                     whereabouts
                 }
                 .frame(maxWidth: 520).padding(.horizontal, 12)
@@ -392,6 +401,38 @@ struct ReaderView: View {
         .tint(.ribbon)
         .accessibilityLabel("Place in the book")
         .accessibilityValue("Page \(shownPage) of \(page.position?.pages ?? 1)")
+    }
+
+    /// How far the book is read, beside the page. With the controls it is the slider too.
+    @ViewBuilder private func thread(_ strip: CGRect) -> some View {
+        if page.isOpen, let position = page.position {
+            let isSlider = mode == .controls, at = sliding ?? position.fraction
+            BookProgress(fraction: at, starts: page.starts, width: isSlider ? 8 : 3)
+                .frame(width: strip.width, height: strip.height)
+                .overlay(alignment: .top) {
+                    if isSlider {
+                        Capsule().fill(Color.raised).shadow(color: .black.opacity(0.18), radius: 4, y: 1).frame(width: 30, height: 20)
+                            .offset(y: strip.height * at - 10).transition(.scale.combined(with: .opacity))
+                    }
+                }
+                .contentShape(.rect)
+                .gesture(DragGesture(minimumDistance: 0).onChanged { sliding = min(1, max(0, $0.location.y / strip.height)) }.onEnded { _ in
+                    guard let to = sliding else { return }
+                    jump { page.seek(to) }
+                    // The thread stays where it was let go until the page has turned.
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(400))
+                        sliding = nil
+                    }
+                })
+                .accessibilityElement().accessibilityLabel("Place in the book").accessibilityValue("Page \(shownPage) of \(position.pages)")
+                .accessibilityAdjustableAction { way in jump { page.seek(min(1, max(0, position.fraction + (way == .increment ? 0.05 : -0.05)))) } }
+                // Read, the strip turns the page as the rest of it does.
+                .allowsHitTesting(isSlider)
+                .opacity(mode == .look || pinch < 1 ? 0 : 1)
+                .animation(.smooth(duration: 0.3), value: position.fraction)
+                .position(x: strip.midX, y: strip.midY)
+        }
     }
 
     @ViewBuilder private var waiting: some View {

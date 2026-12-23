@@ -1,4 +1,5 @@
-import Foundation
+import SwiftUI
+import WidgetKit
 
 /// What the test in the simulator can't wait for, or doesn't have. None of it is in the app people get.
 enum Testing {
@@ -10,9 +11,41 @@ enum Testing {
     static let days = values["ORIHON_DAYS"].flatMap(Int.init) ?? 0
     /// The picture to use instead of a camera.
     static let page = values["ORIHON_PAGE"].flatMap { URL(string: $0) }
+    /// Shows the widgets instead of the app.
+    static let showsWidgets = values["ORIHON_WIDGETS"] != nil
     #else
     static let sitting: Double? = nil
     static let days = 0
     static let page: URL? = nil
+    static let showsWidgets = false
     #endif
+}
+
+/// The widgets in the sizes they have on the Home Screen, with what the app has written down for them.
+struct WidgetSamples: View {
+    private let glance = Glance.read(), cover = Glance.cover()
+
+    var body: some View {
+        let line = Glance.line(of: glance.lines, on: Calendar.current.date(byAdding: .day, value: Testing.days, to: .now) ?? .now) { $0.madeAt }
+        ScrollView {
+            VStack(spacing: 14) {
+                HStack(spacing: 14) {
+                    sample(158, 158) { ReadingGlance(reading: glance.reading, cover: cover, family: .systemSmall) }
+                    sample(158, 158) { LineGlance(line: line, family: .systemSmall) }
+                }
+                sample(330, 158) { ReadingGlance(reading: glance.reading, cover: cover, family: .systemMedium) }
+                sample(330, 158) { LineGlance(line: line, family: .systemMedium) }
+                HStack(spacing: 14) {
+                    sample(158, 158) { ReadingGlance(reading: nil, cover: nil, family: .systemSmall) }
+                    sample(158, 158) { LineGlance(line: nil, family: .systemSmall) }
+                }
+            }
+            .padding(14).frame(maxWidth: .infinity)
+        }
+        .background(Color.table)
+    }
+
+    private func sample(_ width: CGFloat, _ height: CGFloat, @ViewBuilder _ content: () -> some View) -> some View {
+        content().padding(16).frame(width: width, height: height).background(Color.page).clipShape(.rect(cornerRadius: 24, style: .continuous))
+    }
 }

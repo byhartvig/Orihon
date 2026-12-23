@@ -8,6 +8,9 @@ struct HomeView: View {
     /// The book last looked at. It moves over to the right page when the phone is opened, and back when it is closed.
     @State private var chosen: Book.ID?
     @State private var reading: Book?
+    /// The line pressed in a widget.
+    private struct Noted: Identifiable { let book: Book; let line: Underline; var id: String { line.id } }
+    @State private var noted: Noted?
 
     var body: some View {
         // The size is read inside the safe area, so the insets are known, and used outside it.
@@ -43,6 +46,13 @@ struct HomeView: View {
         }
         .background(Color.page)
         .fullScreenCover(item: $reading) { ReaderView(book: $0) }
+        .sheet(item: $noted) { noted in
+            NoteSheet(book: noted.book, line: noted.line) {
+                self.noted = nil
+                library.removeLines([noted.line.id], in: noted.book)
+            }
+        }
+        .onOpenURL(perform: open)
     }
 
     /// Half the width of the bend, so nothing sits in it.
@@ -50,6 +60,20 @@ struct HomeView: View {
 
     /// An open phone always has a book on its right page.
     private var shown: Book? { library.book(chosen) ?? library.current ?? library.books.first }
+
+    /// From a widget. The book that is open is put away first, unless it is the one.
+    private func open(_ url: URL) {
+        guard let link = Glance.opened(url), let book = library.book(link.book) else { return }
+        let line = library.lines(in: book).first { $0.id == link.line }
+        if line == nil, reading?.id == book.id { return }
+        Task {
+            if reading != nil || noted != nil {
+                (reading, noted) = (nil, nil)
+                try? await Task.sleep(for: .milliseconds(700))
+            }
+            if let line { noted = Noted(book: book, line: line) } else { read(book) }
+        }
+    }
 
     private func read(_ book: Book) {
         Task { if await library.fetch(book) { reading = book } }
