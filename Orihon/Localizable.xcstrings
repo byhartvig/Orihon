@@ -255,7 +255,8 @@
     "Page %lld" : {},
     "Time left" : {},
     "All" : {},
-    "Words" : {}
+    "Words" : {},
+    "Picture" : {}
   },
   "version" : "1.0"
 }

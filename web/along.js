@@ -291,3 +291,12 @@ export async function noteBehind(book, a, href) {
   const all = text.join(" ");
   return all && all.length < 3000 ? { text, target: href } : null;
 }
+
+/** A picture in the text that can be shown larger, or null. `fills` when it is all there is on the page, so presses on it still turn it. */
+export function pictureAt(target) {
+  const src = target.localName === "img" ? target.currentSrc || target.src : target.localName === "image" ? target.href?.baseVal : null;
+  if (!src || !target.ownerDocument.body) return null;
+  const { width, height } = target.getBoundingClientRect(), page = target.ownerDocument.defaultView.innerHeight;
+  // A smaller one is an ornament, or a letter that isn't in the typeface.
+  return Math.min(width, height) < 64 ? null : { src: new URL(src, target.baseURI).href, alt: (target.getAttribute("alt") ?? "").trim(), fills: height > page * 0.7 };
+}

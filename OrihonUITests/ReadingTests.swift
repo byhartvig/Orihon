@@ -75,6 +75,29 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         press(app.buttons["Close the book"])
         try await Task.sleep(for: .seconds(2))
         goBack()
+        try await Task.sleep(for: .seconds(1))
+
+        // A map in another book is opened by itself, in Apple's own view of a picture.
+        press(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'The Island'")).firstMatch)
+        try await Task.sleep(for: .seconds(2))
+        press(app.buttons["Read"].firstMatch)
+        try await Task.sleep(for: .seconds(6))
+        try await picture("26c-kort-i-bogen")
+        let map = app.webViews.firstMatch.images["Map of the island"].firstMatch
+        XCTAssert(map.waitForExistence(timeout: 10), "The map is on the page")
+        if map.exists {
+            map.tap()
+            try await Task.sleep(for: .seconds(3))
+            try await picture("26d-kort-stort")
+            let done = app.buttons.matching(NSPredicate(format: "label IN {'Done', 'Close', 'Færdig', 'OK', 'Luk'} OR identifier == 'QLOverlayDoneButtonAccessibilityIdentifier'")).firstMatch
+            XCTAssert(done.waitForExistence(timeout: 5), "The map is shown by itself")
+            if done.exists { done.tap() }
+            try await Task.sleep(for: .seconds(2))
+        }
+        tap(0.5)
+        press(app.buttons["Close the book"])
+        try await Task.sleep(for: .seconds(2))
+        goBack()
         signOut()
         _ = try await call("test/forget")
     }

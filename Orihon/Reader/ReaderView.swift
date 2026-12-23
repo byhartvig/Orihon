@@ -1,3 +1,4 @@
+import QuickLook
 import SwiftUI
 
 struct ReaderView: View {
@@ -17,6 +18,8 @@ struct ReaderView: View {
     private enum Mode { case reading, controls, look }
     @State private var mode = Mode.reading
     /// How far two fingers have pressed the page together, which also shows its other looks.
+    /// The picture that is shown by itself.
+    @State private var picture: URL?
     @GestureState(resetTransaction: Transaction(animation: .smooth(duration: 0.3))) private var pinch: CGFloat = 1
     @State private var showsContents = false
     /// The words on the page, for its other looks.
@@ -176,6 +179,7 @@ struct ReaderView: View {
                 .modifier(LikePhone(system: system))
         }
         .sensoryFeedback(.impact(weight: .light), trigger: library.lines(in: book).count)
+        .quickLookPreview($picture)
     }
 
     /// The page, and what lies around it when it has been put down.
@@ -554,6 +558,7 @@ struct ReaderView: View {
             withAnimation(.easeOut(duration: 0.25)) { opened = Opened(line: line, onLeft: onLeft) }
         }
         page.onLink = { openURL($0) }
+        page.onPicture = { picture = $0 }
         page.onMove = { position in
             library.setPages(position.pages, in: book)
             Testing.note("moved to \(position.page) of \(position.pages), layout: \(position.byLayout), \(position.location), mode \(mode)")

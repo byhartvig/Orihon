@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit.UIGestureRecognizerSubclass
+import UniformTypeIdentifiers
 import WebKit
 
 /// Where the text may be on the screen. Matches `frame` in reader.js.
@@ -72,6 +73,8 @@ final class ReaderPage: NSObject {
     /// The place of the line that was pressed, and whether it is in the left half of the screen.
     @ObservationIgnored var onLine: (String, Bool) -> Void = { _, _ in }
     @ObservationIgnored var onLink: (URL) -> Void = { _ in }
+    /// A picture in the book, as a file.
+    @ObservationIgnored var onPicture: (URL) -> Void = { _ in }
     /// The guide went on to the next line or sentence on the same page.
     @ObservationIgnored var onStep: () -> Void = {}
     @ObservationIgnored var onNote: (Footnote) -> Void = { _ in }
@@ -281,6 +284,14 @@ final class ReaderPage: NSObject {
         case "script":
             struct Script: Decodable { var section, from: Int; var sentences: [ReadAloud.Sentence] }
             if let script = value(Script.self) { onScript(script.sentences, script.section, script.from) }
+        case "picture":
+            guard let data = (body["data"] as? String).flatMap({ Data(base64Encoded: $0) }), let kind = (body["kind"] as? String).flatMap({ UTType(mimeType: $0) }), kind.conforms(to: .image) else { return }
+            let name = (body["name"] as? String ?? "").replacing("/", with: "-"), folder = URL.temporaryDirectory.appending(path: "Picture")
+            // Only the one that is looked at is kept.
+            try? FileManager.default.removeItem(at: folder)
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let file = folder.appending(path: name.isEmpty ? String(localized: "Picture") : name).appendingPathExtension(for: kind)
+            if (try? data.write(to: file)) != nil { onPicture(file) }
         case "link":
             if let url = (body["href"] as? String).flatMap(URL.init), ["http", "https"].contains(url.scheme?.lowercased()) { onLink(url) }
         case "error":

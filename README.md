@@ -8,7 +8,7 @@ An e-book reader for iPhone, made for iPhone Duo. It reads the books on your own
 - Hold a word and draw over the text to underline it. Press the line to write a note, and to have it looked up if the server can: two or three sentences, each with its source.
 - Scan a book on paper: hold the phone over it and turn the pages. It takes both pages by itself, says “Next page”, notices the ones you skipped, and makes an ordinary book of it. The words are read on the phone, and only the cover is kept as a picture.
 - Pull the ribbon all the way down to read for ten minutes. It has risen again when they are over.
-- Comics (cbz), with manga read from the right.
+- Comics (cbz), with manga read from the right, and pages that are brought closer with two fingers.
 - “Your notes” gathers what you have underlined in all your books, with single words as a list of their own.
 - One of your own lines greets you on the shelf, another each day.
 - A red ring shows how far you are. Turn it to go somewhere else in the book. Closed, an iPhone Duo keeps it at its side, in line with the buttons.
@@ -19,7 +19,7 @@ An e-book reader for iPhone, made for iPhone Duo. It reads the books on your own
 - Search finds titles, and with Bogreol also words inside all your books. A press opens the book there.
 - Read aloud with the phone's own voices, also while it is locked. The sentence is followed on the page.
 - A guide lights one line, sentence or paragraph at a time.
-- Footnotes open on the page. A word can be looked up in the phone's dictionaries, and a passage translated.
+- A map or a drawing opens by itself, to be seen closer. Footnotes open on the page. A word can be looked up in the phone's dictionaries, and a passage translated.
 - Send a passage as a picture, or all your notes as text.
 - Add books from Files or another app, and change their covers and details.
 - What is left of the chapter or the book is told in your own pace.

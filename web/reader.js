@@ -5,7 +5,7 @@
 import { atLastSpread, openSpreads, readComicInfo } from "./comics.js";
 import { makeBook } from "./foliate/view.js";
 import { collapse } from "./foliate/epubcfi.js";
-import { Guide, noteBehind, sentencesOf } from "./along.js";
+import { Guide, noteBehind, pictureAt, sentencesOf } from "./along.js";
 import { findInBook, placeOf, showFound } from "./find.js";
 import { isHere, letterAt, stroke, takeSelection, wordsOf } from "./marks.js";
 import { scalable, styles } from "./styles.js";
@@ -39,6 +39,13 @@ function turn(way) {
   return way === "left" ? view.goLeft() : view.goRight();
 }
 
+/** The app shows it, where it can be brought closer. */
+async function showPicture({ src, alt }) {
+  const blob = await (await fetch(src)).blob(), reader = new FileReader();
+  reader.onload = () => post("picture", { data: reader.result.split(",")[1], kind: blob.type, name: alt.slice(0, 80) });
+  reader.readAsDataURL(blob);
+}
+
 /** Presses at the sides turn the page; in the middle they show or hide the app's controls. */
 function presses(doc) {
   // foliate turns the page after the finger, but says nothing when there is none to turn to. Asked before the page goes along.
@@ -52,6 +59,18 @@ function presses(doc) {
     if (view.isFixedLayout) turn(dx > 0 ? "left" : "right");
     else if (dx > 0 === (view.book.dir === "rtl")) post("ended");
   });
+  // One that fills the page is brought closer with two fingers, since presses on it turn the page.
+  let closer = null;
+  const apart = ({ touches: [a, b] }) => Math.hypot(a.screenX - b.screenX, a.screenY - b.screenY);
+  doc.addEventListener("touchstart", (e) => {
+    const picture = e.touches.length === 2 && !view.isFixedLayout && pictureAt(e.touches[0].target);
+    closer = picture ? { picture, from: apart(e) } : null;
+  }, { passive: true });
+  doc.addEventListener("touchmove", (e) => {
+    if (!closer || e.touches.length !== 2 || apart(e) < closer.from * 1.2) return;
+    showPicture(closer.picture);
+    closer = null;
+  }, { passive: true });
   doc.addEventListener("click", (e) => {
     if (e.defaultPrevented || e.target.closest?.("a[href], button, input, audio, video") || !doc.getSelection().isCollapsed) return;
     const frame = doc.defaultView.frameElement;
@@ -59,7 +78,9 @@ function presses(doc) {
     const [line] = renderer.getContents?.().find((c) => c.doc === doc)?.overlayer?.hitTest(e) ?? [];
     const x = ((frame ? box.left + (e.clientX * box.width) / frame.offsetWidth : e.clientX) - visualViewport.offsetLeft) / visualViewport.width;
     // After a touch, foliate settles the page in the next frame. Turning before that would be undone.
+    const picture = !view.isFixedLayout && pictureAt(e.target);
     if (line && line !== "found") post("line", { place: line, onLeft: x < 0.5 });
+    else if (picture && !picture.fills) showPicture(picture);
     else if (x < 0.25) requestAnimationFrame(() => turn("left"));
     else if (x > 0.75) requestAnimationFrame(() => turn("right"));
     else post("middle");
