@@ -109,6 +109,8 @@ struct FolderPage: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu("More", systemImage: "ellipsis") {
                         Button("Edit", systemImage: "pencil") { isEditing = true }
+                        let away = library.books(in: folder).filter { $0.isReadable && !library.onPhone.contains($0.id) }
+                        if !away.isEmpty { Button("Keep on this phone", systemImage: "arrow.down.to.line") { library.fetch(all: away) } }
                         Button("Delete", systemImage: "trash", role: .destructive) { isDeleting = true }
                     }
                 }

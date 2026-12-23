@@ -560,6 +560,7 @@ struct ReaderView: View {
             // Folding the phone moves the text around, but the reader is still at the same place.
             guard !position.byLayout else { return }
             clock.turned(to: position)
+            if position.fraction > 0.85 { library.fetchNext(after: book) }
             unsaved = position
             saving?.cancel()
             saving = Task {

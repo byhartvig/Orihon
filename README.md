@@ -23,7 +23,7 @@ An e-book reader for iPhone, made for iPhone Duo. It reads the books on your own
 - Send a passage as a picture, or all your notes as text.
 - Add books from Files or another app, and change their covers and details.
 - What is left of the chapter or the book is told in your own pace.
-- Turned past the last page, the next in the series lies ready.
+- Turned past the last page, the next in the series lies ready, also without a network. A whole collection can be kept on the phone.
 - Pages turn with a keyboard or a small remote too, and with VoiceOver.
 - Your own typeface, from a file.
 - A pdf gets the ribbon, underlining with notes, the papers and two pages side by side as well.

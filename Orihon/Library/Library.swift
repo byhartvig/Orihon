@@ -606,6 +606,17 @@ final class Library {
         }
     }
 
+    /// One after the other, as for a journey.
+    func fetch(all books: [Book]) {
+        Task { for book in books where book.isReadable && !book.isPaper { await fetch(book) } }
+    }
+
+    /// Near the end of a book the next in its series comes to the phone, so it is there also without a network. A large one waits for the reader.
+    func fetchNext(after book: Book) {
+        guard let next = next(after: book), !onPhone.contains(next.id), downloads[next.id] == nil, next.size < 30_000_000 else { return }
+        Task { await fetch(next) }
+    }
+
     func removeFile(of book: Book) {
         try? FileManager.default.removeItem(at: Self.file(of: book))
         onPhone.remove(book.id)

@@ -87,6 +87,7 @@ struct PdfReaderView: View {
         .onChange(of: paper.page) { old, page in
             guard old > 0, page > 0 else { return }
             clock.turned(to: fraction, pages: paper.count)
+            if fraction > 0.85 { library.fetchNext(after: book) }
             if abs(page - old) > 2 { hasJumped = true } else if !paper.isAtEnd { hasJumped = false }
             saving?.cancel()
             saving = Task {
