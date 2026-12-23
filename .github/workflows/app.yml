@@ -41,3 +41,11 @@ jobs:
           name: ${{ matrix.phone }}
           path: pictures/${{ matrix.phone }}
           if-no-files-found: ignore
+      # The app people get leaves out what is only for the test, and is built in another way.
+      - name: Build for the App Store
+        if: always() && matrix.phone == 'iPhone 17'
+        timeout-minutes: 12
+        run: |
+          set -o pipefail
+          xcodebuild build -project Orihon.xcodeproj -scheme Orihon -configuration Release -destination "generic/platform=iOS" -derivedDataPath release CODE_SIGNING_ALLOWED=NO 2>&1 | tee release.log | grep -E "error:|warning:|\*\* " | sort -u
+          du -sh release/Build/Products/Release-iphoneos/Orihon.app

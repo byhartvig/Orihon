@@ -47,3 +47,5 @@
 - `PageKey` is the keys of keyboards and page remotes. The web view must be first responder to get them, so `ReaderView` gives it that back when what lay over the page is gone.
 - `Quote` draws the picture of a passage. It should look like `public/quote.js` in Bogreol.
 - `OpenCurrentBook` is in both the app and the widgets, which iOS demands of a control that opens the app. `Library` tells it what to do.
+- What was underlined on a Kindle comes in as the file "My Clippings.txt", added like a book (`Clippings.swift`, in Bogreol `public/clippings.js`; change both). Its places are only words (`words:`) until the book is opened and `placesOf` in `web/find.js` finds them.
+- A name's note shows where it was met before (`metBefore`). Never show anything that comes later in the book.
