@@ -6,8 +6,8 @@ struct AddBooks: ViewModifier {
     @Environment(Library.self) private var library
     @Binding var isChoosing: Bool
 
-    /// What Bogreol can read. The system only knows some of them.
-    static let kinds: [UTType] = ["epub", "pdf", "mobi", "azw3", "fb2", "cbz"].compactMap { UTType(filenameExtension: $0) }
+    /// What Bogreol can read. The system only knows some of them. Texts are made into books there.
+    static let kinds: [UTType] = ["epub", "pdf", "mobi", "azw3", "fb2", "cbz", "txt", "md"].compactMap { UTType(filenameExtension: $0) }
 
     func body(content: Content) -> some View {
         content

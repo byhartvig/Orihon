@@ -21,6 +21,8 @@
 				<string>com.mobipocket.mobi</string>
 				<string>org.fictionbook.fb2</string>
 				<string>com.public.cbz-archive</string>
+				<string>public.plain-text</string>
+				<string>net.daringfireball.markdown</string>
 			</array>
 		</dict>
 	</array>
