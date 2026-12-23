@@ -56,7 +56,9 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         let chapter = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Rabbit-Hole'")).firstMatch
         // The list begins at the chapter one is in, and on a small sheet the first one is further up.
         try await Task.sleep(for: .seconds(1))
-        for _ in 0..<4 where !isShown(chapter) { app.collectionViews.firstMatch.swipeDown() }
+        // Behind the search field it counts as something to press, but the field is what gets the press.
+        let field = app.searchFields.firstMatch
+        for _ in 0..<4 where !isShown(chapter) || field.exists && chapter.frame.midY < field.frame.maxY { app.collectionViews.firstMatch.swipeDown(velocity: .slow) }
         press(chapter)
         XCTAssert(chapter.waitForNonExistence(timeout: 10), "The contents are put away")
         try await Task.sleep(for: .seconds(3))
@@ -276,7 +278,9 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         let chapter = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Rabbit-Hole'")).firstMatch
         // The list begins at the chapter one is in, and on a small sheet the first one is further up.
         try await Task.sleep(for: .seconds(1))
-        for _ in 0..<4 where !isShown(chapter) { app.collectionViews.firstMatch.swipeDown() }
+        // Behind the search field it counts as something to press, but the field is what gets the press.
+        let field = app.searchFields.firstMatch
+        for _ in 0..<4 where !isShown(chapter) || field.exists && chapter.frame.midY < field.frame.maxY { app.collectionViews.firstMatch.swipeDown(velocity: .slow) }
         press(chapter)
         XCTAssert(chapter.waitForNonExistence(timeout: 10), "The contents are put away")
         try await Task.sleep(for: .seconds(3))
