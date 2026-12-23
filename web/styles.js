@@ -23,6 +23,7 @@ export const styles = (faces, { size, font, bold, spaced, line, align, text, dar
   ${line ? `${PARAGRAPHS} { line-height: ${line} !important; }` : ""}
   ${align ? `${PARAGRAPHS} { text-align: ${align}${align === "start" ? "; hyphens: manual !important; -webkit-hyphens: manual" : "; hyphens: auto !important; -webkit-hyphens: auto"} !important; }` : ""}
   pre { white-space: pre-wrap !important; overflow-wrap: anywhere; }
+  ${dark ? "figure[data-at] img { filter: invert(1) hue-rotate(180deg); mix-blend-mode: screen !important; }" : ""}
   ${DIM(text)}${BILINGUAL}`,
 ];
 
