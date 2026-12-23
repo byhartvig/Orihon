@@ -21,6 +21,7 @@ struct ShelfView: View {
                     ForEach(books) { book in
                         Button { selected = book.id } label: { ShelfBook(book: book, isShown: book.id == shown) }
                             .buttonStyle(.plain)
+                            .accessibilityAddTraits(book.id == shown ? .isSelected : [])
                     }
                 }
             }
@@ -101,8 +102,6 @@ private struct ShelfBook: View {
         .background(Color.surface.opacity(isShown ? 1 : 0), in: .rect(cornerRadius: 18, style: .continuous))
         .padding(-8)
         .contentShape(.rect)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(isShown ? .isSelected : [])
     }
 }
 
@@ -117,7 +116,7 @@ private struct CurrentBook: View {
         HStack(spacing: 16) {
             Button(action: open) { Cover(book: book).frame(width: 84).ribbon(true) }.buttonStyle(.plain).accessibilityLabel(book.title)
             VStack(alignment: .leading, spacing: 4) {
-                Text(book.title).font(.book(20, .title3)).lineLimit(2)
+                Text(book.title).font(.book(20, .title3)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 Text(book.author).font(.app(14, .subheadline)).foregroundStyle(Color.quiet).lineLimit(1)
                 Spacer(minLength: 8)
                 HStack(spacing: 12) {
@@ -127,7 +126,7 @@ private struct CurrentBook: View {
             }
             Spacer(minLength: 0)
         }
-        .frame(height: 126)
+        .frame(minHeight: 126)
     }
 }
 

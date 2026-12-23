@@ -13,10 +13,11 @@ step() { echo "$(date +%T) $*"; }
 step "Starting $1"
 limit 120 xcrun simctl boot "$SIMULATOR"
 python3 -u tests/server.py > "$PICTURES/server.log" 2>&1 &
-trap 'kill %1; limit 60 xcrun simctl shutdown "$SIMULATOR"' EXIT
+# GitHub's Macs only have memory for one simulator, so this one must be gone before the next is started.
+trap 'kill %1; limit 120 xcrun simctl shutdown "$SIMULATOR"; pkill -9 -f launchd_sim; sleep 5' EXIT
 limit 300 xcrun simctl bootstatus "$SIMULATOR" | tail -1
 step "Testing"
-limit 660 xcodebuild test-without-building -test-timeouts-enabled YES -maximum-test-execution-time-allowance 540 -project Orihon.xcodeproj -scheme Orihon -destination "id=$SIMULATOR" -derivedDataPath build 2>&1 | tee "$PICTURES/test.log" | grep -E "error:|\*\* |passed|failed|^Pose"
+limit 960 xcodebuild test-without-building -test-timeouts-enabled YES -maximum-test-execution-time-allowance 900 -project Orihon.xcodeproj -scheme Orihon -destination "id=$SIMULATOR" -derivedDataPath build 2>&1 | tee "$PICTURES/test.log" | grep -E "error:|\*\* |passed|failed|^Pose"
 result=$?
 step "Done: $result"
 if [ $result != 0 ]; then

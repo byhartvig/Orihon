@@ -5,14 +5,34 @@ nonisolated final class ReadingTests: XCTestCase {
     @MainActor private lazy var app = XCUIApplication()
     private let server = URL(string: "http://localhost:8377")!
     @MainActor private var canFold = false
+    /// What the screen looked like at each failure, sent along with the next picture.
+    @MainActor private var failures: [Data] = []
+    @MainActor private var isRecording = false
 
     @MainActor override func setUp() async throws {
-        continueAfterFailure = false
+        // A run takes long, so it goes on after a failure and tells as much as it can.
+        continueAfterFailure = true
         app.launchArguments = ["-AppleLanguages", "(da)", "-AppleLocale", "da_DK"]
         _ = try await call("test/up")
         canFold = try await Fold.works()
         print("Pose can be set: \(canFold), \(Fold.angle ?? -1)")
         if canFold { try await pose(.closed) }
+    }
+
+    @MainActor override func tearDown() async throws {
+        try await picture("zz-til-sidst")
+        if testRun?.hasSucceeded == false { print(app.debugDescription) }
+    }
+
+    override func record(_ issue: XCTIssue) {
+        super.record(issue)
+        guard Thread.isMainThread else { return }
+        MainActor.assumeIsolated {
+            guard !isRecording else { return }
+            isRecording = true
+            failures.append(XCUIScreen.main.screenshot().pngRepresentation)
+            isRecording = false
+        }
     }
 
     @MainActor func testReading() async throws {
@@ -34,6 +54,7 @@ nonisolated final class ReadingTests: XCTestCase {
         let resume = app.buttons["Læs videre"].firstMatch
         XCTAssert(resume.waitForExistence(timeout: 20))
         try await Task.sleep(for: .seconds(2))
+        dismissPasswords()
         try await picture("02-bogreol")
         let dracula = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Dracula'")).firstMatch
         dracula.tap()
@@ -206,9 +227,23 @@ nonisolated final class ReadingTests: XCTestCase {
         print("Pose \(pose): \(Fold.angle ?? -1), \(XCUIDevice.shared.orientation.rawValue), \(app.exists ? app.frame : .zero)")
     }
 
+    /// iOS may offer to save the password on top of the app.
+    @MainActor private func dismissPasswords() {
+        for place in [app, XCUIApplication(bundleIdentifier: "com.apple.springboard")] {
+            let no = place.buttons.matching(NSPredicate(format: "label IN {'Not Now', 'Ikke nu'}")).firstMatch
+            if no.waitForExistence(timeout: 4) { return no.tap() }
+        }
+    }
+
     @MainActor private func picture(_ name: String) async throws {
+        try await send(XCUIScreen.main.screenshot().pngRepresentation, as: name)
+        for failure in failures { try await send(failure, as: "fejl-\(UInt64(Date.now.timeIntervalSince1970 * 1000))") }
+        failures = []
+    }
+
+    @MainActor private func send(_ picture: Data, as name: String) async throws {
         var request = URLRequest(url: server.appending(path: "test/picture/\(name).png"))
         request.httpMethod = "POST"
-        _ = try await URLSession.shared.upload(for: request, from: XCUIScreen.main.screenshot().pngRepresentation)
+        _ = try await URLSession.shared.upload(for: request, from: picture)
     }
 }
