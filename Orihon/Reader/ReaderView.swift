@@ -86,7 +86,7 @@ struct ReaderView: View {
             }
             .onChange(of: pageFrame(space, look), initial: true) { _, frame in
                 isOpenBook = frame.columns == 2
-                page.open(at: library.place(in: book), bookmarks: library.bookmarks(in: book).map(\.id), lines: library.lines(in: book).map(\.id), frame: frame, look: look, scheme: system)
+                page.open(at: library.place(in: book), bookmarks: library.bookmarks(in: book).map(\.id), lines: placed, frame: frame, look: look, scheme: system)
                 page.setFrame(frame)
             }
             .onChange(of: lookPlaces(space), initial: true) { _, places in (sheetHeight, hasSide) = (places.form == nil ? places.sheet : nil, space.hasSide) }
@@ -143,6 +143,7 @@ struct ReaderView: View {
         .accessibilityAction(.escape) { if mode == .reading { show(.controls) } else { close() } }
         .accessibilityAction(.magicTap) { if aloud.isOn { aloud.toggle() } else if page.canBeSearched { readAloud() } }
         .onChange(of: page.isOpen) {
+            page.settle(library.lines(in: book).filter { !$0.isPlaced })
             guard page.isOpen, let place = wanted else { return }
             wanted = nil
             jump { page.show(place) }
@@ -236,6 +237,8 @@ struct ReaderView: View {
 
     private var looks: some View { LookForm(look: $look, isHandsFree: $isHandsFree, tempo: $tempo, focus: hasSide ? $isFocused : nil, done: hideLooks) }
 
+    private var placed: [String] { library.lines(in: book).filter(\.isPlaced).map(\.id) }
+
     /// Nothing lies over the page.
     private var isAlone: Bool { page.isOpen && mode != .look && !showsContents && footnote == nil && opened == nil && picture == nil && !isAtEnd }
 
@@ -287,7 +290,7 @@ struct ReaderView: View {
 
     private func removeLines(_ ids: [String]) {
         library.removeLines(ids, in: book)
-        page.setLines(library.lines(in: book).map(\.id))
+        page.setLines(placed)
         if let opened, ids.contains(opened.id) { closeNote() }
     }
 
@@ -569,6 +572,10 @@ struct ReaderView: View {
         page.onLine = { place, onLeft in
             guard let line = library.lines(in: book).first(where: { $0.id == place }) else { return }
             withAnimation(.easeOut(duration: 0.25)) { opened = Opened(line: line, onLeft: onLeft) }
+        }
+        page.onSettle = {
+            library.settle($0, at: $1, chapter: $2, fraction: $3, in: book)
+            page.setLines(placed)
         }
         page.onLink = { openURL($0) }
         page.onPicture = { picture = $0 }

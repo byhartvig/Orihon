@@ -19,5 +19,10 @@ struct AddBooks: ViewModifier {
             } message: {
                 Text(verbatim: library.notAdded.map { "\($0.name): \(String(localized: $0.why))" }.joined(separator: "\n"))
             }
+            .alert("Notes from your Kindle", isPresented: Binding { library.fromKindle != nil } set: { if !$0 { library.fromKindle = nil } }, presenting: library.fromKindle) { _ in
+                Button("OK") {}
+            } message: { added, strange in
+                strange.isEmpty ? Text("New: \(added)") : Text("New: \(added). Not on the shelf: \(strange.prefix(8).formatted(.list(type: .and).locale(.app)))")
+            }
     }
 }

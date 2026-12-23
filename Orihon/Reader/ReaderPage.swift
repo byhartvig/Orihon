@@ -72,6 +72,8 @@ final class ReaderPage: NSObject {
     @ObservationIgnored var onUnderline: (Underline) -> Void = { _ in }
     /// The place of the line that was pressed, and whether it is in the left half of the screen.
     @ObservationIgnored var onLine: (String, Bool) -> Void = { _, _ in }
+    /// A passage that only had its words was found: what it was known by, its place, the chapter, and how far into the book.
+    @ObservationIgnored var onSettle: (String, String, String, Double) -> Void = { _, _, _, _ in }
     @ObservationIgnored var onLink: (URL) -> Void = { _ in }
     /// A picture in the book, as a file.
     @ObservationIgnored var onPicture: (URL) -> Void = { _ in }
@@ -84,6 +86,7 @@ final class ReaderPage: NSObject {
     /// What it calls holds on to it. Without this a book that is closed would stay in the memory.
     func letGo() {
         (onMove, onMiddle, onTurn, onJump, onEnd, onStep) = ({ _ in }, {}, {}, {}, {}, {})
+        onSettle = { _, _, _, _ in }
         (onUnderline, onLine, onLink, onPicture, onNote, onScript) = ({ _ in }, { _, _ in }, { _ in }, { _ in }, { _ in }, { _, _, _ in })
     }
 
@@ -174,6 +177,9 @@ final class ReaderPage: NSObject {
         if isOpen { run("reader.setLines(value)", lines) }
     }
 
+    /// Looks for passages that only have their words.
+    func settle(_ lines: [Underline]) { if isOpen, !lines.isEmpty { run("reader.settle(value)", lines.map { ["id": $0.id, "text": $0.text] }) } }
+
     func wake() {
         Testing.note("wake, open: \(isOpen)")
         if isOpen { run("reader.wake()") }
@@ -257,6 +263,9 @@ final class ReaderPage: NSObject {
             guard let drawn = value(Drawn.self) else { return }
             lines.append(drawn.place)
             onUnderline(Underline(place: drawn.place, text: drawn.text, before: drawn.before, after: drawn.after, chapter: drawn.chapter, fraction: drawn.fraction, madeAt: Date.now.timeIntervalSince1970 * 1000))
+        case "settled":
+            struct Settled: Decodable { var id, place, label: String; var fraction: Double }
+            if let found = value(Settled.self) { onSettle(found.id, found.place, found.label, found.fraction) }
         case "line":
             if let place = body["place"] as? String { onLine(place, body["onLeft"] as? Bool ?? true) }
         case "found":

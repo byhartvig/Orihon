@@ -6,7 +6,7 @@ import { atLastSpread, openSpreads, readComicInfo } from "./comics.js";
 import { makeBook } from "./foliate/view.js";
 import { collapse } from "./foliate/epubcfi.js";
 import { Guide, noteBehind, pictureAt, sentencesOf } from "./along.js";
-import { findInBook, placeOf, showFound } from "./find.js";
+import { findInBook, placeOf, placesOf, showFound } from "./find.js";
 import { isHere, letterAt, stroke, takeSelection, wordsOf } from "./marks.js";
 import { scalable, styles } from "./styles.js";
 
@@ -396,13 +396,17 @@ window.reader = {
     await view.goTo(target);
     showFound(view, target);
   },
+  /** Finds passages that only have their words: { id, text }. */
+  async settle(lines) {
+    for await (const { index, ...found } of placesOf(view, lines.map(({ text }) => text))) post("settled", { id: lines[index].id, ...found });
+  },
   /** The same with words the server found, which only knows about where they are. */
   async showWords(words) {
     const target = await placeOf(view, words);
     if (target) await this.show(target);
   },
   turn,
-  go: (target) => view.goTo(target),
+  go: (target) => !target.startsWith("words:") && view.goTo(target),
   seek: (fraction) => view.goToFraction(fraction),
 };
 addEventListener("unhandledrejection", (e) => failed(e.reason));

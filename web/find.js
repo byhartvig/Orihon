@@ -1,4 +1,4 @@
-/** Finding words in a book. Case, accents, the kind of quotation mark and how the lines are broken make no difference. The same file is in Bogreol, as `public/find.js`. */
+/** Finding words in a book. Case, accents, the kind of quotation mark and how the lines are broken make no difference. The same file is in the app Orihon. */
 const SAME = { "‘": "'", "’": "'", "“": '"', "”": '"', "–": "-", "—": "-" };
 const lower = (text) => {
   const small = text.toLowerCase();
@@ -73,6 +73,48 @@ export async function placeOf(view, { section, before, match, after }) {
     if (score > most) [best, most] = [f.range, score];
   }
   return best && view.getCFI(section, best);
+}
+
+const letters = (text) => bare(lower(text)).replace(/[^\p{L}\p{N}]/gu, "");
+
+/** Finds where in the book some passages are, such as those from a Kindle: { index, place, label, fraction } for each that is there. */
+export async function* placesOf(view, texts) {
+  const { sections } = view.book, shares = view.getSectionFractions(), left = new Map(texts.map((text, index) => [index, letters(text)]).filter(([, all]) => all));
+  for (const [section, { createDocument, linear }] of sections.entries()) {
+    if (!left.size) return;
+    if (!createDocument || linear === "no") continue;
+    const doc = await sections[section].createDocument(), whole = letters((doc.body ?? doc.documentElement).textContent);
+    for (const [index, all] of left) {
+      const at = whole.indexOf(all);
+      if (at < 0) continue;
+      // Another edition may have set the quotation marks or the dashes in another way, so the letters count.
+      const range = lettersIn(doc, at, at + all.length);
+      if (!range) continue;
+      left.delete(index);
+      const before = shares[section] ?? 0, share = (shares[section + 1] ?? 1) - before;
+      yield { index, place: view.getCFI(section, range), label: view.getProgressOf(section, range).tocItem?.label?.trim() ?? "", fraction: before + (at / whole.length) * share };
+    }
+  }
+}
+
+/** The words from one letter to another, when only letters and numbers are counted. */
+function lettersIn(doc, from, to) {
+  const walker = doc.createTreeWalker(doc.body ?? doc.documentElement, NodeFilter.SHOW_TEXT), range = doc.createRange();
+  let count = 0, hasStarted = false;
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const own = letters(node.data).length;
+    if (count + own > from) {
+      let at = 0;
+      for (const c of node.data) {
+        const n = letters(c).length;
+        if (n && !hasStarted && count + n > from) (range.setStart(node, at), (hasStarted = true));
+        at += c.length;
+        count += n;
+        if (n && count >= to) return (range.setEnd(node, at), range);
+      }
+    } else count += own;
+  }
+  return null;
 }
 
 /** Marks the words one went to, and lets the mark fade when the eye has found them. */

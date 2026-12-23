@@ -170,6 +170,16 @@ nonisolated struct Underline: Codable, Identifiable, Equatable, Sendable {
     }
 }
 
+/// Those from a Kindle only have their words, until the book is opened and they are found there.
+nonisolated extension Underline {
+    private static let unplaced = "words:"
+    var isPlaced: Bool { !place.hasPrefix(Self.unplaced) }
+
+    init(_ clipping: Clipping) {
+        self.init(place: Self.unplaced + clipping.text, text: clipping.text, before: "", after: "", chapter: "", fraction: Double(clipping.from) / 1e9, madeAt: Date.now.timeIntervalSince1970 * 1000, note: clipping.note)
+    }
+}
+
 /// What was found out about a passage. A sentence points to its sources, counted from 0.
 nonisolated struct Answer: Codable, Equatable, Sendable {
     struct Sentence: Codable, Equatable, Sendable { var text: String; var sources: [Int] }

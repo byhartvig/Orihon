@@ -270,6 +270,17 @@ final class Library {
         }
     }
 
+    /// One from a Kindle was found in the book, unless the same words were underlined there already.
+    func settle(_ id: String, at place: String, chapter: String, fraction: Double, in book: Book) {
+        setLines(in: book) { lines in
+            guard let index = lines.firstIndex(where: { $0.id == id }) else { return }
+            var line = lines.remove(at: index)
+            guard !lines.contains(where: { $0.id == place }) else { return }
+            (line.place, line.chapter, line.fraction) = (place, chapter, fraction)
+            lines = (lines + [line]).sorted { $0.fraction < $1.fraction }
+        }
+    }
+
     private func change(_ line: Underline, in book: Book, _ change: (inout Underline) -> Void) {
         setLines(in: book) { lines in
             if let index = lines.firstIndex(where: { $0.id == line.id }) { change(&lines[index]) }
@@ -388,8 +399,12 @@ final class Library {
                 defer { if isLent { file.stopAccessingSecurityScopedResource() } }
                 do {
                     if let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > 100_000_000 { throw ServerError.status(413) }
-                    let data = try await Task.detached { try Data(contentsOf: file, options: .mappedIfSafe) }.value
-                    try await signedIn.add(data, named: file.lastPathComponent)
+                    let isText = file.pathExtension.lowercased() == "txt"
+                    let (data, clippings) = try await Task.detached {
+                        let data = try Data(contentsOf: file, options: .mappedIfSafe)
+                        return (data, isText ? Clipping.read(String(decoding: data, as: UTF8.self)) : [])
+                    }.value
+                    if clippings.isEmpty { try await signedIn.add(data, named: file.lastPathComponent) } else { keep(clippings) }
                     // Another app's copy, made for us.
                     if file.path.contains("/Inbox/") { try? FileManager.default.removeItem(at: file) }
                 } catch {
@@ -400,6 +415,27 @@ final class Library {
             }
             if let now = adding, now.done >= now.of { adding = nil }
         }
+    }
+
+    /// What came of the notes from a Kindle: how many are new, and the books that aren't here.
+    var fromKindle: (added: Int, strange: [String])?
+
+    private func keep(_ clippings: [Clipping]) {
+        var added = 0, strange: [String] = [], known: [String: Book?] = [:], mine: [Book.ID: [Underline]] = [:]
+        for clipping in clippings {
+            let name = "\(clipping.title) \(clipping.author)", book = known[name] ?? clipping.book(among: books)
+            if known.updateValue(book, forKey: name) == nil, book == nil { strange.append(clipping.title) }
+            if let book { mine[book.id, default: []].append(Underline(clipping)) }
+        }
+        for (id, new) in mine {
+            guard let book = book(id) else { continue }
+            setLines(in: book) { lines in
+                let here = Set(lines.map(\.text)), fresh = new.filter { !here.contains($0.text) }
+                added += fresh.count
+                lines = (lines + fresh).sorted { $0.fraction < $1.fraction }
+            }
+        }
+        fromKindle = (added, strange)
     }
 
     /// Answers with what went wrong, if anything did.

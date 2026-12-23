@@ -260,7 +260,10 @@
     "Trim margins" : {},
     "Hands-free" : {},
     "Tempo" : {},
-    "The pages turn by themselves, as fast as you read." : {}
+    "The pages turn by themselves, as fast as you read." : {},
+    "Notes from your Kindle" : {},
+    "New: %lld" : {},
+    "New: %lld. Not on the shelf: %@" : {}
   },
   "version" : "1.0"
 }
