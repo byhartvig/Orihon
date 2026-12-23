@@ -4,9 +4,9 @@ struct ShelfView: View {
     enum Order: String, CaseIterable { case added, title, author }
 
     @Environment(Library.self) private var library
-    @Binding var selected: Book.ID?
     /// The book on the other page, marked here.
     let shown: Book.ID?
+    let open: (Book.ID) -> Void
     let read: (Book) -> Void
     @AppStorage("order") private var order = Order.added
     @State private var search = ""
@@ -16,10 +16,10 @@ struct ShelfView: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 48) {
-                if search.isEmpty, let current = library.current { CurrentBook(book: current, open: { selected = current.id }, read: { read(current) }) }
+                if search.isEmpty, let current = library.current { CurrentBook(book: current, open: { open(current.id) }, read: { read(current) }) }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 100, maximum: 150), spacing: 18, alignment: .top)], spacing: 24) {
                     ForEach(books) { book in
-                        Button { selected = book.id } label: { ShelfBook(book: book, isShown: book.id == shown) }
+                        Button { open(book.id) } label: { ShelfBook(book: book, isShown: book.id == shown) }
                             .buttonStyle(.plain)
                             .accessibilityAddTraits(book.id == shown ? .isSelected : [])
                     }

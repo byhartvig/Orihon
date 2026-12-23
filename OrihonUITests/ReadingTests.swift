@@ -64,6 +64,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
             try await pose(.table)
             try await picture("05b-bogreol-på-bordet")
             try await pose(.closed)
+            XCTAssert(app.staticTexts["Constable"].waitForExistence(timeout: 5), "The same book is still there when the phone is closed")
         }
         goBack()
 
@@ -71,6 +72,13 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         XCTAssert(resume.waitForExistence(timeout: 5))
         press(resume)
         let book = app.webViews.firstMatch
+        if canFold {
+            // The Mac is slow with this phone. Asking what is in the book too early can halt the test; a picture can't.
+            try await Task.sleep(for: .seconds(15))
+            try await picture("05c-bogen-åbner")
+            try await Task.sleep(for: .seconds(30))
+            try await picture("05d-bogen-åbner")
+        }
         XCTAssert(book.staticTexts.firstMatch.waitForExistence(timeout: 60))
         try await Task.sleep(for: .seconds(2))
         try await picture("06-læser")

@@ -3,7 +3,10 @@ import SwiftUI
 /// Closed, or on another iPhone: the shelf, and a book on top of it. Open: the shelf on the left page and the book on the right.
 struct HomeView: View {
     @Environment(Library.self) private var library
-    @State private var selected: Book.ID?
+    /// The book on top of the shelf, while the phone is closed.
+    @State private var opened: Book.ID?
+    /// The book last looked at. It moves over to the right page when the phone is opened, and back when it is closed.
+    @State private var chosen: Book.ID?
     @State private var reading: Book?
 
     var body: some View {
@@ -13,8 +16,8 @@ struct HomeView: View {
             let half = space.size.width / 2
             HStack(spacing: 0) {
                 NavigationStack {
-                    ShelfView(selected: $selected, shown: space.isSpread ? shown?.id : nil, read: read)
-                        .navigationDestination(item: space.isSpread ? .constant(nil) : $selected) { id in
+                    ShelfView(shown: space.isSpread ? shown?.id : nil, open: { if space.isSpread { chosen = $0 } else { opened = $0 } }, read: read)
+                        .navigationDestination(item: $opened) { id in
                             if let book = library.book(id) { BookView(book: book, read: read) }
                         }
                 }
@@ -30,6 +33,8 @@ struct HomeView: View {
                     .padding(.leading, gutter(space) * 2)
                 }
             }
+            .onChange(of: opened) { if !space.isSpread { chosen = opened } }
+            .onChange(of: space.isSpread) { opened = space.isSpread ? nil : chosen }
             .background(alignment: .trailing) {
                 if space.isSpread { Color.surface.frame(width: half).padding(.trailing, -space.safe.trailing).ignoresSafeArea() }
             }
@@ -42,7 +47,7 @@ struct HomeView: View {
     private func gutter(_ space: Space) -> CGFloat { (space.bookFold?.width ?? 0) / 2 }
 
     /// An open phone always has a book on its right page.
-    private var shown: Book? { library.book(selected) ?? library.current ?? library.books.first }
+    private var shown: Book? { library.book(chosen) ?? library.current ?? library.books.first }
 
     private func read(_ book: Book) {
         Task { if await library.fetch(book) { reading = book } }

@@ -121,7 +121,10 @@ final class ReaderPage: NSObject {
     func seek(_ fraction: Double) { run("reader.seek(value)", fraction) }
 
     private func run(_ script: String, _ value: Any) {
-        webView.callAsyncJavaScript("\(script)", arguments: ["value": value], in: nil, in: .page)
+        webView.callAsyncJavaScript(script, arguments: ["value": value], in: nil, in: .page) { [weak self] result in
+            // Without this a book that can't be opened would only go on loading.
+            if let self, !isOpen, isReady, case .failure(let error) = result { problem = error.localizedDescription }
+        }
     }
 
     private static func values(of frame: PageFrame) -> [String: Any] {
@@ -139,6 +142,7 @@ final class ReaderPage: NSObject {
         case "ready":
             guard let start, let frame else { return }
             isReady = true
+            problem = nil
             run("reader.open(value)", ["frame": Self.values(of: frame), "look": look, "location": start.place ?? "", "fraction": start.fraction, "bookmarks": bookmarks])
         case "opened":
             struct Opened: Decodable { var contents: [Chapter]; var fixed: Bool }
