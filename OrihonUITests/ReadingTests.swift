@@ -83,7 +83,9 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         try await Task.sleep(for: .seconds(2))
 
         // A pdf.
-        press(book("Walden"))
+        let walden = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Walden'")).firstMatch
+        for _ in 0..<4 where !walden.exists || !walden.isHittable { app.swipeUp() }
+        press(walden)
         try await Task.sleep(for: .seconds(2))
         press(app.buttons["Read"].firstMatch)
         try await Task.sleep(for: .seconds(6))
@@ -177,6 +179,9 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
 
     @MainActor func testReading() async throws {
         app.launch()
+        // What the test before left behind.
+        if app.buttons["Sort and more"].waitForExistence(timeout: 8) { signOut() }
+        _ = try await call("test/forget")
 
         // Signing in: first with the code a Bogreol shows on the web, then by hand with a wrong password first.
         let address = app.textFields["Server address"]
@@ -418,10 +423,10 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         XCTAssert(app.buttons["Offline"].waitForExistence(timeout: 10))
         press(app.buttons["Sort and more"])
         press(app.buttons["Your notes"])
-        XCTAssert(app.navigationBars["Your notes"].waitForExistence(timeout: 10), "What was underlined is gathered")
+        XCTAssert(app.staticTexts["Your notes"].firstMatch.waitForExistence(timeout: 10), "What was underlined is gathered")
         try await Task.sleep(for: .seconds(1))
         try await picture("14c-noter")
-        press(app.navigationBars["Your notes"].buttons["Close"])
+        press(app.buttons["Close"])
         try await Task.sleep(for: .seconds(1))
         press(resume)
         XCTAssert(book.staticTexts.firstMatch.waitForExistence(timeout: 60), "So is the book")

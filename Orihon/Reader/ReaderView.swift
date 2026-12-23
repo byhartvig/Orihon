@@ -39,6 +39,8 @@ struct ReaderView: View {
     /// The sentence that is read aloud, and when the place was last saved while the phone was locked.
     @State private var spoken: (spot: ReadAloud.Spot, sentence: ReadAloud.Sentence)?
     @State private var heardAt = Date.distantPast
+    /// It was read on while the page couldn't be turned.
+    @State private var isBehind = false
     /// What is left of ten minutes of reading, from 1 to 0. The ribbon shows it, and nothing else does.
     @State private var left = 0.0
     private static let sitting = Testing.sitting ?? 600
@@ -100,7 +102,8 @@ struct ReaderView: View {
             if phase == .active {
                 page.wake()
                 // The page stood still while the phone was locked.
-                page.follow(aloud.isOn ? spoken?.spot : nil)
+                if !aloud.isOn, isBehind, let spoken { page.go(to: spoken.sentence.place) } else { page.follow(aloud.isOn ? spoken?.spot : nil) }
+                isBehind = false
                 clock.go()
             } else {
                 save()
@@ -359,8 +362,8 @@ struct ReaderView: View {
         switch look.foot {
         case .page: "\(position.page)"
         case .percent: position.fraction.formatted(.percent.precision(.fractionLength(0)).locale(.app))
-        case .chapter: String(localized: "\(max(1, position.minutesInChapter)) min left in the chapter")
-        case .book: String(localized: "\(Duration.seconds(max(1, position.minutesInBook) * 60).formatted(.units(allowed: [.hours, .minutes], width: .narrow).locale(.app))) left in the book")
+        case .chapter: String(localized: "\(max(1, Int(clock.minutes(position.minutesInChapter).rounded()))) min left in the chapter")
+        case .book: String(localized: "\(Duration.seconds(max(1, clock.minutes(position.minutesInBook).rounded()) * 60).formatted(.units(allowed: [.hours, .minutes], width: .narrow).locale(.app))) left in the book")
         case .nothing: " "
         }
     }
@@ -579,7 +582,10 @@ struct ReaderView: View {
         if let sentence {
             Testing.note("read aloud: \(sentence.0), \(sentence.1.text.prefix(60))")
             spoken = sentence
-            if isAway { clock.heard() } else { page.follow(sentence.0) }
+            if isAway {
+                isBehind = true
+                clock.heard()
+            } else { page.follow(sentence.0) }
         } else {
             page.follow(nil)
         }

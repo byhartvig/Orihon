@@ -193,6 +193,9 @@ final class ReadAloud: NSObject {
 
     // MARK: The rest of the phone
 
+    /// What was paused by the reader stays so after a call.
+    @ObservationIgnored private var wasPlaying = false
+
     private func watch() {
         let center = NotificationCenter.default
         watching = [
@@ -200,7 +203,13 @@ final class ReadAloud: NSObject {
             center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { @Sendable [weak self] note in
                 let type = (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt).flatMap(AVAudioSession.InterruptionType.init)
                 let goesOn = (note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt).map { AVAudioSession.InterruptionOptions(rawValue: $0).contains(.shouldResume) } == true
-                Task { @MainActor in if type == .began { self?.pause() } else if goesOn { self?.play() } }
+                Task { @MainActor in
+                    guard let self else { return }
+                    if type == .began {
+                        wasPlaying = isPlaying
+                        pause()
+                    } else if goesOn, wasPlaying { play() }
+                }
             },
             // The headphones were taken out.
             center.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { @Sendable [weak self] note in

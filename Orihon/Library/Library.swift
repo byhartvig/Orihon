@@ -131,6 +131,7 @@ final class Library {
         server = nil
         saved = nil
         Keychain.clear()
+        Pace.forget()
         try? FileManager.default.removeItem(at: Self.file)
         removeFiles()
         tellWidgets()

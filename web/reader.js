@@ -136,8 +136,8 @@ function moved({ detail: { reason } }) {
     text: wordsOf(range, 400).slice(0, 140),
     page: Math.min((pages?.current ?? 0) + 1, pages?.total ?? 1),
     pages: pages?.total ?? 1,
-    minutesInChapter: Math.round(time?.section ?? 0),
-    minutesInBook: Math.round(time?.total ?? 0),
+    minutesInChapter: time?.section ?? 0,
+    minutesInBook: time?.total ?? 0,
     atEnd: view.isFixedLayout ? atLast() : !!renderer.atEnd,
     // True when only the layout changed, as when the phone is folded: the reader is still at the same place. A chapter just
     // turned to is still finding its layout, and only the last place it tells of is the right one.

@@ -356,12 +356,23 @@ final class PdfPaper {
         let places = Dictionary(grouping: lines.compactMap { PdfPlace($0.place) }.filter { $0.letters != nil }, by: \.page)
         for number in Set(places.keys).union(drawn) {
             guard let sheet = document.page(at: number - 1) as? PdfSheet else { continue }
-            sheet.lines.withLock { $0 = (places[number] ?? []).map { place in (place.text, Self.rows(place, on: sheet)) } }
+            // Found before the lock is taken, since the page may be drawn at the same time.
+            let found = (places[number] ?? []).map { place in (place: place.text, rows: Self.rows(place, on: sheet)) }
+            sheet.lines.withLock { $0 = found }
+            // PDFKit keeps what it has drawn, and draws again where something is laid on the page or taken away. This can't be seen itself.
+            for old in covers.removeValue(forKey: number) ?? [] { sheet.removeAnnotation(old) }
+            covers[number] = found.flatMap(\.rows).map { row in
+                let cover = PDFAnnotation(bounds: row.insetBy(dx: -2, dy: -3), forType: .highlight, withProperties: nil)
+                cover.color = .clear
+                sheet.addAnnotation(cover)
+                return cover
+            }
             view.annotationsChanged(on: sheet)
         }
         drawn = Set(places.keys)
     }
     @ObservationIgnored private var drawn: Set<Int> = []
+    @ObservationIgnored private var covers: [Int: [PDFAnnotation]] = [:]
 
     private static func rows(_ place: PdfPlace, on sheet: PDFPage) -> [CGRect] {
         guard let letters = place.letters, let words = sheet.selection(for: letters) else { return [] }

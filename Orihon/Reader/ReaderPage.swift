@@ -33,8 +33,9 @@ final class ReaderPage: NSObject {
         var text: String
         var page: Int
         var pages: Int
-        var minutesInChapter: Int
-        var minutesInBook: Int
+        /// For an ordinary reader. `ReadingClock` knows this one.
+        var minutesInChapter: Double
+        var minutesInBook: Double
         var atEnd: Bool
         var byLayout: Bool
     }
@@ -177,7 +178,10 @@ final class ReaderPage: NSObject {
     /// Asks for the text from this page on. It comes to `onScript`.
     func readAloud() { run("reader.readAloud()") }
     /// Goes along with what is read aloud. Nil when it is over.
-    func follow(_ spot: ReadAloud.Spot?) { if let spot { run("reader.aloud(value[0], value[1])", [spot.section, spot.index]) } else { run("reader.aloud()") } }
+    func follow(_ spot: ReadAloud.Spot?) {
+        guard isOpen else { return }
+        if let spot { run("reader.aloud(value[0], value[1])", [spot.section, spot.index]) } else { run("reader.aloud()") }
+    }
 
     /// A comic has no words.
     var canBeSearched: Bool { isOpen && book.pathExtension != "cbz" }

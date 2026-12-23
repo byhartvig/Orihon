@@ -2,7 +2,7 @@
 
 python3 tests/server.py [port]   (username "reader", password "correct horse")
 """
-import datetime, io, json, os, pathlib, random, sys, time, zipfile
+import copy, datetime, io, json, os, pathlib, random, sys, time, zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qsl, unquote, urlsplit
 
@@ -29,6 +29,8 @@ FOUND = {"books": [{"id": "alice", "more": 13, "places": [
     {"section": 3, "label": "The Rabbit Sends in a Little Bill", "before": "I almost wish I hadn’t gone down that ", "match": "rabbit-hole", "after": "—and yet—and yet—it’s rather curious, you know, this sort of life! I"}]}], "left": 0}
 SERIES = {"alice": "Adventures #1", "moby": "Adventures #2", "dracula": "Gothic #1", "frankenstein": "Gothic #2", "jekyll": "Gothic #3"}
 collections = {"gothic": {"name": "Gothic", "books": ["dracula", "frankenstein", "jekyll", "dorian"]}}
+# How it is before a test has changed anything.
+START = copy.deepcopy((progress, BOOKS, collections))
 # The code in books/code.jpg. A real one only works once; this one works for as many phones as there are tests.
 CODE = "only-for-the-test-000001"
 sittings = {}
@@ -137,8 +139,11 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/test/forget":
             uploads.clear()
             sittings.clear()
-            progress.pop("scanned", None)
-            BOOKS[:] = [b for b in BOOKS if b["id"] != "scanned"]
+            progress.clear()
+            progress.update(copy.deepcopy(START[0]))
+            BOOKS[:] = copy.deepcopy(START[1])
+            collections.clear()
+            collections.update(copy.deepcopy(START[2]))
             return self.answer({})
         if path in ("/test/down", "/test/up"):
             Handler.down = path == "/test/down"
