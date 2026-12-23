@@ -423,7 +423,6 @@ final class ReaderPage: NSObject {
             Testing.note("turned")
             if webView.scrollView.zoomScale > 1 { webView.scrollView.setZoomScale(1, animated: false) }
             onTurn()
-        case "leaf": if let way = body["way"] as? String { turnLeaf(way, isHeld: false) }
         case "leaf": if let way = body["way"] as? String { turnLeaf(way) }
         case "stepped": onStep()
         case "ended": onEnd()
