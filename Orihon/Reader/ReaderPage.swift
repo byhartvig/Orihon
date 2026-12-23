@@ -230,6 +230,9 @@ final class ReaderPage: NSObject {
             guard let opened = value(Opened.self) else { return }
             contents = opened.contents
             isFixed = opened.fixed
+            // Its pages can be brought closer with two fingers, and then be moved about.
+            webView.scrollView.isScrollEnabled = isFixed
+            webView.scrollView.bounces = false
             isOpen = true
         case "moved":
             guard let position = value(Position.self) else { return }
@@ -269,6 +272,7 @@ final class ReaderPage: NSObject {
             onMiddle()
         case "turned":
             Testing.note("turned")
+            if webView.scrollView.zoomScale > 1 { webView.scrollView.setZoomScale(1, animated: false) }
             onTurn()
         case "stepped": onStep()
         case "ended": onEnd()

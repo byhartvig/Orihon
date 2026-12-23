@@ -42,19 +42,22 @@ function turn(way) {
 /** Presses at the sides turn the page; in the middle they show or hide the app's controls. */
 function presses(doc) {
   // foliate turns the page after the finger, but says nothing when there is none to turn to. Asked before the page goes along.
+  // Pages of a fixed size it doesn't turn at all. Seen closer, the finger moves them about.
   let from = null;
-  doc.addEventListener("touchstart", (e) => (from = e.touches.length === 1 && atLast() ? e.touches[0] : null), { passive: true });
+  doc.addEventListener("touchstart", (e) => (from = e.touches.length === 1 && (view.isFixedLayout ? visualViewport.scale < 1.01 : atLast()) ? e.touches[0] : null), { passive: true });
   doc.addEventListener("touchend", (e) => {
     if (!from || !doc.getSelection().isCollapsed) return;
     const dx = e.changedTouches[0].screenX - from.screenX, dy = e.changedTouches[0].screenY - from.screenY;
-    if (Math.abs(dx) > 50 && Math.abs(dx) > 2 * Math.abs(dy) && dx > 0 === (view.book.dir === "rtl")) post("ended");
+    if (Math.abs(dx) < 50 || Math.abs(dx) < 2 * Math.abs(dy)) return;
+    if (view.isFixedLayout) turn(dx > 0 ? "left" : "right");
+    else if (dx > 0 === (view.book.dir === "rtl")) post("ended");
   });
   doc.addEventListener("click", (e) => {
     if (e.defaultPrevented || e.target.closest?.("a[href], button, input, audio, video") || !doc.getSelection().isCollapsed) return;
     const frame = doc.defaultView.frameElement;
     const box = frame?.getBoundingClientRect();
     const [line] = renderer.getContents?.().find((c) => c.doc === doc)?.overlayer?.hitTest(e) ?? [];
-    const x = (frame ? box.left + (e.clientX * box.width) / frame.offsetWidth : e.clientX) / innerWidth;
+    const x = ((frame ? box.left + (e.clientX * box.width) / frame.offsetWidth : e.clientX) - visualViewport.offsetLeft) / visualViewport.width;
     // After a touch, foliate settles the page in the next frame. Turning before that would be undone.
     if (line && line !== "found") post("line", { place: line, onLeft: x < 0.5 });
     else if (x < 0.25) requestAnimationFrame(() => turn("left"));
@@ -236,7 +239,9 @@ window.reader = {
         post("link", { href: String(e.detail.href) });
       });
       presses(document);
-      if (!view.isFixedLayout) {
+      // The words in a comic may be small. In other books it is the text that is made larger.
+      if (view.isFixedLayout) document.querySelector("meta[name=viewport]").content = "width=device-width, initial-scale=1, maximum-scale=5, viewport-fit=cover";
+      else {
         const jump = renderer.scrollToAnchor.bind(renderer);
         renderer.scrollToAnchor = (anchor, select) => {
           kept = anchor;
