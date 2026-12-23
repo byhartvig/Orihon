@@ -16,7 +16,7 @@ struct ShelfView: View {
     @State private var isSearching = false
     @State private var isSigningIn = false
     @State private var isLeaving = false
-    @State private var isUnderlining = false
+    @State private var isScanning = false
     @State private var isShowingReading = false
     @State private var isMakingFolder = false
     private struct Opened: Identifiable { let book: Book; let line: Underline; var id: String { line.id } }
@@ -54,12 +54,12 @@ struct ShelfView: View {
         .searchToolbarBehavior(.minimize)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) { menu }
-            ToolbarItem(placement: .bottomBar) { Button("From paper", systemImage: "text.viewfinder") { isUnderlining = true } }
+            ToolbarItem(placement: .bottomBar) { Button("Scan a book", systemImage: "text.viewfinder") { isScanning = true } }
             ToolbarSpacer(.flexible, placement: .bottomBar)
             DefaultToolbarItem(kind: .search, placement: .bottomBar)
         }
         .navigationBarTitleDisplayMode(.inline)
-        .fullScreenCover(isPresented: $isUnderlining) { FromPaperView() }
+        .fullScreenCover(isPresented: $isScanning) { ScanBookView() }
         .sheet(item: $opened) { opened in
             NoteSheet(book: opened.book, line: opened.line) {
                 self.opened = nil

@@ -2,7 +2,7 @@
 
 python3 tests/server.py [port]   (username "reader", password "correct horse")
 """
-import datetime, json, os, pathlib, random, sys, time
+import datetime, io, json, os, pathlib, random, sys, time, zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qsl, unquote, urlsplit
 
@@ -27,6 +27,7 @@ collections = {"gothic": {"name": "Gothic", "books": ["dracula", "frankenstein",
 # The code in books/code.jpg. A real one only works once; this one works for as many phones as there are tests.
 CODE = "only-for-the-test-000001"
 sittings = {}
+uploads = {}
 
 
 def year(wanted):
@@ -62,13 +63,14 @@ valid = {"access-2"}
 
 
 def item(i, book):
-    year, publisher, genres = FACTS[book["id"]]
+    year, publisher, genres = FACTS.get(book["id"], (None, None, []))
     file = HERE / f"{book['id']}.epub"
-    metadata = {"title": book["title"], "subtitle": None, "authorName": book["author"], "seriesName": "Alice #1" if book["id"] == "alice" else "", "publisher": publisher, "publishedYear": year, "language": "en", "description": book["description"], "genres": genres}
+    metadata = {"title": book["title"], "subtitle": None, "authorName": book["author"], "seriesName": "Alice #1" if book["id"] == "alice" else "", "publisher": publisher, "publishedYear": year, "language": "en", "description": book["description"] if book["id"] in FACTS else None, "genres": genres}
     metadata |= {"lookedUpAt": NOW, "firstPublished": year} | ({"originalTitle": {"hunger": "Sult", "dracula": "The Un-Dead"}[book["id"]]} if book["id"] in ("hunger", "dracula") else {})
     # The one without a cover shows how the app sets a title by itself.
     cover = None if book["id"] == "time" else "/cover.jpg"
-    return {"id": book["id"], "addedAt": NOW - i * DAY, "updatedAt": NOW - i * DAY, "mediaType": "book", "media": {"metadata": metadata, "coverPath": cover, "ebookFormat": "pdf" if book["id"] == "walden" else "epub", "size": file.stat().st_size if file.exists() else 412_000}}
+    added = NOW - i * DAY if book["id"] in FACTS else NOW + DAY
+    return {"id": book["id"], "addedAt": added, "updatedAt": added, "mediaType": "book", "media": {"metadata": metadata, "coverPath": cover, "ebookFormat": "pdf" if book["id"] == "walden" else "epub", "size": file.stat().st_size if file.exists() else 412_000}}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -100,12 +102,26 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/test/note":
             print("   app:", self.rfile.read(int(self.headers["content-length"])).decode(), file=sys.stderr, flush=True)
             return self.answer({})
-        # A page of a book on paper, since the simulator has no camera.
-        if path == "/test/page":
-            return self.answer((HERE / "page.jpg").read_bytes(), kind="image/jpeg")
+        # The front of a book on paper and some of its pages, since the simulator has no camera. The third is turned to too soon.
+        if path.startswith("/test/pages/"):
+            file = HERE / "scan" / (pathlib.PurePath(path).name + ".jpg")
+            return self.answer(file.read_bytes(), kind="image/jpeg") if file.exists() else self.answer({}, 404)
         # The page on the web with a code to sign in by, photographed.
         if path == "/test/code":
             return self.answer((HERE / "code.jpg").read_bytes(), kind="image/jpeg")
+        # The scanned book. Its cover is read out of it, as Bogreol does.
+        if path == "/api/bogreol/upload":
+            data, name = self.rfile.read(int(self.headers["content-length"])), dict(parse_qsl(urlsplit(self.path).query))["filename"].removesuffix(".epub")
+            title, _, author = name.partition(" - ")
+            with zipfile.ZipFile(io.BytesIO(data)) as book:
+                assert book.testzip() is None and book.namelist()[0] == "mimetype"
+                uploads["scanned.jpg"] = book.read("cover.jpg")
+            uploads["scanned.epub"] = data
+            BOOKS.append({**BOOKS[0], "id": "scanned", "title": title, "author": author})
+            pictures = pathlib.Path(os.environ.get("PICTURES", "pictures"))
+            pictures.mkdir(parents=True, exist_ok=True)
+            (pictures / "scanned.epub").write_bytes(data)
+            return self.answer({})
         body = self.body()
         parts = path.strip("/").split("/")
         # What only the tests use: the state here and playing dead.
@@ -168,7 +184,10 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith("/api/items/") and len(parts) == 3:
             return self.answer({"id": parts[2], "libraryId": "lib"})
         if path.startswith("/api/items/") and len(parts) == 4:
-            file = HERE / f"{parts[2]}.{'jpg' if parts[3] == 'cover' else 'epub'}"
+            name = f"{parts[2]}.{'jpg' if parts[3] == 'cover' else 'epub'}"
+            if name in uploads:
+                return self.answer(uploads[name], kind="image/jpeg" if parts[3] == "cover" else "application/epub+zip")
+            file = HERE / name
             if file.exists():
                 return self.answer(file.read_bytes(), kind="image/jpeg" if parts[3] == "cover" else "application/epub+zip")
         self.answer(b"Not Found", 404, "text/plain")

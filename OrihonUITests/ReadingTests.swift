@@ -30,7 +30,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
     }
 
     @MainActor func testReading() async throws {
-        app.launchEnvironment = ["ORIHON_SITTING": "40", "ORIHON_PAGE": "http://localhost:8377/test/page", "ORIHON_CODE": "http://localhost:8377/test/code", "ORIHON_NOTES": "http://localhost:8377/test/note"]
+        app.launchEnvironment = ["ORIHON_SITTING": "40", "ORIHON_PAGES": "http://localhost:8377/test/pages", "ORIHON_CODE": "http://localhost:8377/test/code", "ORIHON_NOTES": "http://localhost:8377/test/note"]
         app.launch()
 
         // Signing in: first with the code a Bogreol shows on the web, then by hand with a wrong password first.
@@ -309,33 +309,8 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         if canFold { press(ring) } else { tap(0.5) }
         XCTAssert(app.buttons["Close the book"].waitForExistence(timeout: 5))
 
-        // A book on paper: the words are found on the picture of a page, and a finger underlines them.
         press(app.buttons["Close the book"])
-        press(app.buttons["From paper"])
-        XCTAssert(app.staticTexts["Draw over the words"].waitForExistence(timeout: 60), "The words on the page are found")
-        try await picture("16-fra-papir")
-        let words = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Dagny'")).firstMatch
-        print("Read from paper: \(words.exists ? words.label : "nothing")")
-        let onPage = app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.42))
-        onPage.press(forDuration: 0.1, thenDragTo: onPage.withOffset(CGVector(dx: 90, dy: 24)), withVelocity: .slow, thenHoldForDuration: 0.1)
-        try await picture("16b-streget")
-        press(app.buttons["Save"])
-        type("Prøvesider", in: app.textFields["Title"].firstMatch)
-        try await picture("16c-hvilken-bog")
-        press(app.buttons["New book"])
-        try await Task.sleep(for: .seconds(1))
-        press(app.buttons["Close"])
-        let paper = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Prøvesider'")).firstMatch
-        XCTAssert(paper.waitForExistence(timeout: 10), "The book on paper is on the shelf")
-        // Out from under the buttons at the bottom.
-        if paper.frame.midY > app.frame.height * 0.75 { app.swipeUp(velocity: .slow) }
-        try await Task.sleep(for: .seconds(1))
-        press(paper)
-        try await Task.sleep(for: .seconds(2))
-        try await picture("16d-bog-på-papir")
-        XCTAssert(app.buttons["Underline"].exists)
-        goBack()
-        try await Task.sleep(for: .seconds(2))
+        try await scanBook()
         // The label is iOS's own, in the language of the phone.
         press(app.buttons.matching(NSPredicate(format: "label IN {'Search', 'Søg'}")).firstMatch)
         let search = app.searchFields.firstMatch
@@ -343,7 +318,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         if search.exists {
             search.typeText("drac")
             try await Task.sleep(for: .seconds(1))
-            try await picture("16e-søgning")
+            try await picture("16g-søgning")
             XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Frankenstein'")).firstMatch.exists, "Only what was searched for is left")
         }
 
@@ -396,6 +371,53 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         press(app.buttons["Sign out"])
         press(app.alerts.buttons["Sign out"])
         XCTAssert(app.textFields["Server address"].waitForExistence(timeout: 10))
+        try await Task.sleep(for: .seconds(2))
+    }
+
+    /// A book on paper is held under the camera and its pages turned. Two of them are turned too soon, and shown afterwards.
+    @MainActor private func scanBook() async throws {
+        func says(_ words: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", words)).firstMatch }
+        press(app.buttons["Scan a book"])
+        XCTAssert(says("Show the front of the book").waitForExistence(timeout: 20))
+        try await picture("16-scan-forside")
+        XCTAssert(says("Open the book").waitForExistence(timeout: 60), "The cover is found")
+        XCTAssert(says("Next page").waitForExistence(timeout: 60), "The first two pages are read")
+        try await picture("16a-næste-side")
+        XCTAssert(says("Pages are missing").waitForExistence(timeout: 60), "It tells when pages were turned too soon")
+        try await picture("16b-mangler")
+        let done = app.buttons["Done"]
+        if canFold {
+            try await pose(.open)
+            try await picture("16c-scan-åben")
+            try await pose(.closed)
+        }
+        XCTAssert(says("Next page").waitForExistence(timeout: 60), "The missing pages are read")
+        try await Task.sleep(for: .seconds(3))
+        press(done)
+        let title = app.textFields["Title"].firstMatch
+        XCTAssert(title.waitForExistence(timeout: 10))
+        try await Task.sleep(for: .seconds(2))
+        print("Read from the cover: \(title.value ?? "nothing")")
+        try await picture("16d-scannet")
+        XCTAssertFalse(says("Missing").exists, "All the pages are there")
+        // Another name than the book that is on the shelf already.
+        title.tap()
+        title.typeText(" on paper")
+        press(app.buttons["Add"])
+        let book = app.buttons.matching(NSPredicate(format: "label CONTAINS 'on paper'")).firstMatch
+        XCTAssert(book.waitForExistence(timeout: 20), "The scanned book is on the shelf")
+        guard book.exists else { return press(app.buttons["Close"]) }
+        try await Task.sleep(for: .seconds(2))
+        try await picture("16e-på-hylden")
+        press(book)
+        try await Task.sleep(for: .seconds(2))
+        press(app.buttons.matching(NSPredicate(format: "label IN {'Read', 'Start reading'}")).firstMatch)
+        try await Task.sleep(for: .seconds(8))
+        try await picture("16f-læst-fra-papir")
+        if !app.buttons["Close the book"].exists { tap(0.5) }
+        press(app.buttons["Close the book"])
+        try await Task.sleep(for: .seconds(1))
+        goBack()
         try await Task.sleep(for: .seconds(2))
     }
 

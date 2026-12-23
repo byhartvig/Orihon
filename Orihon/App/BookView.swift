@@ -5,7 +5,6 @@ struct BookView: View {
     let book: Book
     let read: (Book) -> Void
     @State private var isWhole = false
-    @State private var isUnderlining = false
     @State private var isRemoving = false
     @State private var opened: Underline?
 
@@ -18,7 +17,7 @@ struct BookView: View {
                     if let subtitle = book.subtitle { Text(subtitle).font(.book(17)).foregroundStyle(Color.quiet).lineLimit(3).padding(.top, 4) }
                     Text(book.author).font(.app(16)).foregroundStyle(Color.quiet).padding(.top, 6)
                     Group {
-                        if book.isPaper { Button("Underline") { isUnderlining = true }.buttonStyle(StrongButton()) } else if book.isReadable { ReadButton(book: book) { read(book) } } else { Text("PDFs can’t be opened here yet").foregroundStyle(Color.quiet) }
+                        if book.isReadable { ReadButton(book: book) { read(book) } } else if !book.isPaper { Text("PDFs can’t be opened here yet").foregroundStyle(Color.quiet) }
                     }
                     .padding(.top, 22)
                     if library.downloads[book.id] == .failed {
@@ -46,7 +45,6 @@ struct BookView: View {
         }
         .toolbar { ToolbarItem(placement: .topBarTrailing) { menu } }
         .navigationBarTitleDisplayMode(.inline)
-        .fullScreenCover(isPresented: $isUnderlining) { FromPaperView(start: book) }
         .sheet(item: $opened) { line in
             NoteSheet(book: book, line: line) {
                 opened = nil

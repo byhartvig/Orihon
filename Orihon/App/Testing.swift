@@ -9,8 +9,8 @@ enum Testing {
     static let sitting = values["ORIHON_SITTING"].flatMap(Double.init)
     /// How many days it is later than today.
     static let days = values["ORIHON_DAYS"].flatMap(Int.init) ?? 0
-    /// The picture to use instead of a camera.
-    static let page = values["ORIHON_PAGE"].flatMap { URL(string: $0) }
+    /// The pictures of a book, numbered from 0, to use instead of a camera.
+    static let pages = values["ORIHON_PAGES"].flatMap { URL(string: $0) }
     /// The picture of a code to sign in with, instead of a camera.
     static let code = values["ORIHON_CODE"].flatMap { URL(string: $0) }
     /// Writes what happened to the test's own server, where the pictures are sent too.
@@ -28,7 +28,7 @@ enum Testing {
     #else
     static let sitting: Double? = nil
     static let days = 0
-    static let page: URL? = nil
+    static let pages: URL? = nil
     static let code: URL? = nil
     static func note(_ text: @autoclosure () -> String) {}
     static let showsWidgets = false

@@ -336,12 +336,11 @@ final class Library {
         Glance.line(of: allLines, on: Calendar.current.date(byAdding: .day, value: Testing.days, to: .now) ?? .now) { $0.line.madeAt ?? 0 }
     }
 
-    func addPaperBook(title: String, author: String) -> Book.ID {
-        let id = "paper:\(UUID().uuidString)", now = Date.now.timeIntervalSince1970 * 1000
-        let paper = (saved?.paper ?? []) + [Book(id: id, title: title, author: author, genres: [], format: "paper", size: 0, addedAt: now, updatedAt: now, hasCover: false)]
-        saved?.paper = paper
-        write()
-        return id
+    /// Puts a book on the server, and on the shelf.
+    func add(_ file: Data, named name: String) async throws {
+        guard let server else { throw ServerError.signedOut }
+        try await server.add(file, named: name)
+        await refresh()
     }
 
     func removePaperBook(_ book: Book) {

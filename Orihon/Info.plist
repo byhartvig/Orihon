@@ -30,7 +30,7 @@
 		<true/>
 	</dict>
 	<key>NSCameraUsageDescription</key>
-	<string>Used to scan the code from your server, and to underline words in books on paper. The pictures aren’t kept.</string>
+	<string>Used to scan the code from your server, and to make books of the ones you have on paper. Only a cover is kept.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Used only when your server is on the same network.</string>
 </dict>

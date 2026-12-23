@@ -185,6 +185,16 @@ actor Server {
         return try await data(for: request)
     }
 
+    /// Puts a new book in the library. Only Bogreol can do this; another server answers 404.
+    func add(_ file: Data, named name: String) async throws {
+        var request = request("api/bogreol/upload", query: [URLQueryItem(name: "filename", value: name)])
+        request.httpMethod = "PUT"
+        request.setValue("application/epub+zip", forHTTPHeaderField: "content-type")
+        request.httpBody = file
+        request.timeoutInterval = 120
+        _ = try await data(for: request)
+    }
+
     func cover(of book: String) async throws -> Data {
         try await data(for: request("api/items/\(book)/cover", query: [URLQueryItem(name: "width", value: "600")]))
     }
