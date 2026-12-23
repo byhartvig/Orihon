@@ -47,6 +47,8 @@ final class Library {
     private var lookUps: [String: Asking] = [:]
     /// A book Siri or Spotlight was asked to open.
     var wanted: Book.ID?
+    /// The book each window is reading.
+    @ObservationIgnored var windows: [UUID: Book.ID] = [:]
     /// How many books are being added, and how many of them are there.
     private(set) var adding: (done: Int, of: Int)?
     var notAdded: [(name: String, why: LocalizedStringResource)] = []

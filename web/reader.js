@@ -101,6 +101,8 @@ function presses(doc) {
     showPicture(closer.picture).catch(() => {});
     closer = null;
   }, { passive: true });
+  // The app took the fingers for something else, and foliate would leave the page where they had moved it.
+  doc.addEventListener("touchcancel", () => requestAnimationFrame(settle));
   doc.addEventListener("click", (e) => {
     if (e.defaultPrevented || e.target.closest?.("a[href], button, input, audio, video") || !doc.getSelection().isCollapsed) return;
     const frame = doc.defaultView.frameElement;
@@ -347,7 +349,7 @@ window.reader = {
   /** The book from this page on, as sentences to read aloud. All of it, since nothing here goes on while the app is away. */
   async readAloud() {
     const mine = ++script, from = await guide.first();
-    if (!from) return;
+    if (!from) return post("script", { section: -1, sentences: [], from: 0 });
     for await (const { section, sentences } of sentencesOf(view, from.section)) {
       if (mine !== script) return;
       // An empty one means that the book is over.

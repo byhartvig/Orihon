@@ -253,7 +253,7 @@ final class ReadAloud: NSObject {
         if let end, end <= .now { return stop() }
         var next = now + 1
         // A phone that was busy may have let more than one go by.
-        while lines.indices.contains(next + 1), let clip = lines[next].sentence.clip, clip.src == lines[now].sentence.clip?.src, clip.end != nil, narrator?.isPast(clip) == true, lines[next + 1].sentence.clip?.src == clip.src { next += 1 }
+        while lines.indices.contains(next + 1), let clip = lines[next].sentence.clip, let said = lines[now].sentence.clip, clip.src == said.src, clip.end != nil, clip.begin >= (said.end ?? .infinity) - 0.01, narrator?.isPast(clip) == true, lines[next + 1].sentence.clip?.src == clip.src { next += 1 }
         let isHere = lines.indices.contains(next)
         if let lastSection, !isHere || lines[next].spot.section != lastSection { return stop() }
         guard isHere else {

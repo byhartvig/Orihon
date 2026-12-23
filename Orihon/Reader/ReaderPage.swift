@@ -124,8 +124,8 @@ final class ReaderPage: NSObject {
             if key == .controls { onMiddle() } else { turn(key.rawValue) }
         }
         let dimmer = Dimmer()
-        // Text that is rolled is also moved by two fingers.
-        dimmer.isAway = { [weak self] in self?.look["turning"] as? String == PageLook.Turning.scroll.rawValue }
+        // Text that is rolled is also moved by two fingers, and so is a page that is seen closer.
+        dimmer.isAway = { [weak self, weak webView] in self?.look["turning"] as? String == PageLook.Turning.scroll.rawValue || (webView?.scrollView.zoomScale ?? 1) > 1.01 }
         webView.addGestureRecognizer(dimmer)
         webView.navigationDelegate = self
         webView.isOpaque = false

@@ -20,6 +20,7 @@ struct HomeView: View {
     /// The book this window was opened for.
     var first: Book.ID?
     @State private var hasBegun = false
+    @State private var window = UUID()
     /// What is on top of the shelf. A book only is while the phone is closed.
     @State private var path: [Step] = []
     /// The book last looked at. It moves over to the right page when the phone is opened, and back when it is closed.
@@ -78,13 +79,15 @@ struct HomeView: View {
             }
         }
         .background(Color.page)
-        .fullScreenCover(item: $reading) { opened in if opened.book.isPdf { PdfReaderView(book: opened.book, at: opened.place) } else { ReaderView(book: opened.book, at: opened.place) } }
+        .fullScreenCover(item: $reading) { opened in if opened.book.isPdf { PdfReaderView(book: opened.book, at: opened.place) { show(nil, of: $0) } } else { ReaderView(book: opened.book, at: opened.place) { show(nil, of: $0) } } }
         .sheet(item: $noted) { noted in
             NoteSheet(book: noted.book, line: noted.line) {
                 self.noted = nil
                 library.removeLines([noted.line.id], in: noted.book)
             }
         }
+        .onChange(of: reading?.id) { library.windows[window] = reading?.id }
+        .onDisappear { library.windows[window] = nil }
         .onOpenURL(perform: open)
         .task {
             guard !hasBegun, let book = library.book(first) else { return }
@@ -93,7 +96,8 @@ struct HomeView: View {
         }
         .task { if let text = Testing.clippings { library.keep(Clipping.read(text)) } }
         .onChange(of: library.wanted, initial: true) {
-            guard let book = library.book(library.wanted) else { return }
+            // The window that has the book already is the one.
+            guard let book = library.book(library.wanted), reading?.id == book.id || !library.windows.values.contains(book.id) else { return }
             library.wanted = nil
             if reading?.id != book.id { show(nil, of: book) }
         }

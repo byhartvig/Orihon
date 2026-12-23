@@ -47,6 +47,8 @@ final class ReadingClock {
     private var sleep: Task<Void, Never>?
     private func stayAwake() {
         sleep?.cancel()
+        // The screen is the other book's.
+        guard Self.current === self else { return }
         let isReading = last != nil && !isListening
         UIApplication.shared.isIdleTimerDisabled = isReading
         guard isReading else { return }
@@ -57,8 +59,9 @@ final class ReadingClock {
     }
 
     /// Only the next page counts as read, not a jump.
-    /// Turned by themselves, the pages tell nothing about the reader.
+    /// Turned by themselves or by a voice, the pages tell nothing about the reader.
     func turned(to position: ReaderPage.Position, byHand: Bool) {
+        if isListening, isOtherRead { return fraction = position.fraction }
         let read = turned(to: position.fraction, pages: position.pages)
         pace.turned(position.minutesInBook, at: position.fraction, isRead: read && byHand)
     }
@@ -84,9 +87,15 @@ final class ReadingClock {
         return isRead
     }
 
+    /// A voice doesn't take the time from a book that is read beside it.
+    private var isOtherRead: Bool {
+        guard let current = Self.current, current !== self, let last = current.last else { return false }
+        return Date.now.timeIntervalSince(last) < Self.longest
+    }
+
     /// Listening counts too, also while the phone is locked and no pages are turned.
     func heard() {
-        guard last != nil else { return }
+        guard last != nil || isAside, !isOtherRead else { return }
         go()
         if seconds - Double(sitting?.seconds ?? 0) > 60 { send() }
     }

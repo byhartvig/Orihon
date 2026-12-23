@@ -62,8 +62,11 @@ struct ReaderView: View {
     /// How high the settings are below the looks. Nil when there is room for them beside.
     @State private var sheetHeight: CGFloat?
 
-    init(book: Book, at wanted: FoundBook.Place? = nil) {
-        self.book = book
+    /// Opens the next book in the same window.
+    private let goOn: (Book) -> Void
+
+    init(book: Book, at wanted: FoundBook.Place? = nil, goOn: @escaping (Book) -> Void) {
+        (self.book, self.goOn) = (book, goOn)
         _wanted = State(initialValue: wanted)
         _page = State(initialValue: ReaderPage(book: Library.file(of: book)))
         _clock = State(initialValue: ReadingClock(book: book.id))
@@ -184,7 +187,7 @@ struct ReaderView: View {
                 Task {
                     guard await library.fetch(next) else { return }
                     isAtEnd = false
-                    library.wanted = next.id
+                    goOn(next)
                 }
             } close: {
                 isAtEnd = false
@@ -598,7 +601,7 @@ struct ReaderView: View {
             Testing.note("moved to \(position.page) of \(position.pages), layout: \(position.byLayout), \(position.location), mode \(mode)")
             // Folding the phone moves the text around, but the reader is still at the same place.
             guard !position.byLayout else { return }
-            clock.turned(to: position, byHand: !isHandsFree)
+            clock.turned(to: position, byHand: !isHandsFree && !aloud.isPlaying)
             if position.fraction > 0.85 { library.fetchNext(after: book) }
             unsaved = position
             saving?.cancel()

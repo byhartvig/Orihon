@@ -264,15 +264,29 @@ actor Server {
             request.setValue("application/octet-stream", forHTTPHeaderField: "content-type")
             request.httpBody = file.subdata(in: file.startIndex + from..<file.startIndex + min(from + coming.part, file.count))
             request.timeoutInterval = 300
-            do { _ = try await data(for: request) } catch is URLError {
-                // A network that was gone for a moment shouldn't cost all that has been sent.
-                try await Task.sleep(for: .seconds(3))
-                _ = try await data(for: request)
-            }
+            try await sendSurely(request, of: coming.id)
         }
         var end = request("api/bogreol/parts-sent", query: [URLQueryItem(name: "id", value: coming.id)])
         end.httpMethod = "POST"
-        _ = try await data(for: end)
+        end.timeoutInterval = 300
+        try await sendSurely(end, of: coming.id)
+    }
+
+    /// A network that was gone for a moment shouldn't cost all that has been sent. When it fails again, the server needn't wait for the rest.
+    private func sendSurely(_ request: URLRequest, of upload: String) async throws {
+        do {
+            do { _ = try await data(for: request) } catch {
+                if case ServerError.status(let status) = error, status < 500 { throw error }
+                if case ServerError.signedOut = error { throw error }
+                try await Task.sleep(for: .seconds(3))
+                _ = try await data(for: request)
+            }
+        } catch {
+            var stop = self.request("api/bogreol/parts", query: [URLQueryItem(name: "id", value: upload)])
+            stop.httpMethod = "DELETE"
+            _ = try? await data(for: stop)
+            throw error
+        }
     }
 
     func cover(of book: String) async throws -> Data {

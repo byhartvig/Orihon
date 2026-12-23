@@ -352,18 +352,29 @@ export class Guide {
   }
   /** The first sentence that begins on the page: { section, index }, as in `sentencesOf`. */
   async first() {
+    // Pages that are pictures with words on them are read from the top.
+    if (this.#view.isFixedLayout) return { section: this.#view.lastLocation?.section?.current ?? 0, index: 0 };
     const { doc, index: section } = this.#content ?? {};
     if (!doc?.body) return null;
-    const shown = this.#isShown(doc), units = (await saidIn(this.#view, section, doc)).map(({ range }, index) => ({ range, index })).filter(({ range }) => [...range.getClientRects()].some(shown));
+    const shown = this.#isShown(doc), all = (await saidIn(this.#view, section, doc)).map(({ range }, index) => ({ range, index })), units = all.filter(({ range }) => [...range.getClientRects()].some(shown));
+    if (!units.length) {
+      // Nothing is said on the page, such as one with a picture. Then it is what comes after.
+      const page = this.#view.lastLocation?.range, next = page?.startContainer.ownerDocument === doc ? all.find(({ range }) => range.compareBoundaryPoints(Range.START_TO_START, page) >= 0) : all[0];
+      return next ? { section, index: next.index } : { section: section + 1, index: 0 };
+    }
     const begins = units.find(({ range }) => {
       const rect = [...range.getClientRects()].find((r) => r.width > 0 && r.height > 0);
       return rect && shown(rect);
     });
-    return { section, index: (begins ?? units[0])?.index ?? 0 };
+    return { section, index: (begins ?? units[0]).index };
   }
   /** Follows a sentence that is read aloud, to another page or chapter if it is there. `null` when the reading is over. */
   async follow(sentence) {
     this.#aloud = sentence;
+    if (this.#view.isFixedLayout) {
+      if (sentence && !this.#view.renderer.getContents().some(({ index }) => index === sentence.section)) await this.#view.goTo(sentence.section);
+      return;
+    }
     if (!sentence) return this.settle();
     // The voice turns the pages now.
     clearTimeout(this.#timer);

@@ -31,8 +31,11 @@ struct PdfReaderView: View {
     /// Words that were found in it, to begin at.
     private let wanted: FoundBook.Place?
 
-    init(book: Book, at wanted: FoundBook.Place? = nil) {
-        (self.book, self.wanted) = (book, wanted)
+    /// Opens the next book in the same window.
+    private let goOn: (Book) -> Void
+
+    init(book: Book, at wanted: FoundBook.Place? = nil, goOn: @escaping (Book) -> Void) {
+        (self.book, self.wanted, self.goOn) = (book, wanted, goOn)
         _clock = State(initialValue: ReadingClock(book: book.id))
     }
 
@@ -50,7 +53,7 @@ struct PdfReaderView: View {
                 Task {
                     guard await library.fetch(next) else { return }
                     isAtEnd = false
-                    library.wanted = next.id
+                    goOn(next)
                 }
             } close: {
                 isAtEnd = false
