@@ -38,6 +38,8 @@ enum Testing {
     static let showsWidgets = values["ORIHON_WIDGETS"] != nil
     /// Where the opening stands still, from 0 to 1.
     static let opening = values["ORIHON_OPENING"].flatMap(Double.init)
+    /// How many seconds a leaf takes to turn.
+    static let leaf = values["ORIHON_LEAF"].flatMap(Double.init)
     #else
     static let sitting: Double? = nil
     static let days = 0
@@ -50,6 +52,7 @@ enum Testing {
     static func note(_ text: @autoclosure () -> String) {}
     static let showsWidgets = false
     static let opening: Double? = nil
+    static let leaf: Double? = nil
     #endif
 }
 

@@ -431,11 +431,18 @@ final class Library {
         }
     }
 
+    /// Whether it has been said that shared pages wait for room, which needn't be told each time the app is opened.
+    @ObservationIgnored private var hasSaidFull = false
+
     /// The pages shared from Safari since last, and the one that was asked for here.
     func save(_ link: String? = nil) {
+        let asked: URL?
         if let link {
             guard let url = SavedPage.address(from: link) else { return notAdded.append((link, "That isn’t a link to a page")) }
-            guard (try? SavedPage(url: url).keep()) != nil else { return }
+            asked = try? SavedPage(url: url).keep()
+            guard asked != nil else { return }
+        } else {
+            asked = nil
         }
         guard saved != nil, !SavedPage.waiting().isEmpty else { return }
         let before = importing
@@ -449,16 +456,23 @@ final class Library {
                 if let adding { self.adding = (adding.done, adding.of + 1) } else { adding = (0, 1) }
                 defer { if let now = adding { adding = now.done + 1 >= now.of ? nil : (now.done + 1, now.of) } }
                 do { try await signedIn.save(page) } catch {
+                    // Only the one that was just asked for has somebody waiting for the answer. The others are sent the next time.
+                    let isAsked = file.lastPathComponent == asked?.lastPathComponent
                     switch error {
                     case ServerError.signedOut:
                         needsLogin = true
                         return
-                    // It is sent the next time.
-                    case is URLError where link == nil: return
-                    case ServerError.status(500...) where link == nil: continue
+                    case let error as URLError where !isAsked && error.code != .timedOut: return
+                    // The library is full, or isn't paid for. Nothing is thrown away for that.
+                    case ServerError.status(402), ServerError.status(507):
+                        if isAsked { try? FileManager.default.removeItem(at: file) }
+                        if isAsked || !hasSaidFull { notAdded.append((page.url, reason(error))) }
+                        hasSaidFull = true
+                        return
+                    case is URLError where !isAsked && !SavedPage.isOld(file), ServerError.status(500...) where !isAsked && !SavedPage.isOld(file): continue
                     // Shared twice, it is there all the same.
-                    case ServerError.status(409) where link == nil: break
-                    case ServerError.status(422): notAdded.append((page.url, "There is nothing to read on the page"))
+                    case ServerError.status(409) where !isAsked: break
+                    case ServerError.status(422): notAdded.append((page.url, "The page couldn’t be made into a book"))
                     default: notAdded.append((page.url, reason(error)))
                     }
                 }

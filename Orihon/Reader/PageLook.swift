@@ -114,7 +114,8 @@ struct PageLook: Equatable {
     enum Spacing: String, Codable { case book, tight, normal, airy }
     enum Margins: String, Codable { case narrow, normal, wide }
     enum Edges: String, Codable { case book, straight, loose }
-    enum Turning: String, Codable { case slide, instant, scroll }
+    /// `leaf` is like paper.
+    enum Turning: String, Codable { case slide, leaf, instant, scroll }
     /// What is lit while the rest of the page fades. Pressing for the next page goes to the next of them first.
     enum Guide: String, Codable, CaseIterable { case off, line, sentence, paragraph }
     /// What the foot of the page tells.

@@ -8,15 +8,20 @@ nonisolated struct SavedPage: Codable, Sendable {
 
     private static var folder: URL? { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.dk.byhartvig.orihon")?.appending(path: "pages") }
 
-    func keep() throws {
+    /// Answers with the file it waits in.
+    @discardableResult func keep() throws -> URL {
         guard let folder = Self.folder else { throw CocoaError(.fileNoSuchFile) }
         var page = self
         // The server takes no more, and does better by itself then.
         if let html, html.utf8.count > 3_000_000 { page.html = nil }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let name = String(format: "%.0f", Date.now.timeIntervalSince1970 * 1000)
-        try JSONEncoder().encode(page).write(to: folder.appending(path: "\(name)-\(UUID().uuidString).json"), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        let name = String(format: "%.0f", Date.now.timeIntervalSince1970 * 1000), file = folder.appending(path: "\(name)-\(UUID().uuidString).json")
+        try JSONEncoder().encode(page).write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        return file
     }
+
+    /// Whether it has waited for days. The name of the file tells when it was kept.
+    static func isOld(_ file: URL) -> Bool { Double(file.lastPathComponent.prefix { $0 != "-" }).map { $0 / 1000 < Date.now.timeIntervalSince1970 - 3 * 86400 } ?? true }
 
     /// The oldest first.
     static func waiting() -> [(file: URL, page: SavedPage?)] {

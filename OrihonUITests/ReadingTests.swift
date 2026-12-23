@@ -237,6 +237,74 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         try await look(at: "27d-stor-indhold")
     }
 
+    /// Pages that turn like paper, stopped on their way.
+    @MainActor func testLeaf() async throws {
+        app.launchEnvironment["ORIHON_LEAF"] = "7"
+        defer { app.launchEnvironment["ORIHON_LEAF"] = nil }
+        try await launchFresh()
+        try await signIn()
+        let resume = app.buttons["Continue"].firstMatch
+        XCTAssert(resume.waitForExistence(timeout: 20))
+        press(resume)
+        XCTAssert(app.webViews.firstMatch.waitForExistence(timeout: 60))
+        _ = app.activityIndicators.firstMatch.waitForNonExistence(timeout: 60)
+        try await Task.sleep(for: .seconds(3))
+        tap(0.5)
+        press(app.buttons["Contents"])
+        press(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Rabbit-Hole'")).firstMatch)
+        try await Task.sleep(for: .seconds(3))
+        if !app.buttons["Appearance"].exists { tap(0.5) }
+        press(app.buttons["Appearance"])
+        let look = app.staticTexts["look"].firstMatch
+        XCTAssert(look.waitForExistence(timeout: 10))
+        lift(look, -260)
+        try await Task.sleep(for: .seconds(1))
+        let turning = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Turning pages'")).firstMatch
+        for _ in 0..<4 where !turning.isHittable { app.collectionViews.firstMatch.swipeUp(velocity: .slow) }
+        press(turning)
+        press(app.buttons["Like paper"].firstMatch)
+        press(app.buttons["Done"])
+        try await Task.sleep(for: .seconds(2))
+        // One page, forwards and back.
+        let first = try await place("alice")
+        tap(0.9)
+        try await Task.sleep(for: .seconds(2))
+        try await picture("31-blad")
+        try await Task.sleep(for: .seconds(8))
+        try await picture("31a-blad-vendt")
+        let second = try await place("alice")
+        XCTAssertNotEqual(first, second, "The leaf turns the page")
+        tap(0.1)
+        try await Task.sleep(for: .seconds(4))
+        try await picture("31b-blad-tilbage")
+        try await Task.sleep(for: .seconds(7))
+        // A finger that comes most of the way turns it, and one that lets go too early doesn't.
+        app.webViews.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)).press(forDuration: 0, thenDragTo: app.webViews.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)), withVelocity: .default, thenHoldForDuration: 0)
+        try await Task.sleep(for: .seconds(10))
+        let dragged = try await place("alice")
+        XCTAssertEqual(dragged, second, "The finger turns the leaf")
+        app.webViews.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)).press(forDuration: 0, thenDragTo: app.webViews.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.62, dy: 0.5)), withVelocity: .slow, thenHoldForDuration: 1)
+        try await Task.sleep(for: .seconds(11))
+        let fallen = try await place("alice")
+        XCTAssertEqual(fallen, second, "Let go of too early, the leaf falls back")
+        guard canFold else { return }
+        // Over the fold of the open book.
+        try await pose(.open)
+        try await Task.sleep(for: .seconds(3))
+        tap(0.95)
+        try await Task.sleep(for: .seconds(3))
+        try await picture("31c-blad-åben")
+        try await Task.sleep(for: .seconds(1))
+        try await picture("31d-blad-åben")
+        try await Task.sleep(for: .seconds(7))
+        try await picture("31e-blad-åben-vendt")
+        tap(0.05)
+        try await Task.sleep(for: .seconds(4))
+        try await picture("31f-blad-åben-tilbage")
+        try await Task.sleep(for: .seconds(6))
+        try await pose(.closed)
+    }
+
     /// Two books beside each other on an open iPhone Duo.
     @MainActor func testZTwoBooks() async throws {
         guard canFold else { return }

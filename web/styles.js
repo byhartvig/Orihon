@@ -32,21 +32,27 @@ export function fitWidth(doc) {
   if (!wide.length) return;
   let before = "";
   const fit = () => {
-    const now = `${doc.body.clientWidth} ${doc.defaultView.getComputedStyle(doc.documentElement).fontSize} ${doc.fonts.status}`;
+    // All that decides how wide they are.
+    const now = [doc.body.clientWidth, doc.fonts.status, ...[doc.documentElement, ...wide.map((e) => e.querySelector("td") ?? e)].map((e) => {
+      const { fontSize, fontFamily, fontWeight, letterSpacing, wordSpacing } = doc.defaultView.getComputedStyle(e);
+      return [fontSize, fontFamily, fontWeight, letterSpacing, wordSpacing];
+    })].join();
     if (now === before) return;
     before = now;
     for (const e of wide) {
       Object.assign(e.style, { zoom: "", display: "", overflowX: "", maxWidth: "" });
-      const box = doc.defaultView.getComputedStyle(e.parentElement), room = e.parentElement.clientWidth - parseFloat(box.paddingLeft) - parseFloat(box.paddingRight);
-      // One that goes on overleaf has a part on each page.
-      const width = Math.max(0, ...[...e.getClientRects()].map((r) => r.width));
+      const box = doc.defaultView.getComputedStyle(e.parentElement), room = (e.parentElement.getClientRects()[0]?.width ?? 0) - parseFloat(box.paddingLeft) - parseFloat(box.paddingRight);
+      // One that goes on overleaf has a part on each page. A formula is as wide as the page however far it reaches.
+      const parts = e.localName === "math" ? [...e.children].map((c) => c.getBoundingClientRect()) : [];
+      const width = Math.max(parts.length ? Math.max(...parts.map((r) => r.right)) - Math.min(...parts.map((r) => r.left)) : 0, ...[...e.getClientRects()].map((r) => r.width));
       if (room < 50 || width <= room + 1) continue;
       const zoom = Math.max(0.45, room / width);
       e.style.zoom = zoom;
       if (room / width < zoom) Object.assign(e.style, { display: "block", overflowX: "auto", maxWidth: `${room / zoom}px` });
     }
   };
-  new doc.defaultView.ResizeObserver(fit).observe(doc.body);
+  const seen = new doc.defaultView.ResizeObserver(fit);
+  for (const e of [doc.body, ...wide]) seen.observe(e);
   doc.fonts.addEventListener("loadingdone", fit);
 }
 

@@ -41,8 +41,14 @@ function turn(way) {
   if (isForward && atLast()) return post("ended");
   post("turned");
   touching.clear();
+  // The app takes a picture of the page first, and then asks for the next.
+  if (isPaper()) return post("leaf", { way });
   return way === "left" ? view.goLeft() : view.goRight();
 }
+
+/** Whether the pages turn like paper. The app draws that. */
+let likePaper = false;
+const isPaper = () => likePaper && !view.isFixedLayout;
 
 /** The app shows it, where it can be brought closer. */
 async function showPicture({ src, alt }) {
@@ -74,6 +80,12 @@ const fingers = (doc, e) => (touching.set(doc, e.touches.length), [...touching.v
 
 /** Presses at the sides turn the page; in the middle they show or hide the app's controls. */
 function presses(doc) {
+  // foliate would move the page along with the finger. The app does that with the leaf.
+  doc.addEventListener("touchmove", (e) => {
+    if (!isPaper() || e.touches.length > 1 || !doc.getSelection().isCollapsed) return;
+    e.stopImmediatePropagation();
+    if (e.cancelable) e.preventDefault();
+  }, { capture: true, passive: false });
   // foliate turns the page after the finger, but says nothing when there is none to turn to. Asked before the page goes along.
   // Pages of a fixed size it doesn't turn at all. Seen closer, the finger moves them about.
   const isWhole = () => visualViewport.scale < 1.01;
@@ -347,6 +359,17 @@ window.reader = {
     renderer.toggleAttribute("animated", look.turning === "slide" && !matchMedia("(prefers-reduced-motion: reduce)").matches);
     renderer.setStyles(styles(`${FACES}\n${ownFaces(look.own)}`, look));
     guide.set(look.guide ?? "off");
+    likePaper = look.turning === "leaf";
+  },
+  /** Turns the page at once, under the leaf the app draws. Answers whether there was one to turn to. */
+  async leaf(way) {
+    if (!renderer || ((way === "right") === (view.book.dir !== "rtl") && atLast())) return false;
+    const before = `${renderer.containerPosition} ${chapter}`;
+    touching.clear();
+    // foliate waits a little after the page has come, to turn only one at a time.
+    const isThere = new Promise((done) => renderer.addEventListener("relocate", done, { once: true }));
+    await Promise.race([isThere, way === "left" ? view.goLeft() : view.goRight()]);
+    return before !== `${renderer.containerPosition} ${chapter}`;
   },
   /** The pages turn by themselves. `pace` is how many times longer than foliate's guess the reader takes, and nothing stops it. */
   handsFree: (pace) => guide?.handsFree(pace ? { pace, turn: () => (atLast() ? guide.step(1) : turn("next")) } : null),

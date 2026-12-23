@@ -27,6 +27,7 @@
 - `ReadingClock` measures how long is read: a page left lying counts for four minutes at most. The sittings wait in `Library` until the server has them. The numbers are only shown in `ReadingView`, never while one reads.
 - `web/find.js` (search in a book), `web/along.js` (sentences, the guide and footnotes), `web/marks.js` (bookmarks and lines), `web/bilingual.js` (the translation under each paragraph), `web/styles.js` (how the text is set) and `web/comics.js` (what a comic tells of itself) are also in Bogreol, in `public/`; change both. Only the path to foliate in `marks.js` and `comics.js` differs.
 - `ReadAloud` reads with the phone's own voices, one sentence at a time, so that the page can follow. The page tells of all the sentences to come at once, so the voice goes on when the phone is locked.
+- Pages that turn like paper (`Leaf.swift`) are two pictures of the web view, before and after, turned over the book, which has already gone on underneath. `LeafDrag` follows the finger, since the web page loses it when a chapter changes under it.
 - The guide lets the rest of the page fade, with the CSS Custom Highlight API. Nothing in the book is changed, or its CFIs would point elsewhere.
 - The book is set again while a chapter's typeface arrives. Only the last place told of is the right one (`arrived` in `web/reader.js`).
 - `saved?.x = (saved?.x ?? []) + …` in `Library` stops the app: Swift has begun to change `saved` when it reads it again. Work the new value out on its own line first.

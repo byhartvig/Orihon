@@ -263,6 +263,7 @@ struct ReaderView: View {
                 .opacity(page.isOpen ? 1 : 0)
                 .animation(.easeOut(duration: 0.2), value: page.isOpen)
             feet(space)
+            if let leaf = page.leaf { LeafView(leaf: leaf, print: print, isSpread: isSpread(space)).frame(width: space.size.width, height: space.size.height).allowsHitTesting(false) }
             if mode == .controls, space.tableFold == nil {
                 Color.clear.contentShape(.rect).onTapGesture { show(.reading) }
                     .accessibilityElement().accessibilityLabel("Continue").accessibilityAddTraits(.isButton).accessibilityAction { show(.reading) }

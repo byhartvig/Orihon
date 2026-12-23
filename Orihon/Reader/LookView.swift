@@ -139,6 +139,7 @@ struct LookForm: View {
                     }
                     Picker("Turning pages", selection: $look.turning) {
                         Text("Slide").tag(PageLook.Turning.slide)
+                        Text("Like paper").tag(PageLook.Turning.leaf)
                         Text("At once").tag(PageLook.Turning.instant)
                         Text("Scroll").tag(PageLook.Turning.scroll)
                     }

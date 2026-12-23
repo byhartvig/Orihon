@@ -30,6 +30,7 @@ An e-book reader for iPhone, made for iPhone Duo. It reads the books on your own
 - Two fingers moved up or down the page make the screen lighter or darker.
 - What is left of the chapter or the book is told in your own pace.
 - Turned past the last page, the next in the series lies ready, also without a network. A whole collection can be kept on the phone.
+- Pages can turn like paper: the leaf follows your finger, and on an open iPhone Duo it goes over the fold.
 - Pages turn with a keyboard or a small remote too, and with VoiceOver.
 - Your own typeface, from a file.
 - A pdf gets the ribbon, underlining with notes, the papers and two pages side by side as well, and its empty margins can be trimmed.

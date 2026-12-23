@@ -277,7 +277,9 @@
     "There is nothing to read on the page" : {},
     "Open on the web" : {},
     "Next article" : {},
-    "Delete the article" : {}
+    "Delete the article" : {},
+    "Like paper" : {},
+    "The page couldn’t be made into a book" : {}
   },
   "version" : "1.0"
 }

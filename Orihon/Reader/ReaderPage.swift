@@ -65,6 +65,8 @@ final class ReaderPage: NSObject {
     /// The book decides its own pages, so size and typeface can't be changed.
     private(set) var isFixed = false
     private(set) var problem: String?
+    /// The page that is being turned like paper.
+    private(set) var leaf: Leaf?
     /// What the book itself says it is in.
     private(set) var language = ""
 
@@ -127,6 +129,15 @@ final class ReaderPage: NSObject {
         // Text that is rolled is also moved by two fingers, and so is a page that is seen closer.
         dimmer.isAway = { [weak self, weak webView] in self?.look["turning"] as? String == PageLook.Turning.scroll.rawValue || (webView?.scrollView.zoomScale ?? 1) > 1.01 }
         webView.addGestureRecognizer(dimmer)
+        let drag = LeafDrag()
+        drag.isOn = { [weak self] in self.map { $0.isOpen && $0.isPaper } ?? false }
+        drag.onHold = { [weak self] way in
+            self?.onTurn()
+            self?.turnLeaf(way, Grip())
+        }
+        drag.onMove = { [weak self] in self?.moveLeaf(to: $0) }
+        drag.onRelease = { [weak self] in self?.releaseLeaf(goes: $0) }
+        webView.addGestureRecognizer(drag)
         webView.navigationDelegate = self
         webView.isOpaque = false
         webView.backgroundColor = .clear
@@ -279,6 +290,67 @@ final class ReaderPage: NSObject {
         ["top": frame.top, "bottom": frame.bottom, "left": frame.left, "right": frame.right, "columns": frame.columns, "gap": frame.gap]
     }
 
+    // MARK: Pages that turn like paper
+
+    private var isPaper: Bool { !isFixed && look["turning"] as? String == PageLook.Turning.leaf.rawValue }
+
+    /// The finger that holds the leaf: how far over it has come, and whether it went on when it was let go.
+    private struct Grip { var at = 0.0, goes: Bool? }
+    @ObservationIgnored private var grip: Grip?
+
+    /// `way` is the side of the page that is turned.
+    private func turnLeaf(_ way: String, _ grip: Grip? = nil) {
+        // Turned again before the last leaf has come down, they go as fast as one presses.
+        guard leaf == nil, !UIAccessibility.isReduceMotionEnabled, !UIAccessibility.isVoiceOverRunning else {
+            (leaf, self.grip) = (nil, nil)
+            return run("reader.leaf(value)", way)
+        }
+        self.grip = grip
+        Task {
+            guard let old = try? await webView.takeSnapshot(configuration: nil) else { return run("reader.leaf(value)", way) }
+            let mine = Leaf(old: old, toLeft: way == "right")
+            leaf = mine
+            guard await turnUnderLeaf(way), let new = try? await webView.takeSnapshot(configuration: nil) else {
+                if leaf === mine { leaf = nil }
+                return
+            }
+            guard leaf === mine else { return }
+            mine.new = new
+            if let grip = self.grip, grip.goes == nil { withAnimation(.smooth(duration: 0.15)) { mine.progress = grip.at } } else { finish(mine, goes: self.grip?.goes ?? true) }
+        }
+    }
+
+    private func turnUnderLeaf(_ way: String) async -> Bool {
+        await withCheckedContinuation { answer in
+            webView.callAsyncJavaScript("return await reader.leaf(value)", arguments: ["value": way], in: nil, in: .page) { answer.resume(returning: (try? $0.get()) as? Bool ?? false) }
+        }
+    }
+
+    private func moveLeaf(to place: Double) {
+        guard grip != nil else { return }
+        grip?.at = place
+        if leaf?.new != nil { leaf?.progress = place }
+    }
+
+    private func releaseLeaf(goes: Bool) {
+        guard grip != nil else { return }
+        grip?.goes = goes
+        if let leaf, leaf.new != nil { finish(leaf, goes: goes) }
+    }
+
+    private func finish(_ mine: Leaf, goes: Bool) {
+        grip = nil
+        withAnimation(.smooth(duration: Testing.leaf ?? 0.6)) { mine.progress = goes ? 1 : 0 } completion: {
+            guard self.leaf === mine else { return }
+            guard !goes else { return self.leaf = nil }
+            // Let go of too early, it falls back to the page one was on.
+            Task {
+                _ = await self.turnUnderLeaf(mine.toLeft ? "left" : "right")
+                if self.leaf === mine { self.leaf = nil }
+            }
+        }
+    }
+
     // MARK: What the page says
 
     fileprivate func received(_ body: Any) {
@@ -351,6 +423,8 @@ final class ReaderPage: NSObject {
             Testing.note("turned")
             if webView.scrollView.zoomScale > 1 { webView.scrollView.setZoomScale(1, animated: false) }
             onTurn()
+        case "leaf": if let way = body["way"] as? String { turnLeaf(way, isHeld: false) }
+        case "leaf": if let way = body["way"] as? String { turnLeaf(way) }
         case "stepped": onStep()
         case "ended": onEnd()
         case "jumped": onJump()
