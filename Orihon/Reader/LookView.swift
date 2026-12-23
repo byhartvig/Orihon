@@ -54,7 +54,7 @@ struct LookView: View {
                         Text(theme.name).font(.app(13, .footnote)).fontWeight(isChosen ? .semibold : .regular).foregroundStyle(isChosen ? Color.ink : Color.quiet)
                     }
                 }
-                .buttonStyle(.plain).accessibilityAddTraits(isChosen ? .isSelected : [])
+                .buttonStyle(.plain).accessibilityLabel(theme.name).accessibilityAddTraits(isChosen ? .isSelected : [])
             }
         }
     }
