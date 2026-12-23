@@ -233,9 +233,9 @@ private struct ScanDone: View {
                         } label: { front }
                             .buttonStyle(CoverButton()).accessibilityLabel(desk.cover == nil ? "Scan the cover" : "Scan the cover again")
                         VStack(spacing: 0) {
-                            TextField("Title", text: $desk.title, axis: .vertical).font(.book(20)).lineLimit(3).frame(minHeight: 48)
+                            TextField("Title", text: $desk.title, axis: .vertical).accessibilityLabel("Title").accessibilityIdentifier("scanned title").font(.book(20)).lineLimit(3).frame(minHeight: 48)
                             Divider()
-                            TextField("Author", text: $desk.author).textInputAutocapitalization(.words).frame(minHeight: 48)
+                            TextField("Author", text: $desk.author).accessibilityLabel("Author").textInputAutocapitalization(.words).frame(minHeight: 48)
                         }
                     }
                 }

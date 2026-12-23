@@ -949,13 +949,8 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         XCTAssert(says("Next page").waitForExistence(timeout: 60), "The missing pages are read")
         try await Task.sleep(for: .seconds(3))
         press(done)
-        let title = app.textFields["Title"].firstMatch
-        if !title.waitForExistence(timeout: 10) {
-            // A slow Mac may lose a press.
-            print("Pressed Done again")
-            try await picture("16c-trykket")
-            press(done)
-        }
+        // A field with several lines isn't always a text field to the test.
+        let title = app.descendants(matching: .any).matching(identifier: "scanned title").firstMatch
         guard title.waitForExistence(timeout: 10) else {
             XCTFail("The scanned book is shown before it is added")
             return press(app.buttons["Close"])
