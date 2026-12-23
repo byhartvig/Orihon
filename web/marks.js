@@ -25,6 +25,26 @@ export function isHere(view, place) {
   return !!rect && Math.floor(rect.left / renderer.size) + 1 === renderer.page;
 }
 
+/**
+ * The letter at a saved place. The place itself may be the space where one page ends, or the point before a paragraph, while the
+ * letter after it is on the page that was left.
+ */
+export function letterAt(place) {
+  if (!place?.collapsed) return place;
+  const { startContainer: at, startOffset } = place, isText = at.nodeType === Node.TEXT_NODE;
+  const next = isText ? at : at.childNodes?.[startOffset];
+  if (!next) return place;
+  const walker = next.ownerDocument.createTreeWalker(next.ownerDocument.body ?? next.getRootNode(), NodeFilter.SHOW_TEXT);
+  walker.currentNode = next;
+  let node = next.nodeType === Node.TEXT_NODE ? next : walker.nextNode(), from = isText ? startOffset : 0, to = -1;
+  for (; node && (to = node.data.slice(from).search(/\S/)) < 0; node = walker.nextNode()) from = 0;
+  if (!node) return place;
+  const letter = place.cloneRange();
+  letter.setStart(node, from + to);
+  letter.setEnd(node, from + to + 1);
+  return letter;
+}
+
 /** The words of a range as one line of text, with room between two paragraphs. */
 export function wordsOf(range, most = Infinity) {
   const root = range?.commonAncestorContainer;

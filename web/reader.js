@@ -6,7 +6,7 @@ import { makeBook } from "./foliate/view.js";
 import { collapse } from "./foliate/epubcfi.js";
 import { Guide, noteBehind, sentencesOf } from "./along.js";
 import { findInBook, placeOf, showFound } from "./find.js";
-import { isHere, stroke, takeSelection, wordsOf } from "./marks.js";
+import { isHere, letterAt, stroke, takeSelection, wordsOf } from "./marks.js";
 import { scalable, styles } from "./styles.js";
 
 const mount = document.getElementById("book");
@@ -256,7 +256,7 @@ window.reader = {
   async resume(place, fraction) {
     try {
       const found = place ? view.resolveNavigation(place) : null;
-      if (found && found.index >= 0) return void (await renderer.goTo(found));
+      if (found && found.index >= 0) return void (await renderer.goTo({ ...found, anchor: (doc) => letterAt(found.anchor(doc)) }));
     } catch (e) {
       console.warn("Unknown place", place, e);
     }

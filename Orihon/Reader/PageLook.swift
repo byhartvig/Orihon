@@ -81,7 +81,7 @@ enum Typeface: String, Codable, CaseIterable {
         case .grotesk: .custom("SchibstedGrotesk-Regular", fixedSize: size)
         case .system: .system(size: size)
         case .atkinson: .custom("AtkinsonHyperlegibleNext-Regular", fixedSize: size)
-        case .own: Font(uiFont(size, isBold: false))
+        case .own: Font(uiFont(size, isBold: false) as CTFont)
         }
     }
 }

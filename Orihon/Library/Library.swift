@@ -53,6 +53,8 @@ final class Library {
     /// Why a collection couldn't be changed.
     var folderProblem: LocalizedStringResource?
     private(set) var isRefreshing = false
+    /// Something changed while the list was being fetched, so it may already be out of date.
+    @ObservationIgnored private var refreshesAgain = false
     /// The last attempt to reach the server failed.
     private(set) var isOffline = false
     /// The server no longer accepts the login. The books on the phone can still be read.
@@ -138,9 +140,16 @@ final class Library {
     // MARK: Books and places
 
     func refresh() async {
-        guard let server, !isRefreshing else { return }
+        guard let server else { return }
+        guard !isRefreshing else { return refreshesAgain = true }
         isRefreshing = true
-        defer { isRefreshing = false }
+        defer {
+            isRefreshing = false
+            if refreshesAgain {
+                refreshesAgain = false
+                Task { await refresh() }
+            }
+        }
         do {
             let progress = try await server.progress()
             guard saved != nil else { return }
@@ -405,6 +414,7 @@ final class Library {
             saved?.lines?[book.id] = nil
             saved?.bookmarks[book.id] = nil
             saved?.places[book.id] = nil
+            saved?.unsent.remove(book.id)
             write()
             await refresh()
             return nil
@@ -549,6 +559,7 @@ final class Library {
         let now = books.filter(\.isReadable)
         guard now != indexed else { return }
         indexed = now
+        Shortcuts.updateAppShortcutParameters()
         Task {
             let index = CSSearchableIndex.default()
             try? await index.deleteAllSearchableItems()

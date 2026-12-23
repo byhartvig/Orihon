@@ -48,7 +48,7 @@ struct PdfReaderView: View {
             paper.onTap = { withAnimation(.smooth(duration: 0.3)) { showsControls.toggle() } }
             let place = library.place(in: book)
             paper.open(Library.file(of: book), at: place?.place.flatMap(Int.init), or: place?.fraction ?? 0)
-            library.setPages(paper.count, in: book)
+            if paper.count > 0 { library.setPages(paper.count, in: book) }
         }
         .onChange(of: paper.page) { old, page in
             guard old > 0, page > 0 else { return }
@@ -77,9 +77,10 @@ struct PdfReaderView: View {
     private var ring: some View {
         let shown = sliding.map { min(paper.count, max(1, Int(($0 * Double(paper.count)).rounded()))) } ?? paper.page
         return Dial(fraction: sliding ?? fraction, page: shown, pages: paper.count, anchor: .bottomTrailing) { withAnimation { showsControls = false } } turn: { sliding = $0 } release: {
-            guard sliding != nil else { return }
+            // VoiceOver turns and lets go at once, before `shown` is worked out again.
+            guard let to = sliding else { return }
             hasJumped = true
-            paper.go(to: shown)
+            paper.go(to: Int((to * Double(paper.count)).rounded()))
             sliding = nil
         }
     }
@@ -173,7 +174,7 @@ final class PdfPaper {
         return (0..<outline.numberOfChildren).flatMap { index -> [(String, Int, Int)] in
             guard let child = outline.child(at: index) else { return [] }
             let below = lines(child, depth + 1, document)
-            guard let label = child.label?.trimmingCharacters(in: .whitespacesAndNewlines), !label.isEmpty, let page = child.destination?.page else { return below }
+            guard let label = child.label?.trimmingCharacters(in: .whitespacesAndNewlines), !label.isEmpty, let page = (child.destination ?? (child.action as? PDFActionGoTo)?.destination)?.page else { return below }
             return [(label, document.index(for: page) + 1, depth)] + below
         }
     }
