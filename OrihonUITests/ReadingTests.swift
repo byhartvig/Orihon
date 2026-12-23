@@ -10,8 +10,8 @@ nonisolated final class ReadingTests: XCTestCase {
         continueAfterFailure = false
         app.launchArguments = ["-AppleLanguages", "(da)", "-AppleLocale", "da_DK"]
         _ = try await call("test/up")
-        canFold = canBeFolded()
-        print("Pose can be set: \(canFold)")
+        canFold = try await Fold.works()
+        print("Pose can be set: \(canFold), \(Fold.angle ?? -1)")
         if canFold { try await pose(.closed) }
     }
 
@@ -191,34 +191,19 @@ nonisolated final class ReadingTests: XCTestCase {
         return all?[book]?["ebookLocation"] as? String ?? ""
     }
 
-    /// Some simulators have a hinge that a test can't move. The rest of the test still runs on those.
-    @MainActor private func canBeFolded() -> Bool {
-        guard let hinge = XCUIDevice.shared.hinge else { return false }
-        var moved = true
-        let options = XCTExpectedFailure.Options()
-        options.isStrict = false
-        options.issueMatcher = { issue in
-            guard issue.compactDescription.contains("hinge") else { return false }
-            moved = false
-            return true
-        }
-        XCTExpectFailure("This hinge can't be moved", options: options) { hinge.angle = 0 }
-        return moved
-    }
-
     private enum Pose { case closed, open, half, table }
 
     /// Open is held sideways, as a book. On a table the phone is half folded too, but turned, so the fold lies across.
     @MainActor private func pose(_ pose: Pose) async throws {
-        let hinge = try XCTUnwrap(XCUIDevice.shared.hinge)
         XCUIDevice.shared.orientation = pose == .open || pose == .half ? .landscapeLeft : .portrait
-        hinge.angle = switch pose {
+        let degrees: Double = switch pose {
         case .closed: 0
-        case .open: .pi
-        case .half, .table: .pi * 0.6
+        case .open: 180
+        case .half, .table: 108
         }
-        try await Task.sleep(for: .seconds(3))
-        print("Pose \(pose): \(hinge.angle), \(XCUIDevice.shared.orientation.rawValue), \(app.frame)")
+        try await Fold.set(degrees)
+        try await Task.sleep(for: .seconds(1))
+        print("Pose \(pose): \(Fold.angle ?? -1), \(XCUIDevice.shared.orientation.rawValue), \(app.exists ? app.frame : .zero)")
     }
 
     @MainActor private func picture(_ name: String) async throws {
