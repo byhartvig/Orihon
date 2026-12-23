@@ -180,6 +180,8 @@ final class ReaderPage: NSObject {
     }
 
     /// `left`, `right`, `next` or `previous`.
+    /// The pages turn by themselves, at this pace. Nil stops it.
+    func goOn(at pace: Double?) { if isOpen { run("reader.handsFree(value)", pace ?? 0) } }
     func turn(_ way: String) { run("reader.turn(value)", way) }
     func go(to target: String) { run("reader.go(value)", target) }
     func seek(_ fraction: Double) { run("reader.seek(value)", fraction) }

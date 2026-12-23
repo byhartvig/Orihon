@@ -159,6 +159,11 @@ export function light(doc, range) {
 }
 export const DIM = (colour) => `::highlight(dim) { color: color-mix(in srgb, ${colour} 32%, transparent); }`;
 
+/** In a minute, as foliate guesses it: letters in the file, with everything that isn't shown. */
+const LETTERS = 1600;
+/** In milliseconds: a page or a passage with hardly any words is still looked at. And whoever has touched nothing for an hour has fallen asleep. */
+const LEAST = { page: 4000, passage: 1200 }, ASLEEP = 3_600_000;
+
 /**
  * One line, sentence or paragraph at a time. `step` goes to the next, and answers false when there are no more on the page: then it
  * is the page that should be turned.
@@ -176,8 +181,66 @@ export class Guide {
   #aloud = null;
   /** The sentences of the page it is on. */
   #spoken = { doc: null, ranges: [] };
+  /** Goes on without a hand on the page: { pace, turn(), isResting() }. */
+  #free = null;
+  #timer = 0;
+  #frame = 0;
+  #touched = 0;
+  #isTurning = false;
   constructor(view) {
     this.#view = view;
+  }
+  /**
+   * Goes on by itself. `pace` is how many times longer than foliate's guess the reader takes, `turn` goes to the next line or page, and
+   * while `isResting` nothing happens. Without anything it stops.
+   */
+  handsFree(free) {
+    this.#free = free ?? null;
+    this.#touched = performance.now();
+    this.#wait();
+  }
+  /** How long it takes to read what is lit now, or else the page, in milliseconds. */
+  #time() {
+    const { doc, index } = this.#content ?? {}, range = this.kind === "off" ? this.#view.lastLocation?.range : this.#units[this.#at]?.range;
+    if (!doc?.body || !range) return 0;
+    const all = doc.body.textContent.length || 1, whole = this.#view.book.sections[index]?.size || all;
+    return ((range.toString().length / all) * whole * this.#free.pace * 60_000) / LETTERS;
+  }
+  get #isHeld() {
+    if (this.#free.isResting?.()) this.#touched = performance.now() + 1;
+    return document.hidden || this.#touched > performance.now() || this.#content?.doc.getSelection()?.isCollapsed === false || performance.now() - this.#touched > ASLEEP;
+  }
+  #wait() {
+    clearTimeout(this.#timer);
+    cancelAnimationFrame(this.#frame);
+    if (!this.#free || this.#aloud || !this.#content) return;
+    if (this.#view.renderer.scrolled && this.kind === "off") return this.#glide();
+    const go = () => (this.#isHeld ? (this.#timer = setTimeout(go, 1000)) : this.#turn());
+    this.#timer = setTimeout(go, Math.max(this.kind === "off" ? LEAST.page : LEAST.passage, this.#time()));
+  }
+  #turn() {
+    this.#isTurning = true;
+    this.#free.turn();
+    this.#isTurning = false;
+  }
+  /** Text that runs down the screen runs on slowly. At the end of a chapter there is time to read the last of it. */
+  #glide() {
+    const { renderer } = this.#view, speed = renderer.size / Math.max(LEAST.page, this.#time()), way = Math.sign(renderer.containerPosition) || (getComputedStyle(this.#content.doc.body).writingMode === "vertical-rl" ? -1 : 1);
+    let at = renderer.containerPosition, before = performance.now(), told = before;
+    const run = (now) => {
+      this.#frame = requestAnimationFrame(run);
+      const passed = Math.min(100, now - before), here = renderer.containerPosition;
+      before = now;
+      // A finger has moved it meanwhile.
+      if (this.#isHeld || Math.abs(here - at) > 2) return void (at = here);
+      const left = renderer.viewSize - renderer.end;
+      // foliate only tells of a new place when the page stands still, or when it is asked to turn.
+      if (left > 20 && now - told > 2000) return void ((told = now), renderer.next(1));
+      if (left > 2) return void (renderer.containerPosition = at += way * speed * passed);
+      cancelAnimationFrame(this.#frame);
+      this.#timer = setTimeout(() => (this.#isHeld ? this.#wait() : this.#turn()), (renderer.size / speed) * 0.7);
+    };
+    this.#frame = requestAnimationFrame(run);
   }
   get #content() {
     return this.#view.isFixedLayout ? null : this.#view.renderer.getContents?.()[0];
@@ -203,6 +266,10 @@ export class Guide {
   }
   /** The page has been turned or set again. */
   settle() {
+    this.#settle();
+    this.#wait();
+  }
+  #settle() {
     const { doc, index } = this.#content ?? {};
     if (!doc?.body) return;
     if (this.#aloud) {
@@ -221,12 +288,14 @@ export class Guide {
     light(doc, this.#units[this.#at]?.range ?? null);
   }
   step(way) {
+    if (!this.#isTurning) this.#touched = performance.now();
     if (this.kind === "off" || this.#aloud || !this.#units[this.#at + way]) {
       this.#way = way;
       return false;
     }
     [this.#way, this.#hasStepped] = [1, true];
     light(this.#doc, this.#units[(this.#at += way)].range);
+    this.#wait();
     return true;
   }
   /** The first sentence that begins on the page: { section, index }, as in `sentencesOf`. */

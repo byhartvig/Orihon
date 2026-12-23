@@ -75,6 +75,8 @@ struct LookView: View {
 /// Every setting for the page, in Apple's own form. A new setting is a new row here.
 struct LookForm: View {
     @Binding var look: PageLook
+    @Binding var isHandsFree: Bool
+    @Binding var tempo: Int
     /// Nil on phones where the book has the whole screen already.
     let focus: Binding<Bool>?
     let done: () -> Void
@@ -102,6 +104,14 @@ struct LookForm: View {
                         Text("Paragraph").tag(PageLook.Guide.paragraph)
                     }
                 } footer: { Text("The rest of the page fades. Tap to go on.") }
+                Section {
+                    Toggle("Hands-free", isOn: $isHandsFree.animation())
+                    if isHandsFree {
+                        Stepper(value: $tempo, in: 50...200, step: 10) {
+                            LabeledContent("Tempo") { Text(Double(tempo) / 100, format: .percent.locale(.app)).monospacedDigit().contentTransition(.numericText(value: Double(tempo))).animation(.snappy, value: tempo) }
+                        }
+                    }
+                } footer: { Text("The pages turn by themselves, as fast as you read.") }
                 if let focus {
                     Section { Toggle("Focus", isOn: focus) } footer: { Text("The book fills the whole screen while you read.") }
                 }

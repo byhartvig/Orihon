@@ -336,6 +336,8 @@ window.reader = {
     renderer.setStyles(styles(`${FACES}\n${ownFaces(look.own)}`, look));
     guide.set(look.guide ?? "off");
   },
+  /** The pages turn by themselves. `pace` is how many times longer than foliate's guess the reader takes, and nothing stops it. */
+  handsFree: (pace) => guide?.handsFree(pace ? { pace, turn: () => atLast() || turn("next") } : null),
   /** The book from this page on, as sentences to read aloud. All of it, since nothing here goes on while the app is away. */
   async readAloud() {
     const mine = ++script, from = guide.first();

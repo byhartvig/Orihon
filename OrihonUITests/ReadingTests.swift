@@ -416,10 +416,14 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         press(app.buttons["New York"])
         try await Task.sleep(for: .seconds(1))
         try await picture("12d-indstillinger")
+        flip("Hands-free")
+        try await Task.sleep(for: .seconds(1))
+        try await picture("12g-af-sig-selv")
+        flip("Hands-free")
         let ring = app.buttons["Place in the book"].firstMatch
         if canFold {
             // In focus nothing but the book is left while it is read.
-            toggleFocus()
+            flip("Focus")
             try await Task.sleep(for: .seconds(2))
             press(app.buttons["Done"])
             try await Task.sleep(for: .seconds(3))
@@ -430,7 +434,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
             press(app.buttons["Appearance"])
             XCTAssert(look.waitForExistence(timeout: 10))
             lift(look, -260)
-            toggleFocus()
+            flip("Focus")
         }
         lift(look, 260)
         try await Task.sleep(for: .seconds(1))
@@ -808,13 +812,13 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: distance)), withVelocity: .fast, thenHoldForDuration: 0)
     }
 
-    @MainActor private func toggleFocus() {
-        let toggle = app.switches["Focus"].firstMatch
+    @MainActor private func flip(_ name: String) {
+        let toggle = app.switches[name].firstMatch
         for _ in 0..<3 where !toggle.exists || !toggle.isHittable { app.collectionViews.firstMatch.swipeUp() }
-        guard toggle.exists else { return XCTFail("Not there: Focus") }
+        guard toggle.exists else { return XCTFail("Not there: \(name)") }
         let was = toggle.value as? String
         toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
-        XCTAssertNotEqual(toggle.value as? String, was, "Focus is changed")
+        XCTAssertNotEqual(toggle.value as? String, was, "\(name) is changed")
     }
 
     /// Presses the page itself: near its right side is forward, in the middle is the controls.

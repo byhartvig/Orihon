@@ -22,6 +22,9 @@ struct ReaderView: View {
     @State private var picture: URL?
     @GestureState(resetTransaction: Transaction(animation: .smooth(duration: 0.3))) private var pinch: CGFloat = 1
     @State private var showsContents = false
+    /// The pages turn by themselves until the book is closed, in the reader's own time or a little faster or slower.
+    @State private var isHandsFree = false
+    @AppStorage("tempo") private var tempo = 100
     /// The words on the page, for its other looks.
     @State private var words: [String] = []
     /// The place that isn't saved yet.
@@ -132,7 +135,11 @@ struct ReaderView: View {
         }
         .onAppear(perform: listen)
         // Whatever lay over the page may have had the keys.
-        .onChange(of: page.isOpen && mode != .look && !showsContents && footnote == nil && opened == nil && picture == nil && !isAtEnd, initial: true) { _, isAlone in if isAlone { page.webView.becomeFirstResponder() } }
+        .onChange(of: isAlone, initial: true) { _, isAlone in if isAlone { page.webView.becomeFirstResponder() } }
+        // It rests while something lies over the page.
+        .onChange(of: isHandsFree && isAlone && mode == .reading && !aloud.isOn && phase == .active) { _, goesOn in
+            page.goOn(at: goesOn ? clock.minutes(1) * 100 / Double(tempo) : nil)
+        }
         .accessibilityAction(.escape) { if mode == .reading { show(.controls) } else { close() } }
         .accessibilityAction(.magicTap) { if aloud.isOn { aloud.toggle() } else if page.canBeSearched { readAloud() } }
         .onChange(of: page.isOpen) {
@@ -227,7 +234,10 @@ struct ReaderView: View {
         }
     }
 
-    private var looks: some View { LookForm(look: $look, focus: hasSide ? $isFocused : nil, done: hideLooks) }
+    private var looks: some View { LookForm(look: $look, isHandsFree: $isHandsFree, tempo: $tempo, focus: hasSide ? $isFocused : nil, done: hideLooks) }
+
+    /// Nothing lies over the page.
+    private var isAlone: Bool { page.isOpen && mode != .look && !showsContents && footnote == nil && opened == nil && picture == nil && !isAtEnd }
 
     private var print: Paper.Print { look.paper.print(system) }
     private var ink: Color { Color(hex: print.text) }

@@ -257,7 +257,10 @@
     "All" : {},
     "Words" : {},
     "Picture" : {},
-    "Trim margins" : {}
+    "Trim margins" : {},
+    "Hands-free" : {},
+    "Tempo" : {},
+    "The pages turn by themselves, as fast as you read." : {}
   },
   "version" : "1.0"
 }
