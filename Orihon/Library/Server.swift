@@ -113,8 +113,59 @@ actor Server {
         return try JSONDecoder().decode(Found.self, from: await ask(detail.rawValue, ["id": book])).found
     }
 
-    /// The server tries the key first, and answers 400 when DeepSeek turns it away.
-    func setKey(_ key: String) async throws { _ = try await ask("deepseek-key", ["key": key], method: "PUT") }
+    func helpers() async throws -> Helpers { try await decode(Helpers.self, from: request("api/bogreol/ai")) }
+
+    /// Without a key, the one given earlier is used. The server tries a new key first, and answers 400 when it is turned away.
+    func choose(_ helper: Helper, key: String) async throws -> Helpers {
+        try JSONDecoder().decode(Helpers.self, from: await ask("ai", ["provider": helper.rawValue, "key": key], method: "PUT"))
+    }
+
+    func forget(_ helper: Helper) async throws -> Helpers {
+        var request = request("api/bogreol/ai", query: [URLQueryItem(name: "provider", value: helper.rawValue)])
+        request.httpMethod = "DELETE"
+        return try await decode(Helpers.self, from: request)
+    }
+
+    // MARK: Collections
+
+    private struct Kept: Decodable {
+        struct Member: Decodable { var id: String }
+        var id: String
+        var name: String
+        var books: [Member]
+        var folder: Folder { Folder(id: id, name: name, books: books.map(\.id)) }
+    }
+
+    func folders() async throws -> [Folder] {
+        struct All: Decodable { var collections: [Kept] }
+        return try await decode(All.self, from: request("api/collections")).collections.map(\.folder)
+    }
+
+    func makeFolder(_ name: String, books: [String]) async throws -> Folder {
+        struct Where: Decodable { var libraryId: String }
+        struct New: Encodable { var libraryId: String; var name: String; var books: [String] }
+        // A collection belongs to the library its books are in.
+        let library = try await decode(Where.self, from: request("api/items/\(books.first ?? "")")).libraryId
+        return try await change("api/collections", New(libraryId: library, name: name, books: books))
+    }
+
+    func rename(_ folder: String, to name: String) async throws -> Folder { try await change("api/collections/\(folder)", ["name": name], method: "PATCH") }
+    func put(_ books: [String], in folder: String) async throws -> Folder { try await change("api/collections/\(folder)/batch/add", ["books": books]) }
+    func take(_ books: [String], outOf folder: String) async throws -> Folder { try await change("api/collections/\(folder)/batch/remove", ["books": books]) }
+
+    func deleteFolder(_ folder: String) async throws {
+        var request = request("api/collections/\(folder)")
+        request.httpMethod = "DELETE"
+        _ = try await data(for: request)
+    }
+
+    private func change(_ path: String, _ body: some Encodable, method: String = "POST") async throws -> Folder {
+        var request = request(path)
+        request.httpMethod = method
+        request.setValue("application/json", forHTTPHeaderField: "content-type")
+        request.httpBody = try JSONEncoder().encode(body)
+        return try await decode(Kept.self, from: request).folder
+    }
 
     private func ask(_ path: String, _ body: [String: String], method: String = "POST") async throws -> Data {
         var request = request("api/bogreol/\(path)")

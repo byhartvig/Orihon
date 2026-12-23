@@ -13,11 +13,14 @@ enum Testing {
     static let page = values["ORIHON_PAGE"].flatMap { URL(string: $0) }
     /// Shows the widgets instead of the app.
     static let showsWidgets = values["ORIHON_WIDGETS"] != nil
+    /// Where the opening stands still, from 0 to 1.
+    static let opening = values["ORIHON_OPENING"].flatMap(Double.init)
     #else
     static let sitting: Double? = nil
     static let days = 0
     static let page: URL? = nil
     static let showsWidgets = false
+    static let opening: Double? = nil
     #endif
 }
 

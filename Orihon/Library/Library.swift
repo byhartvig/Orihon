@@ -26,6 +26,7 @@ final class Library {
         var paper: [Book]?
         /// Books the server has already tried to fill in. They aren't suggested again.
         var asked: Set<String>?
+        var folders: [Folder]?
     }
 
     /// How it goes with something the server was asked to find out. Without an entry it wasn't asked, or has answered.
@@ -41,6 +42,8 @@ final class Library {
     /// How many are left when many books are filled in, and why it stopped if it did.
     private(set) var booksLeft = 0
     private(set) var stopped: Asking?
+    /// Why a collection couldn't be changed.
+    var folderProblem: LocalizedStringResource?
     private(set) var isRefreshing = false
     /// The last attempt to reach the server failed.
     private(set) var isOffline = false
@@ -135,6 +138,8 @@ final class Library {
             let books = try await server.books()
             guard saved != nil else { return }
             saved!.books = books.sorted { $0.addedAt > $1.addedAt }
+            // Not every server lets everyone see them.
+            if let folders = try? await server.folders(), saved != nil { saved!.folders = folders }
             isOffline = false
             write()
             tellWidgets()
@@ -200,6 +205,76 @@ final class Library {
         let all = (saved!.lines ?? [:]).merging([book.id: lines]) { $1 }
         saved!.lines = all
         write()
+    }
+
+    // MARK: Collections
+
+    var folders: [Folder] { saved?.folders ?? [] }
+    func folder(_ id: Folder.ID) -> Folder? { folders.first { $0.id == id } }
+    func books(in folder: Folder) -> [Book] { folder.books.compactMap(book) }
+
+    func put(_ books: [Book.ID], in folder: Folder) {
+        let new = books.filter { !folder.books.contains($0) }
+        guard !new.isEmpty else { return }
+        change(folder, to: folder.books + new) { try await $0.put(new, in: folder.id) }
+    }
+
+    func take(_ books: [Book.ID], outOf folder: Folder) {
+        change(folder, to: folder.books.filter { !books.contains($0) }) { try await $0.take(books, outOf: folder.id) }
+    }
+
+    func delete(_ folder: Folder) {
+        Task {
+            do {
+                try await signedIn.deleteFolder(folder.id)
+                keep(folders.filter { $0.id != folder.id })
+            } catch { folderProblem = why(error) }
+        }
+    }
+
+    /// A new one when `folder` is nil. Answers with what went wrong, if anything did.
+    func save(_ folder: Folder?, name: String, books: [Book.ID]) async -> LocalizedStringResource? {
+        do {
+            let server = try signedIn
+            guard var folder else {
+                let made = try await server.makeFolder(name, books: books)
+                keep(folders + [made])
+                return nil
+            }
+            let new = books.filter { !folder.books.contains($0) }, gone = folder.books.filter { !books.contains($0) }
+            if name != folder.name { folder = try await server.rename(folder.id, to: name) }
+            // First the new ones, so it is never empty on the way.
+            if !new.isEmpty { folder = try await server.put(new, in: folder.id) }
+            if !gone.isEmpty { folder = try await server.take(gone, outOf: folder.id) }
+            keep(folders.filter { $0.id != folder.id } + [folder])
+            return nil
+        } catch {
+            return why(error)
+        }
+    }
+
+    /// Shown at once, and put back if the server says no.
+    private func change(_ folder: Folder, to books: [Book.ID], _ tell: @escaping (Server) async throws -> Folder) {
+        let changed = Folder(id: folder.id, name: folder.name, books: books)
+        keep(folders.map { $0.id == folder.id ? changed : $0 })
+        Task {
+            do {
+                let answer = try await tell(signedIn)
+                keep(folders.map { $0.id == folder.id ? answer : $0 })
+            } catch {
+                keep(folders.map { $0.id == folder.id ? folder : $0 })
+                folderProblem = why(error)
+            }
+        }
+    }
+
+    private func keep(_ folders: [Folder]) {
+        saved?.folders = folders.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        write()
+    }
+
+    private func why(_ error: Error) -> LocalizedStringResource {
+        if case .failed(let words) = reason(error) { words } else { "There was no answer. Try again later" }
     }
 
     private var allLines: [(book: Book, line: Underline)] { books.flatMap { book in lines(in: book).map { (book: book, line: $0) } } }
@@ -292,13 +367,22 @@ final class Library {
         finds[book.id] = result
     }
 
-    func setKey(_ key: String) async throws { try await server?.setKey(key) }
+    func helpers() async throws -> Helpers { try await signedIn.helpers() }
+    func choose(_ helper: Helper, key: String) async throws -> Helpers { try await signedIn.choose(helper, key: key) }
+    func forget(_ helper: Helper) async throws -> Helpers { try await signedIn.forget(helper) }
+
+    private var signedIn: Server {
+        get throws {
+            guard let server else { throw ServerError.signedOut }
+            return server
+        }
+    }
 
     private func reason(_ error: Error) -> Asking {
         switch error {
         case ServerError.status(412): return .needsKey
         case ServerError.status(404): return .failed("Your server can’t do this")
-        case ServerError.status(402): return .failed("Your DeepSeek account is empty")
+        case ServerError.status(402): return .failed("Your account there is empty. Add to it or choose another")
         case ServerError.signedOut:
             needsLogin = true
             return .failed("Sign in again")

@@ -9,6 +9,7 @@ struct ShelfView: View {
     /// The cover grows into the page of its book.
     let covers: Namespace.ID
     let open: (Book.ID) -> Void
+    let openFolder: (Folder.ID) -> Void
     let read: (Book) -> Void
     @AppStorage("order") private var order = Order.added
     @State private var search = ""
@@ -17,6 +18,8 @@ struct ShelfView: View {
     @State private var isLeaving = false
     @State private var isAddingKey = false
     @State private var isUnderlining = false
+    @State private var isChoosingHelper = false
+    @State private var isMakingFolder = false
     private struct Opened: Identifiable { let book: Book; let line: Underline; var id: String { line.id } }
     @State private var opened: Opened?
 
@@ -26,17 +29,11 @@ struct ShelfView: View {
                 if !isSearching {
                     if let (book, line) = library.lineOfTheDay { remembered(book, line).padding(.bottom, 40) }
                     if let current = library.current { CurrentBook(book: current, covers: covers, open: { open(current.id) }, read: { read(current) }).padding(.bottom, 60) }
+                    if !library.folders.isEmpty { FolderRow(covers: covers) { openFolder($0.id) }.padding(.bottom, 44) }
                     heading.padding(.bottom, 8)
                     finding
                 }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 96, maximum: 150), spacing: 18)], spacing: 18) {
-                    ForEach(books) { book in
-                        Button { open(book.id) } label: { Cover(book: book).modifier(Ring(isChosen: book.id == shown, radius: Cover.radius)).matchedTransitionSource(id: book.id, in: covers).contentShape(.rect) }
-                            .buttonStyle(CoverButton())
-                            .scrollTransition { cover, phase in cover.scaleEffect(phase.isIdentity ? 1 : 0.94) }
-                            .accessibilityLabel("\(book.title), \(book.author)").accessibilityAddTraits(book.id == shown ? .isSelected : [])
-                    }
-                }
+                BookGrid(books: books, shown: shown, covers: covers) { open($0) }
             }
             .padding(.horizontal, 24).padding(.top, 20).padding(.bottom, 24)
         }
@@ -71,8 +68,13 @@ struct ShelfView: View {
                 library.removeLines([opened.line.id], in: opened.book)
             }
         }
-        .sheet(isPresented: $isAddingKey) { KeyView { library.findAll() } }
+        .sheet(isPresented: $isAddingKey) { HelperView { library.findAll() } }
         .onChange(of: library.stopped) { if library.stopped == .needsKey { isAddingKey = true } }
+        .sheet(isPresented: $isChoosingHelper) { HelperView() }
+        .sheet(isPresented: $isMakingFolder) { FolderForm(folder: nil) }
+        .alert("The collection wasn’t changed", isPresented: Binding { library.folderProblem != nil } set: { if !$0 { library.folderProblem = nil } }) {
+            Button("OK") {}
+        } message: { if let problem = library.folderProblem { Text(problem) } }
         .sheet(isPresented: $isSigningIn) { SignInView(again: true) { isSigningIn = false } }
         .alert("Sign out?", isPresented: $isLeaving) {
             Button("Sign out", role: .destructive) { Task { await library.signOut() } }
@@ -87,8 +89,12 @@ struct ShelfView: View {
     private var menu: some View {
         Menu("Sort and more", systemImage: "line.3.horizontal.decrease") {
             Picker("Sort by", selection: $order.animation(.smooth)) { ForEach(Order.allCases, id: \.self) { Text($0.name) } }
-            if !library.incomplete.isEmpty, library.booksLeft == 0 {
-                Button("Find details for \(library.incomplete.count) books", systemImage: "text.magnifyingglass") { library.findAll() }
+            Section {
+                Button("New collection", systemImage: "folder.badge.plus") { isMakingFolder = true }
+                if !library.incomplete.isEmpty, library.booksLeft == 0 {
+                    Button("Find details for \(library.incomplete.count) books", systemImage: "text.magnifyingglass") { library.findAll() }
+                }
+                Button("Looking things up", systemImage: "magnifyingglass") { isChoosingHelper = true }
             }
             Section(library.address?.host() ?? "") {
                 if library.needsLogin { Button("Sign in again", systemImage: "person.crop.circle.badge.exclamationmark") { isSigningIn = true } }
@@ -166,7 +172,7 @@ private struct CurrentBook: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 22) {
-            Button(action: open) { Cover(book: book).matchedTransitionSource(id: book.id, in: covers).frame(width: 132).ribbon(true) }.buttonStyle(CoverButton()).accessibilityLabel(book.title)
+            Button(action: open) { Cover(book: book).matchedTransitionSource(id: Step.book(book.id, from: nil), in: covers).frame(width: 132).ribbon(true) }.buttonStyle(CoverButton()).accessibilityLabel(book.title)
             VStack(alignment: .leading, spacing: 6) {
                 Text(book.title).font(.book(25, .title2)).lineLimit(3).minimumScaleFactor(0.8)
                 Text(book.author).font(.app(15, .subheadline)).foregroundStyle(Color.quiet).lineLimit(1)

@@ -11,6 +11,7 @@ struct OrihonApp: App {
                 if Testing.showsWidgets { WidgetSamples() } else if library.isSignedIn { HomeView() } else { SignInView() }
             }
             .font(.app(16))
+            .modifier(Opening())
             .foregroundStyle(Color.ink)
             .tint(.ink)
             .environment(library)

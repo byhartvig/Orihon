@@ -52,6 +52,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         dismissPasswords()
         try await picture("02-bogreol")
         let dracula = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Dracula'")).firstMatch
+        try await folders()
         press(dracula)
         XCTAssert(app.staticTexts["Constable"].waitForExistence(timeout: 5))
         try await picture("03-bogside")
@@ -75,10 +76,12 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         press(find)
         let key = app.secureTextFields["Key"].firstMatch
         XCTAssert(key.waitForExistence(timeout: 10), "The key is asked for")
+        try await picture("05f-udbydere")
+        press(app.segmentedControls.buttons["OpenAI"])
         type("wrong", in: key)
         press(app.buttons["Save"])
-        XCTAssert(app.staticTexts["DeepSeek doesn’t accept the key"].waitForExistence(timeout: 10))
-        try await picture("05f-nøgle")
+        XCTAssert(app.staticTexts["OpenAI doesn’t accept the key"].waitForExistence(timeout: 10))
+        try await picture("05f2-nøgle")
         type("sk-only-for-the-test", in: key)
         press(app.buttons["Save"])
         XCTAssert(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'The Un-Dead'")).firstMatch.waitForExistence(timeout: 15), "What was found is on the page")
@@ -357,7 +360,48 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         try await picture("17-widgets")
         XCTAssert(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Lewis Carroll'")).firstMatch.exists, "The book in the widget is the one being read")
         app.terminate()
+        app.launchEnvironment["ORIHON_WIDGETS"] = nil
+
+        // The opening, standing still along the way.
+        for time in ["0", "0.36", "0.5", "0.66"] {
+            app.launchEnvironment["ORIHON_OPENING"] = time
+            app.launch()
+            try await Task.sleep(for: .seconds(1))
+            try await picture("19-åbning-\(time)")
+            app.terminate()
+        }
+        app.launchEnvironment["ORIHON_OPENING"] = nil
         try await addWidget()
+    }
+
+    /// Collections: one from the server, one made here, and a book dragged into it.
+    @MainActor private func folders() async throws {
+        let gothic = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Gothic'")).firstMatch
+        press(gothic)
+        try await Task.sleep(for: .seconds(2))
+        try await picture("02b-samling")
+        goBack()
+        try await Task.sleep(for: .seconds(1))
+        press(app.buttons["Sort and more"])
+        press(app.buttons["New collection"])
+        let name = app.textFields["Name"].firstMatch
+        XCTAssert(name.waitForExistence(timeout: 5))
+        type("Winter", in: name)
+        app.typeText("\n")
+        try await Task.sleep(for: .seconds(1))
+        for title in ["Hunger", "Alice"] { press(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).allElementsBoundByIndex.last { $0.isHittable } ?? name) }
+        try await picture("02c-ny-samling")
+        press(app.buttons["Save"])
+        let winter = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Winter'")).firstMatch
+        XCTAssert(winter.waitForExistence(timeout: 10), "The collection is on the shelf")
+        try await Task.sleep(for: .seconds(1))
+        let was = winter.label, cover = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Frankenstein'")).firstMatch
+        if cover.exists, cover.isHittable, winter.isHittable {
+            cover.press(forDuration: 0.6, thenDragTo: winter, withVelocity: .slow, thenHoldForDuration: 0.5)
+            try await Task.sleep(for: .seconds(2))
+            XCTAssertNotEqual(winter.label, was, "The book was put in the collection")
+        }
+        try await picture("02d-samlinger")
     }
 
     /// iOS changes its Home Screen from year to year, so this only takes pictures and stops where it can't go on.

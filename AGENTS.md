@@ -11,6 +11,8 @@
 - Whether a bookmark is on the page shown is measured on the page, not by comparing CFIs. Otherwise it also shows on the page next to it.
 - The page is a thing that can be put down: read, it fills the screen; pressed, it lies on a table as a card with Apple's own bar around it (`ReaderView`); and beside it lie its other looks (`LookView`). A new setting is a new row in `LookForm`, not a new panel. What there is to choose on the shelf is in its menu.
 - Every control comes from Apple: bars, sheets, forms, menus, pickers and search as they are, in Liquid Glass, with ink as the tint. No own backgrounds or corners on sheets and bars, or the glass is lost; what is on a sheet gets `onPaper`, so it can be read. Only the ribbon and the ring (`Dial`) are our own.
+- A collection is a `Folder` here, since Swift has its own `Collection`. The server keeps them with Audiobookshelf's `collections`; books on paper can't be in one. `FolderIcon` is the folder of glass.
+- `Opening.swift` is the book from the icon that opens with the app. Each face of it gets its whole way through space as one matrix, because SwiftUI flattens a turned view inside another. The sound is our own, made from noise.
 - The space the reader has is measured outside its `NavigationStack`. Measured inside, the book would be set again each time the bar comes and goes.
 - Focus lets the book use the side of an iPhone Duo too. The camera can't be hidden, so the words begin below it (`Space.camera`), and it is only offered on phones with such a side (`Space.hasSide`).
 - `Orihon/Paper` underlines in books on paper. The picture never leaves the phone and isn't kept, only the words are. A book on paper is a `Book` with the format `paper`, known only to this phone; the server is told its title when something is looked up.
@@ -19,7 +21,7 @@
 - Ten minutes of reading is the ribbon pulled all the way out. It has no numbers, no streaks and no messages.
 - `Testing.swift` is all the app knows of the test, and only in debug builds.
 - Underlining has no menu: the line is drawn when the finger is lifted (`PageWebView`, `reader.underline`). What was found out about it has small raised numbers that open the sources, never a list of them (`NoteView`). Open like a book, the note lies on the page across from the line.
-- `look-up`, `find-facts`, `find-description`, `find-cover` and `deepseek-key` under `/api/bogreol/` are extra to Audiobookshelf's API, and the app is the only place they are used from. A server without them answers 404, and one without a key 412, which opens `KeyView`. Nothing is found out before the reader asks for it.
+- `look-up`, `find-facts`, `find-description`, `find-cover` and `ai` under `/api/bogreol/` are extra to Audiobookshelf's API, and the app is the only place they are used from. A server without them answers 404, and one without a key 412, which opens `HelperView`, where one chooses who looks things up. A new one is a new case in `Helper`. Nothing is found out before the reader asks for it.
 - The book is set again while a chapter's typeface arrives. Only the last place told of is the right one (`arrived` in `web/reader.js`).
 - `saved?.x = (saved?.x ?? []) + …` in `Library` stops the app: Swift has begun to change `saved` when it reads it again. Work the new value out on its own line first.
 - No `@Environment(\.dismiss)` in a page inside a `NavigationStack`, such as `BookView`: it can draw the page over and over. `HomeView` closes it instead.

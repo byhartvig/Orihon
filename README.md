@@ -13,7 +13,9 @@ An e-book reader for iPhone, made for iPhone Duo. It reads the books on your own
 - Focus, on iPhone Duo: the book takes the side with the buttons too, and nothing else is left on the screen.
 - Apple's own bars, sheets, forms and search, in Liquid Glass.
 - Widgets for the Home Screen and the Lock Screen: your book, and the line of the day.
-- "Find details" on a book's page has the server find what the book lacks: a description, a cover, its series, subjects, original title and when it first came out. This and looking things up need Bogreol as the server and a key for DeepSeek, which the app asks for once and the server keeps.
+- "Find details" on a book's page has the server find what the book lacks: a description, a cover, its series, subjects, original title and when it first came out. This and looking things up need Bogreol as the server and a key for DeepSeek, OpenAI or Claude, whichever you choose. The app asks for it once and the server keeps it.
+- Collections are folders of glass with the books sticking out of them. Hold a cover to put it in one, or drag it there.
+- The book from the icon opens when the app does, with a faint rustle that obeys silent mode.
 - Books on the phone can be read without a network. The page you reached is sent when there is one again.
 
 Needs iOS 26. It reads epub.

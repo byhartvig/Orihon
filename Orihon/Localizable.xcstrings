@@ -1,11 +1,13 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%@ doesn’t accept the key": {},
     "%@ left in the book": {},
+    "%@, %lld books": {},
     "%lld min left in the chapter": {},
     "%lld of %lld": {},
-    "Add a key for DeepSeek to look it up": {},
     "Add them on the server": {},
+    "Add to collection": {},
     "Airy": {},
     "Another page": {},
     "Appearance": {},
@@ -20,7 +22,9 @@
     "Books are removed from this phone. They stay on the server.": {},
     "Calm": {},
     "Cancel": {},
+    "Change the key": {},
     "Chapters": {},
+    "Choose who looks it up": {},
     "Classic": {},
     "Clean": {},
     "Clear": {},
@@ -29,14 +33,38 @@
     "Contents": {},
     "Continue": {},
     "Copy": {},
-    "DeepSeek doesn’t accept the key": {},
+    "Delete": {},
+    "Delete the collection?": {},
     "Done": {},
     "Draw over the words": {},
     "Edge": {},
+    "Edit": {},
+    "Edit collection": {},
     "Evening": {},
     "File": {},
     "Find details": {},
-    "Find details for %lld books": {"localizations": {"en": {"variations": {"plural": {"one": {"stringUnit": {"state": "translated", "value": "Find details for %lld book"}}, "other": {"stringUnit": {"state": "translated", "value": "Find details for %lld books"}}}}}}},
+    "Find details for %lld books": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Find details for %lld book"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Find details for %lld books"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Finding details…": {},
     "Finding details… %lld left": {},
     "Finished": {},
@@ -44,22 +72,26 @@
     "Focus": {},
     "Fog": {},
     "From paper": {},
+    "Get a key from %@": {},
+    "In use": {},
     "Keep on this phone": {},
     "Key": {},
-    "Key for DeepSeek": {},
     "Language": {},
     "Linen": {},
     "Lines": {},
+    "Look things up with": {},
     "Look up again": {},
     "Looking it up…": {},
+    "Looking things up": {},
     "Loose": {},
-    "Make a key at [platform.deepseek.com](https://platform.deepseek.com/api_keys) and paste it here.": {},
     "Margins": {},
     "Mark as finished": {},
     "Mark as unread": {},
     "More": {},
+    "Name": {},
     "Narrow": {},
     "New book": {},
+    "New collection": {},
     "Newest": {},
     "Next page": {},
     "Night": {},
@@ -68,20 +100,18 @@
     "Normal": {},
     "Notes": {},
     "Nothing more was found": {},
-    "Nothing underlined yet": {},
     "Nothing was found": {},
-    "of %lld": {},
+    "OK": {},
     "Offline": {},
     "Open Settings": {},
     "Original": {},
     "Original title": {},
     "Orihon may not use the camera": {},
+    "PDFs can’t be opened here yet": {},
     "Page %lld of %lld": {},
     "Pages": {},
     "Paper": {},
     "Password": {},
-    "PDFs can’t be opened here yet": {},
-    "Pick a book": {},
     "Place in the book": {},
     "Previous page": {},
     "Published": {},
@@ -89,10 +119,12 @@
     "Read": {},
     "Read again": {},
     "Read for ten minutes": {},
+    "Ready to use": {},
     "Remove": {},
     "Remove from this phone": {},
     "Remove the book": {},
     "Remove the book?": {},
+    "Remove the key": {},
     "Remove the line": {},
     "Sand": {},
     "Save": {},
@@ -114,14 +146,17 @@
     "Sort by": {},
     "Straight": {},
     "Subjects": {},
+    "Take out of %@": {},
     "Take the picture": {},
     "That isn’t a web address": {},
     "The book couldn’t be fetched": {},
     "The book couldn’t be opened": {},
     "The book fills the whole screen while you read.": {},
+    "The books stay on the shelf.": {},
     "The book’s": {},
+    "The collection wasn’t changed": {},
     "The key couldn’t be saved": {},
-    "The key is kept on your own server. The book’s title and author, and what you look up, are sent to DeepSeek.": {},
+    "The key is kept on your server. The book’s title and author, and what you look up, are sent to %@.": {},
     "The server can’t be reached": {},
     "There is no Bogreol or Audiobookshelf at that address": {},
     "There is no camera": {},
@@ -142,10 +177,11 @@
     "Write a note": {},
     "Wrong username or password": {},
     "You have to be online for this": {},
-    "Your DeepSeek account is empty": {},
+    "Your account there is empty. Add to it or choose another": {},
     "Your notes are only on this phone and are deleted.": {},
     "Your server can’t do this": {},
-    "Yours": {}
+    "Yours": {},
+    "of %lld": {}
   },
   "version": "1.0"
 }

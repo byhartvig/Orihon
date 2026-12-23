@@ -59,7 +59,7 @@ struct BookView: View {
             Button("Remove", role: .destructive) { library.removePaperBook(book) }
             Button("Cancel", role: .cancel) {}
         } message: { Text("What you have underlined in it is deleted too.") }
-        .sheet(isPresented: $isAddingKey) { KeyView { library.find(book) } }
+        .sheet(isPresented: $isAddingKey) { HelperView { library.find(book) } }
         .onChange(of: library.finds[book.id]) { if library.finds[book.id] == .needsKey { isAddingKey = true } }
     }
 

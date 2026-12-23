@@ -29,7 +29,7 @@ struct NoteView: View {
         }
         .animation(.easeOut(duration: 0.25), value: now.answer)
         .animation(.easeOut(duration: 0.25), value: library.lookUp(of: line, in: book))
-        .sheet(isPresented: $isAddingKey) { KeyView { library.lookUp(line, in: book) } }
+        .sheet(isPresented: $isAddingKey) { HelperView { library.lookUp(line, in: book) } }
         .onAppear { if now.answer == nil { library.lookUp(line, in: book) } }
         .onChange(of: note) { library.setNote(note.trimmingCharacters(in: .whitespacesAndNewlines), for: line, in: book) }
     }
@@ -41,7 +41,7 @@ struct NoteView: View {
         case .failed(let reason):
             Text(reason).font(.app(16)).foregroundStyle(Color.quiet).transition(.blurReplace)
         case .needsKey:
-            Button { isAddingKey = true } label: { Text("Add a key for DeepSeek to look it up").font(.app(16)).fontWeight(.medium).frame(minHeight: 44).contentShape(.rect) }.buttonStyle(.plain)
+            Button { isAddingKey = true } label: { Text("Choose who looks it up").font(.app(16)).fontWeight(.medium).frame(minHeight: 44).contentShape(.rect) }.buttonStyle(.plain)
         case .nothing, nil:
             if let answer = now.answer {
                 if answer.sentences.isEmpty {

@@ -25,6 +25,15 @@ ANSWER = {
     "sentences": [{"text": "The Pigeon takes Alice’s long neck for a snake, because she has just eaten from the mushroom.", "sources": [0]}, {"text": "Carroll drew her this way himself in the first handwritten book.", "sources": [1, 0]}],
     "sources": [{"name": "Example", "url": "https://example.com/alice"}, {"name": "Example Library", "url": "https://example.org/carroll"}],
 }
+collections = {"gothic": {"name": "Gothic", "books": ["dracula", "frankenstein", "jekyll", "dorian"]}}
+helpers = {"chosen": None, "saved": []}
+
+
+def collection(id):
+    kept = collections[id]
+    return {"id": id, "libraryId": "lib", "name": kept["name"], "books": [item(i, b) for name in kept["books"] for i, b in enumerate(BOOKS) if b["id"] == name]}
+
+
 # The first access token has already run out, so signing in also tests that it is renewed.
 valid = {"access-2"}
 
@@ -43,7 +52,6 @@ def item(i, book):
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     down = False
-    has_key = False
 
     def answer(self, body, status=200, kind="application/json"):
         data = body if isinstance(body, bytes) else json.dumps(body).encode()
@@ -94,10 +102,32 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer({"libraries": [{"id": "lib", "mediaType": "book"}, {"id": "pods", "mediaType": "podcast"}]})
         if path == "/api/libraries/lib/items":
             return self.answer({"results": [item(i, b) for i, b in enumerate(BOOKS)]})
-        if path == "/api/bogreol/deepseek-key":
-            Handler.has_key = body["key"].startswith("sk-")
-            return self.answer(b"OK", 200 if self.has_key else 400, "text/plain")
-        if path in ("/api/bogreol/find-facts", "/api/bogreol/look-up") and not self.has_key:
+        if path == "/api/bogreol/ai":
+            who = body.get("provider") or urlsplit(self.path).query.removeprefix("provider=")
+            if self.command == "PUT":
+                if body.get("key") and not body["key"].startswith("sk-"):
+                    return self.answer(b"No", 400, "text/plain")
+                helpers.update(chosen=who, saved=sorted({*helpers["saved"], who}))
+            if self.command == "DELETE":
+                helpers.update(chosen=None if helpers["chosen"] == who else helpers["chosen"], saved=[s for s in helpers["saved"] if s != who])
+            return self.answer(helpers)
+        if parts[:2] == ["api", "collections"]:
+            if len(parts) == 2 and self.command == "GET":
+                return self.answer({"collections": [collection(id) for id in collections]})
+            id = parts[2] if len(parts) > 2 else f"new-{len(collections)}"
+            if len(parts) == 2:
+                collections[id] = {"name": body["name"], "books": body["books"]}
+            elif self.command == "DELETE":
+                del collections[id]
+                return self.answer(b"OK", kind="text/plain")
+            elif self.command == "PATCH":
+                collections[id]["name"] = body["name"]
+            elif parts[-1] == "add":
+                collections[id]["books"] += body["books"]
+            else:
+                collections[id]["books"] = [b for b in collections[id]["books"] if b not in body["books"]]
+            return self.answer(collection(id))
+        if path in ("/api/bogreol/find-facts", "/api/bogreol/look-up") and not helpers["chosen"]:
             return self.answer(b"No key", 412, "text/plain")
         if path == "/api/bogreol/find-facts":
             time.sleep(1)
@@ -111,13 +141,15 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith("/api/me/progress/") and self.command == "PATCH":
             progress[parts[3]] = {"libraryItemId": parts[3], **progress.get(parts[3], {}), **body}
             return self.answer(b"OK", kind="text/plain")
+        if path.startswith("/api/items/") and len(parts) == 3:
+            return self.answer({"id": parts[2], "libraryId": "lib"})
         if path.startswith("/api/items/") and len(parts) == 4:
             file = HERE / f"{parts[2]}.{'jpg' if parts[3] == 'cover' else 'epub'}"
             if file.exists():
                 return self.answer(file.read_bytes(), kind="image/jpeg" if parts[3] == "cover" else "application/epub+zip")
         self.answer(b"Not Found", 404, "text/plain")
 
-    do_GET = do_POST = do_PUT = do_PATCH = handle_call
+    do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = handle_call
 
 
 if __name__ == "__main__":

@@ -1,10 +1,19 @@
 import SwiftUI
 
+/// A page on top of the shelf. It is also what the cover or folder it grows out of is known by.
+nonisolated enum Step: Hashable, Sendable {
+    /// From a collection, or from the shelf itself.
+    case book(Book.ID, from: Folder.ID?)
+    case folder(Folder.ID)
+
+    var book: Book.ID? { if case .book(let id, _) = self { id } else { nil } }
+}
+
 /// Closed, or on another iPhone: the shelf, and a book on top of it. Open: the shelf on the left page and the book on the right.
 struct HomeView: View {
     @Environment(Library.self) private var library
-    /// The book on top of the shelf, while the phone is closed.
-    @State private var opened: Book.ID?
+    /// What is on top of the shelf. A book only is while the phone is closed.
+    @State private var path: [Step] = []
     /// The book last looked at. It moves over to the right page when the phone is opened, and back when it is closed.
     @State private var chosen: Book.ID?
     @State private var reading: Book?
@@ -19,10 +28,16 @@ struct HomeView: View {
             let space = Space(proxy)
             let half = space.size.width / 2
             HStack(spacing: 0) {
-                NavigationStack {
-                    ShelfView(shown: space.isSpread ? shown?.id : nil, covers: covers, open: { if space.isSpread { chosen = $0 } else { opened = $0 } }, read: read)
-                        .navigationDestination(item: $opened) { id in
-                            BookPage(id: id, read: read).navigationTransition(.zoom(sourceID: id, in: covers))
+                NavigationStack(path: $path) {
+                    ShelfView(shown: space.isSpread ? shown?.id : nil, covers: covers, open: { show($0, from: nil, isSpread: space.isSpread) }, openFolder: { path.append(.folder($0)) }, read: read)
+                        .navigationDestination(for: Step.self) { step in
+                            Group {
+                                switch step {
+                                case .book(let id, _): BookPage(id: id, read: read)
+                                case .folder(let id): FolderPage(id: id, shown: space.isSpread ? shown?.id : nil, covers: covers) { show($0, from: id, isSpread: space.isSpread) }
+                                }
+                            }
+                            .navigationTransition(.zoom(sourceID: step, in: covers))
                         }
                 }
                 .frame(width: space.isSpread ? half - gutter(space) - space.safe.leading : nil)
@@ -37,10 +52,17 @@ struct HomeView: View {
                     .padding(.leading, gutter(space) * 2)
                 }
             }
-            // The page of a book that was removed goes with it.
-            .onChange(of: library.books.count) { if library.book(opened) == nil { opened = nil } }
-            .onChange(of: opened) { if !space.isSpread { chosen = opened } }
-            .onChange(of: space.isSpread) { opened = space.isSpread ? nil : chosen }
+            // The page of a book or a collection that was removed goes with it.
+            .onChange(of: library.books.count) { path.removeAll { $0.book != nil && library.book($0.book) == nil } }
+            .onChange(of: library.folders.map(\.id)) { path.removeAll { if case .folder(let id) = $0 { library.folder(id) == nil } else { false } } }
+            .onChange(of: path) { if !space.isSpread { chosen = path.last?.book } }
+            .onChange(of: space.isSpread) {
+                if space.isSpread {
+                    path.removeAll { $0.book != nil }
+                } else if let chosen, path.last?.book == nil {
+                    path.append(.book(chosen, from: inFolder))
+                }
+            }
             .background(alignment: .trailing) {
                 if space.isSpread { Color.surface.frame(width: half).padding(.trailing, -space.safe.trailing).ignoresSafeArea() }
             }
@@ -61,6 +83,13 @@ struct HomeView: View {
 
     /// An open phone always has a book on its right page.
     private var shown: Book? { library.book(chosen) ?? library.current ?? library.books.first }
+
+    /// The collection that is open.
+    private var inFolder: Folder.ID? { if case .folder(let id) = path.last { id } else { nil } }
+
+    private func show(_ book: Book.ID, from folder: Folder.ID?, isSpread: Bool) {
+        if isSpread { chosen = book } else { path.append(.book(book, from: folder)) }
+    }
 
     /// From a widget. The book that is open is put away first, unless it is the one.
     private func open(_ url: URL) {

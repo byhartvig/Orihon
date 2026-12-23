@@ -28,6 +28,40 @@ nonisolated struct Book: Codable, Identifiable, Hashable, Sendable {
     var isPaper: Bool { format == "paper" }
 }
 
+/// A collection of books. The server keeps it, so it is the same on every device.
+nonisolated struct Folder: Codable, Identifiable, Hashable, Sendable {
+    var id: String
+    var name: String
+    var books: [String]
+}
+
+/// Who can look things up for the server, each with a key of the reader's own.
+nonisolated enum Helper: String, CaseIterable, Sendable {
+    case deepseek, openai, claude
+
+    var name: String {
+        switch self {
+        case .deepseek: "DeepSeek"
+        case .openai: "OpenAI"
+        case .claude: "Claude"
+        }
+    }
+    /// Where a key is made.
+    var keys: URL {
+        switch self {
+        case .deepseek: URL(string: "https://platform.deepseek.com/api_keys")!
+        case .openai: URL(string: "https://platform.openai.com/api-keys")!
+        case .claude: URL(string: "https://platform.claude.com/settings/keys")!
+        }
+    }
+}
+
+/// Who is chosen, and who the server has a key for. The keys themselves never come back.
+nonisolated struct Helpers: Decodable, Equatable, Sendable {
+    var chosen: String?
+    var saved: [String]
+}
+
 /// Where the reader is in a book. `place` is an epub CFI, the same text Audiobookshelf's other apps save.
 nonisolated struct Place: Codable, Hashable, Sendable {
     var place: String?
