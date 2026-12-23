@@ -504,11 +504,18 @@ struct ReaderView: View {
     }
 
     private var returnButton: some View {
-        Button("Back to page \(origin?.page ?? 1)") {
+        // There is little room between the other buttons.
+        Button {
             guard let origin else { return }
             self.origin = nil
             page.go(to: origin.location)
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "arrow.uturn.backward").imageScale(.small)
+                Text(verbatim: "\(origin?.page ?? 1)").monospacedDigit()
+            }
         }
+        .accessibilityLabel("Back to page \(origin?.page ?? 1)")
         .font(.app(15, .subheadline)).fontWeight(.medium).lineLimit(1).buttonStyle(.glass)
     }
 
