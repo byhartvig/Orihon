@@ -26,7 +26,7 @@ nonisolated struct BookQuery: EntityStringQuery {
     @MainActor private var books: [Book] { Library.shared.books.filter(\.isReadable) }
 
     func entities(for ids: [String]) async throws -> [BookEntity] { await books.filter { ids.contains($0.id) }.map(BookEntity.init) }
-    func entities(matching words: String) async throws -> [BookEntity] { await books.filter { "\($0.title) \($0.author)".localizedStandardContains(words) }.map(BookEntity.init) }
+    func entities(matching words: String) async throws -> [BookEntity] { await books.filter { book in words.split(separator: " ").allSatisfy { "\(book.title) \(book.author)".localizedStandardContains($0) } }.map(BookEntity.init) }
     /// What is being read comes first.
     func suggestedEntities() async throws -> [BookEntity] {
         await MainActor.run { books.sorted { (Library.shared.place(in: $0)?.updatedAt ?? 0) > (Library.shared.place(in: $1)?.updatedAt ?? 0) }.prefix(20).map(BookEntity.init) }
