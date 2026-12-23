@@ -5,7 +5,6 @@ struct BookView: View {
     let book: Book
     let read: (Book) -> Void
     @State private var isWhole = false
-    @State private var isAddingKey = false
     @State private var isUnderlining = false
     @State private var isRemoving = false
     @State private var opened: Underline?
@@ -19,7 +18,7 @@ struct BookView: View {
                     if let subtitle = book.subtitle { Text(subtitle).font(.book(17)).foregroundStyle(Color.quiet).lineLimit(3).padding(.top, 4) }
                     Text(book.author).font(.app(16)).foregroundStyle(Color.quiet).padding(.top, 6)
                     Group {
-                        if book.isPaper { Button("Underline") { isUnderlining = true }.buttonStyle(InkButton()) } else if book.isReadable { ReadButton(book: book) { read(book) } } else { Text("PDFs can’t be opened here yet").foregroundStyle(Color.quiet) }
+                        if book.isPaper { Button("Underline") { isUnderlining = true }.buttonStyle(StrongButton()) } else if book.isReadable { ReadButton(book: book) { read(book) } } else { Text("PDFs can’t be opened here yet").foregroundStyle(Color.quiet) }
                     }
                     .padding(.top, 22)
                     if library.downloads[book.id] == .failed {
@@ -36,7 +35,6 @@ struct BookView: View {
                     }
                 }
                 facts
-                if library.isIncomplete(book) { finding }
                 let lines = library.lines(in: book)
                 if !lines.isEmpty { VStack(alignment: .leading, spacing: 26) { ForEach(lines) { line in
                     Button { opened = line } label: { LineRow(line: line).contentShape(.rect) }.buttonStyle(.plain)
@@ -59,8 +57,6 @@ struct BookView: View {
             Button("Remove", role: .destructive) { library.removePaperBook(book) }
             Button("Cancel", role: .cancel) {}
         } message: { Text("What you have underlined in it is deleted too.") }
-        .sheet(isPresented: $isAddingKey) { HelperView { library.find(book) } }
-        .onChange(of: library.finds[book.id]) { if library.finds[book.id] == .needsKey { isAddingKey = true } }
     }
 
     private var isStarted: Bool { library.place(in: book)?.isStarted == true }
@@ -71,22 +67,6 @@ struct BookView: View {
         guard place.fraction > 0 else { return nil }
         guard let pages = library.pages(in: book) else { return place.fraction.formatted(.percent.precision(.fractionLength(0)).locale(.app)) }
         return String(localized: "Page \(max(1, Int((place.fraction * Double(pages)).rounded()))) of \(pages)")
-    }
-
-    /// Finds what the book lacks: a description, its cover, series, subjects and when it first came out.
-    private var finding: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            let state = library.finds[book.id]
-            if state == .asking {
-                Text("Finding details…").foregroundStyle(Color.quiet).frame(minHeight: 44)
-            } else {
-                if case .failed(let reason) = state { Text(reason).foregroundStyle(Color.quiet) }
-                if state == .nothing { Text("Nothing more was found").foregroundStyle(Color.quiet).frame(minHeight: 44) } else {
-                    Button { library.find(book) } label: { Text("Find details").fontWeight(.medium).frame(minHeight: 44).contentShape(.rect) }.buttonStyle(.plain)
-                }
-            }
-        }
-        .font(.app(15, .subheadline)).padding(.top, -12)
     }
 
     private var facts: some View {

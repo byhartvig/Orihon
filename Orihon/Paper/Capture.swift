@@ -50,9 +50,16 @@ nonisolated final class Capture: NSObject, AVCapturePhotoCaptureDelegate, @unche
     }
 }
 
+/// Knows where on the screen something in the camera's picture is.
+final class CameraEye {
+    fileprivate weak var view: CameraPreview.Preview?
+    func points(_ points: [CGPoint]) -> [CGPoint] { view.map { view in points.map { view.preview.layerPointConverted(fromCaptureDevicePoint: $0) } } ?? [] }
+}
+
 /// What the camera sees. It tells which way is up, for the picture.
 struct CameraPreview: UIViewRepresentable {
     let session: AVCaptureSession
+    var eye: CameraEye?
     let turned: (Double) -> Void
 
     func makeUIView(context: Context) -> Preview {
@@ -60,6 +67,7 @@ struct CameraPreview: UIViewRepresentable {
         view.preview.session = session
         view.preview.videoGravity = .resizeAspectFill
         view.turned = turned
+        eye?.view = view
         return view
     }
 

@@ -49,12 +49,23 @@ actor Server {
         return url
     }
 
-    static func signIn(address: URL, username: String, password: String) async throws -> (server: Server, username: String, tokens: Tokens) {
-        var request = URLRequest(url: address.appending(path: "login"))
+    typealias SignedIn = (server: Server, username: String, tokens: Tokens)
+
+    static func signIn(address: URL, username: String, password: String) async throws -> SignedIn {
+        try await signIn(address, "login", ["username": username, "password": password])
+    }
+
+    /// With the code a Bogreol shows on the web. It works once, and only for a few minutes.
+    static func signIn(_ link: SignInLink) async throws -> SignedIn {
+        try await signIn(link.server, "auth/link", ["code": link.code])
+    }
+
+    private static func signIn(_ address: URL, _ path: String, _ body: [String: String]) async throws -> SignedIn {
+        var request = URLRequest(url: address.appending(path: path))
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "content-type")
         request.setValue("true", forHTTPHeaderField: "x-return-tokens")
-        request.httpBody = try JSONEncoder().encode(["username": username, "password": password])
+        request.httpBody = try JSONEncoder().encode(body)
         let (data, response) = try await session.data(for: request)
         switch (response as? HTTPURLResponse)?.statusCode ?? 0 {
         case 200: break
@@ -105,25 +116,22 @@ actor Server {
         return try JSONDecoder().decode(Answer.self, from: await ask("look-up", question.merging(which) { $1 }))
     }
 
-    enum Detail: String { case description = "find-description", facts = "find-facts", cover = "find-cover" }
+    // MARK: What has been read
 
-    /// Has Bogreol fill in what a book lacks. True when something was found.
-    func find(_ detail: Detail, for book: String) async throws -> Bool {
-        struct Found: Decodable { var found: Bool }
-        return try JSONDecoder().decode(Found.self, from: await ask(detail.rawValue, ["id": book])).found
+    /// Sending the same sitting again while it goes on only makes it longer. Only Bogreol keeps them; another server answers 404.
+    func keep(_ sittings: [Sitting]) async throws {
+        struct Body: Encodable { var zone: String; var sittings: [Sitting] }
+        var request = request("api/bogreol/reading")
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "content-type")
+        request.httpBody = try JSONEncoder().encode(Body(zone: TimeZone.current.identifier, sittings: sittings))
+        _ = try await data(for: request)
     }
 
-    func helpers() async throws -> Helpers { try await decode(Helpers.self, from: request("api/bogreol/ai")) }
-
-    /// Without a key, the one given earlier is used. The server tries a new key first, and answers 400 when it is turned away.
-    func choose(_ helper: Helper, key: String) async throws -> Helpers {
-        try JSONDecoder().decode(Helpers.self, from: await ask("ai", ["provider": helper.rawValue, "key": key], method: "PUT"))
-    }
-
-    func forget(_ helper: Helper) async throws -> Helpers {
-        var request = request("api/bogreol/ai", query: [URLQueryItem(name: "provider", value: helper.rawValue)])
-        request.httpMethod = "DELETE"
-        return try await decode(Helpers.self, from: request)
+    /// This year when `year` is nil.
+    func reading(in year: Int?) async throws -> ReadingYear {
+        let query = [URLQueryItem(name: "zone", value: TimeZone.current.identifier)] + (year.map { [URLQueryItem(name: "year", value: "\($0)")] } ?? [])
+        return try await decode(ReadingYear.self, from: request("api/bogreol/reading", query: query))
     }
 
     // MARK: Collections
@@ -167,9 +175,9 @@ actor Server {
         return try await decode(Kept.self, from: request).folder
     }
 
-    private func ask(_ path: String, _ body: [String: String], method: String = "POST") async throws -> Data {
+    private func ask(_ path: String, _ body: [String: String]) async throws -> Data {
         var request = request("api/bogreol/\(path)")
-        request.httpMethod = method
+        request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "content-type")
         request.httpBody = try JSONEncoder().encode(body)
         // It searches the web and reads what it finds.

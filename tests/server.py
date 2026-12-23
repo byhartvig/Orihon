@@ -2,9 +2,9 @@
 
 python3 tests/server.py [port]   (username "reader", password "correct horse")
 """
-import json, os, pathlib, sys, time
+import datetime, json, os, pathlib, random, sys, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qsl, unquote, urlsplit
 
 HERE = pathlib.Path(__file__).parent / "books"
 DAY = 86_400_000
@@ -19,14 +19,37 @@ progress = {
     "alice": {"libraryItemId": "alice", "ebookLocation": None, "ebookProgress": 0.37, "isFinished": False, "lastUpdate": NOW - DAY},
     "hunger": {"libraryItemId": "hunger", "ebookLocation": None, "ebookProgress": 1, "isFinished": True, "lastUpdate": NOW - 9 * DAY},
 }
-# The books whose facts have been asked for.
-known = set()
 ANSWER = {
     "sentences": [{"text": "The Pigeon takes Alice’s long neck for a snake, because she has just eaten from the mushroom.", "sources": [0]}, {"text": "Carroll drew her this way himself in the first handwritten book.", "sources": [1, 0]}],
     "sources": [{"name": "Example", "url": "https://example.com/alice"}, {"name": "Example Library", "url": "https://example.org/carroll"}],
 }
 collections = {"gothic": {"name": "Gothic", "books": ["dracula", "frankenstein", "jekyll", "dorian"]}}
-helpers = {"chosen": None, "saved": []}
+# The code in books/code.jpg. A real one only works once; this one works for as many phones as there are tests.
+CODE = "only-for-the-test-000001"
+sittings = {}
+
+
+def year(wanted):
+    """Made-up reading for the pictures, with what the app has sent on top of it."""
+    today = datetime.date.today()
+    wanted, days, books = wanted or today.year, {}, {}
+    chance = random.Random(7)
+    day = datetime.date(wanted, 1, 1)
+    while day.year == wanted and day <= today:
+        if chance.random() > 0.42 or (today - day).days < 6:
+            days[day.isoformat()] = 300 + int(chance.random() * chance.random() * 5400)
+            name = BOOKS[min(6, day.timetuple().tm_yday // 55)]["id"]
+            books[name] = books.get(name, 0) + days[day.isoformat()]
+        day += datetime.timedelta(1)
+    if wanted == today.year:
+        for s in sittings.values():
+            days[today.isoformat()] = days.get(today.isoformat(), 0) + s["seconds"]
+            books[s["book"]] = books.get(s["book"], 0) + s["seconds"]
+    of = {b["id"]: b for b in BOOKS}
+    read = [{"id": id, "title": of[id]["title"], "author": of[id]["author"], "seconds": seconds, "pages": seconds // 60, "finishedAt": NOW if id in ("hunger", "frankenstein") else None, "isHere": True} for id, seconds in sorted(books.items(), key=lambda b: -b[1])]
+    return {"year": wanted, "years": [today.year, today.year - 1], "today": today.isoformat(), "seconds": sum(days.values()), "pages": 0, "finished": 2, "days": days, "hours": [0] * 24, "streak": {"now": 6, "longest": 9}, "books": read}
+
+
 
 
 def collection(id):
@@ -42,8 +65,7 @@ def item(i, book):
     year, publisher, genres = FACTS[book["id"]]
     file = HERE / f"{book['id']}.epub"
     metadata = {"title": book["title"], "subtitle": None, "authorName": book["author"], "seriesName": "Alice #1" if book["id"] == "alice" else "", "publisher": publisher, "publishedYear": year, "language": "en", "description": book["description"], "genres": genres}
-    if book["id"] in known:
-        metadata |= {"lookedUpAt": NOW, "firstPublished": year} | ({"originalTitle": {"hunger": "Sult", "dracula": "The Un-Dead"}[book["id"]]} if book["id"] in ("hunger", "dracula") else {})
+    metadata |= {"lookedUpAt": NOW, "firstPublished": year} | ({"originalTitle": {"hunger": "Sult", "dracula": "The Un-Dead"}[book["id"]]} if book["id"] in ("hunger", "dracula") else {})
     # The one without a cover shows how the app sets a title by itself.
     cover = None if book["id"] == "time" else "/cover.jpg"
     return {"id": book["id"], "addedAt": NOW - i * DAY, "updatedAt": NOW - i * DAY, "mediaType": "book", "media": {"metadata": metadata, "coverPath": cover, "ebookFormat": "pdf" if book["id"] == "walden" else "epub", "size": file.stat().st_size if file.exists() else 412_000}}
@@ -77,11 +99,16 @@ class Handler(BaseHTTPRequestHandler):
         # A page of a book on paper, since the simulator has no camera.
         if path == "/test/page":
             return self.answer((HERE / "page.jpg").read_bytes(), kind="image/jpeg")
+        # The page on the web with a code to sign in by, photographed.
+        if path == "/test/code":
+            return self.answer((HERE / "code.jpg").read_bytes(), kind="image/jpeg")
         body = self.body()
         parts = path.strip("/").split("/")
         # What only the tests use: the state here and playing dead.
         if path == "/test/progress":
             return self.answer(progress)
+        if path == "/test/reading":
+            return self.answer(list(sittings.values()))
         if path in ("/test/down", "/test/up"):
             Handler.down = path == "/test/down"
             return self.answer({})
@@ -90,6 +117,10 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/login":
             right = body.get("username") == "reader" and body.get("password") == "correct horse"
             return self.answer(self.user(1), 200) if right else self.answer(b"Unauthorized", 401, "text/plain")
+        if path == "/auth/link":
+            # Slow enough for a picture of it.
+            time.sleep(3)
+            return self.answer(self.user(1)) if body.get("code") == CODE else self.answer(b"The code has expired", 401, "text/plain")
         if path == "/auth/refresh":
             return self.answer(self.user(2)) if self.headers.get("x-refresh-token", "").startswith("refresh-") else self.answer({}, 401)
         if path == "/logout":
@@ -102,15 +133,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer({"libraries": [{"id": "lib", "mediaType": "book"}, {"id": "pods", "mediaType": "podcast"}]})
         if path == "/api/libraries/lib/items":
             return self.answer({"results": [item(i, b) for i, b in enumerate(BOOKS)]})
-        if path == "/api/bogreol/ai":
-            who = body.get("provider") or urlsplit(self.path).query.removeprefix("provider=")
-            if self.command == "PUT":
-                if body.get("key") and not body["key"].startswith("sk-"):
-                    return self.answer(b"No", 400, "text/plain")
-                helpers.update(chosen=who, saved=sorted({*helpers["saved"], who}))
-            if self.command == "DELETE":
-                helpers.update(chosen=None if helpers["chosen"] == who else helpers["chosen"], saved=[s for s in helpers["saved"] if s != who])
-            return self.answer(helpers)
+        if path == "/api/bogreol/reading":
+            if self.command == "GET":
+                asked = dict(parse_qsl(urlsplit(self.path).query)).get("year")
+                return self.answer(year(int(asked) if asked else None))
+            sittings.update({s["id"]: s for s in body["sittings"]})
+            return self.answer(b"OK", kind="text/plain")
         if parts[:2] == ["api", "collections"]:
             if len(parts) == 2 and self.command == "GET":
                 return self.answer({"collections": [collection(id) for id in collections]})
@@ -127,14 +155,6 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 collections[id]["books"] = [b for b in collections[id]["books"] if b not in body["books"]]
             return self.answer(collection(id))
-        if path in ("/api/bogreol/find-facts", "/api/bogreol/look-up") and not helpers["chosen"]:
-            return self.answer(b"No key", 412, "text/plain")
-        if path == "/api/bogreol/find-facts":
-            time.sleep(1)
-            known.add(body["id"])
-            return self.answer({"found": True})
-        if path in ("/api/bogreol/find-description", "/api/bogreol/find-cover"):
-            return self.answer({"found": False})
         if path == "/api/bogreol/look-up":
             time.sleep(1)
             return self.answer(ANSWER)

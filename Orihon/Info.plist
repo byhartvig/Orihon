@@ -4,6 +4,17 @@
 <dict>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>dk.byhartvig.orihon</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>orihon</string>
+			</array>
+		</dict>
+	</array>
 	<key>UIAppFonts</key>
 	<array>
 		<string>SchibstedGrotesk.ttf</string>
@@ -19,7 +30,7 @@
 		<true/>
 	</dict>
 	<key>NSCameraUsageDescription</key>
-	<string>Used to underline words in books on paper. The picture isn’t kept.</string>
+	<string>Used to scan the code from your server, and to underline words in books on paper. The pictures aren’t kept.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Used only when your server is on the same network.</string>
 </dict>

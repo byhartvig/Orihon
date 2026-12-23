@@ -30,13 +30,15 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
     }
 
     @MainActor func testReading() async throws {
-        app.launchEnvironment = ["ORIHON_SITTING": "40", "ORIHON_PAGE": "http://localhost:8377/test/page"]
+        app.launchEnvironment = ["ORIHON_SITTING": "40", "ORIHON_PAGE": "http://localhost:8377/test/page", "ORIHON_CODE": "http://localhost:8377/test/code"]
         app.launch()
 
-        // Signing in, with a wrong password first.
+        // Signing in: first with the code a Bogreol shows on the web, then by hand with a wrong password first.
         let address = app.textFields["Server address"]
         XCTAssert(address.waitForExistence(timeout: 20))
+        try await Task.sleep(for: .seconds(3))
         try await picture("01-log-ind")
+        try await scan()
         type("http://localhost:8377", in: address)
         type("reader", in: app.textFields["Username"])
         type("wrong", in: app.secureTextFields["Password"])
@@ -69,24 +71,10 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
             XCTAssert(app.staticTexts["Constable"].waitForExistence(timeout: 5), "The same book is still there when the phone is closed")
         }
 
-        // What the book lacks is found from its page. The first time a key is needed.
-        let find = app.buttons["Find details"].firstMatch
-        for _ in 0..<5 where !find.exists || !find.isHittable { app.swipeUp() }
-        try await picture("05e-find")
-        press(find)
-        let key = app.secureTextFields["Key"].firstMatch
-        XCTAssert(key.waitForExistence(timeout: 10), "The key is asked for")
-        try await picture("05f-udbydere")
-        press(app.segmentedControls.buttons["OpenAI"])
-        type("wrong", in: key)
-        press(app.buttons["Save"])
-        XCTAssert(app.staticTexts["OpenAI doesn’t accept the key"].waitForExistence(timeout: 10))
-        try await picture("05f2-nøgle")
-        type("sk-only-for-the-test", in: key)
-        press(app.buttons["Save"])
-        XCTAssert(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'The Un-Dead'")).firstMatch.waitForExistence(timeout: 15), "What was found is on the page")
-        try await picture("05g-fundet")
+        XCTAssert(app.staticTexts["Constable"].exists)
+        try await picture("05e-bogside")
         goBack()
+        try await year()
 
         // Reading.
         XCTAssert(resume.waitForExistence(timeout: 5))
@@ -240,6 +228,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         for _ in 0..<4 where !chapter.exists || !chapter.isHittable { app.collectionViews.firstMatch.swipeDown() }
         XCTAssert(chapter.waitForExistence(timeout: 5))
         try await picture("13-indhold")
+        try await search()
         press(app.buttons["Notes"])
         try await Task.sleep(for: .seconds(1))
         try await picture("13b-noter")
@@ -350,6 +339,9 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
             XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Frankenstein'")).firstMatch.exists, "Only what was searched for is left")
         }
 
+        let sittings = String(decoding: try await call("test/reading"), as: UTF8.self)
+        XCTAssert(sittings.contains("alice"), "The time spent reading has reached the server: \(sittings)")
+
         // The widgets: first as the app draws them, then on the real Home Screen.
         XCUIDevice.shared.press(.home)
         try await Task.sleep(for: .seconds(3))
@@ -372,6 +364,68 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         }
         app.launchEnvironment["ORIHON_OPENING"] = nil
         try await addWidget()
+    }
+
+    /// The camera opens out of the button, finds the code and signs in. Afterwards the app is signed out again.
+    @MainActor private func scan() async throws {
+        if canFold {
+            try await pose(.open)
+            try await picture("01a-log-ind-åben")
+            try await pose(.closed)
+        }
+        press(app.buttons["Scan a code"])
+        XCTAssert(app.buttons["Close"].waitForExistence(timeout: 10))
+        try await Task.sleep(for: .seconds(1))
+        try await picture("01b-scanner")
+        let working = app.descendants(matching: .any).matching(NSPredicate(format: "label IN {'Signing in', 'Signed in'}")).firstMatch
+        XCTAssert(working.waitForExistence(timeout: 15), "The code is found")
+        try await picture("01c-kode-fundet")
+        _ = app.descendants(matching: .any)["Signed in"].firstMatch.waitForExistence(timeout: 6)
+        try await picture("01d-logget-ind")
+        XCTAssert(app.buttons["Sort and more"].waitForExistence(timeout: 20), "The code signs in")
+        try await Task.sleep(for: .seconds(2))
+        press(app.buttons["Sort and more"])
+        press(app.buttons["Sign out"])
+        press(app.alerts.buttons["Sign out"])
+        XCTAssert(app.textFields["Server address"].waitForExistence(timeout: 10))
+        try await Task.sleep(for: .seconds(2))
+    }
+
+    /// What was read in a year.
+    @MainActor private func year() async throws {
+        press(app.buttons["Sort and more"])
+        press(app.buttons["Your reading"])
+        let words = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'days in a row'")).firstMatch
+        XCTAssert(words.waitForExistence(timeout: 10), "The year is there")
+        try await Task.sleep(for: .seconds(1))
+        try await picture("05h-læsning")
+        if canFold {
+            try await pose(.open)
+            try await picture("05i-læsning-åben")
+            try await pose(.closed)
+        }
+        press(app.buttons["Close"])
+        try await Task.sleep(for: .seconds(1))
+    }
+
+    /// Finds a word in the book, goes to it and opens the contents again.
+    @MainActor private func search() async throws {
+        let field = app.searchFields.firstMatch
+        XCTAssert(field.waitForExistence(timeout: 5), "The book can be searched")
+        guard field.exists else { return }
+        field.tap()
+        field.typeText("curious")
+        let found = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'curious'")).firstMatch
+        XCTAssert(found.waitForExistence(timeout: 20), "The word is found")
+        try await Task.sleep(for: .seconds(2))
+        try await picture("13c-søgning-i-bogen")
+        press(found)
+        try await Task.sleep(for: .seconds(1))
+        try await picture("13d-fundet")
+        try await Task.sleep(for: .seconds(4))
+        tap(0.5)
+        press(app.buttons["Contents"])
+        try await Task.sleep(for: .seconds(1))
     }
 
     /// Collections: one from the server, one made here, and a book dragged into it.

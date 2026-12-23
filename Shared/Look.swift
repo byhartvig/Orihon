@@ -11,6 +11,10 @@ extension Color {
     static let page = Color(light: 0xFFFFFF, dark: 0x0D0D0D)
     static let surface = Color(light: 0xF4F4F4, dark: 0x1C1C1C)
     static let ink = Color(light: 0x141414, dark: 0xF2F2F2)
+    static let button = Color(light: 0xE6E6E6, dark: 0x303030)
+    /// The empty page one signs in on, and what there is to fill in on it.
+    static let blank = Color(light: 0xF5F5F5, dark: 0x111111)
+    static let field = Color(light: 0xFFFFFF, dark: 0x1E1E1E)
     static let quiet = Color(light: 0x6B6B6B, dark: 0xA0A0A0)
     /// Where the page lies when it isn't being read.
     static let table = Color(light: 0xE7E7E7, dark: 0x181818)
@@ -49,11 +53,11 @@ extension View {
     }
 }
 
-/// The one strong button on a page: Apple's own in Liquid Glass, tinted with ink.
-struct InkButton: PrimitiveButtonStyle {
+/// The one strong button on a page: Apple's own in Liquid Glass, tinted very light grey, or very dark grey on a dark phone.
+struct StrongButton: PrimitiveButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        Button(role: configuration.role, action: configuration.trigger) { configuration.label.font(.app(16)).fontWeight(.semibold).foregroundStyle(Color.page) }
-            .buttonStyle(.glassProminent).buttonBorderShape(.capsule).controlSize(.large).tint(.ink)
+        Button(role: configuration.role, action: configuration.trigger) { configuration.label.font(.app(16)).fontWeight(.semibold).foregroundStyle(Color.ink) }
+            .buttonStyle(.glassProminent).buttonBorderShape(.capsule).controlSize(.large).tint(.button)
     }
 }
 

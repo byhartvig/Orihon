@@ -1,0 +1,165 @@
+import Charts
+import SwiftUI
+
+/// What was read in a year: the time, a dot for each day, and the books.
+struct ReadingView: View {
+    @Environment(Library.self) private var library
+    @Environment(\.dismiss) private var dismiss
+    @State private var year: ReadingYear?
+    @State private var chosen: Int?
+    @State private var problem: LocalizedStringResource?
+    /// The day that was pressed, written as the server writes it.
+    @State private var day: String?
+    let open: (Book.ID) -> Void
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if let year {
+                    Group {
+                        if year.books.isEmpty { Text("Nothing read yet").foregroundStyle(Color.quiet) } else {
+                            summary(year).padding(.bottom, 8)
+                            YearChart(year: year, day: $day).padding(.bottom, 24)
+                            ForEach(year.books) { read in row(read) }
+                        }
+                    }
+                    .listRowSeparator(.hidden).listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 6, leading: 24, bottom: 6, trailing: 24))
+                }
+            }
+            .listStyle(.plain).onPaper()
+            .overlay { if year == nil { if let problem { Text(problem).foregroundStyle(Color.quiet) } else { ProgressView() } } }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { dismiss() } }
+                if let year, year.years.count > 1 {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Menu(String(year.year)) {
+                            Picker("Year", selection: Binding { year.year } set: { chosen = $0 }) { ForEach(year.years, id: \.self) { Text(String($0)) } }
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Your reading").navigationBarTitleDisplayMode(.inline)
+        }
+        .presentationDetents([.large])
+        .task(id: chosen) { await fetch() }
+    }
+
+    private func fetch() async {
+        // What was shown the last time is there at once.
+        if year == nil { year = library.lastYear }
+        do {
+            let found = try await library.reading(in: chosen)
+            withAnimation(.smooth) { (year, day) = (found, nil) }
+        } catch is CancellationError {
+        } catch {
+            problem = library.reason(error)
+        }
+    }
+
+    private func summary(_ year: ReadingYear) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(Self.time(day.map { year.days[$0] ?? 0 } ?? year.seconds)).font(.book(52, .largeTitle)).contentTransition(.numericText()).minimumScaleFactor(0.6).lineLimit(1)
+            Text(day.flatMap(Self.date) ?? Self.words(year)).foregroundStyle(Color.quiet).contentTransition(.opacity)
+        }
+        .animation(.smooth(duration: 0.3), value: day)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func row(_ read: ReadingYear.Read) -> some View {
+        let book = library.book(read.id)
+        return Button { open(read.id) } label: {
+            HStack(spacing: 16) {
+                Cover(book: book ?? Book(id: read.id, title: read.title, author: read.author, genres: [], format: "", size: 0, addedAt: 0, updatedAt: 0, hasCover: false)).frame(width: 40)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(read.title).font(.book(17)).lineLimit(2)
+                    Text(read.author).font(.app(14, .subheadline)).foregroundStyle(Color.quiet).lineLimit(1)
+                }
+                Spacer(minLength: 8)
+                HStack(spacing: 6) {
+                    if read.finishedAt != nil { Image(systemName: "checkmark").font(.system(size: 12, weight: .semibold)).accessibilityLabel("Finished") }
+                    if read.seconds > 0 { Text(Self.time(read.seconds)).monospacedDigit() }
+                }
+                .font(.app(14, .subheadline)).foregroundStyle(Color.quiet)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain).disabled(book == nil)
+    }
+
+    static func time(_ seconds: Int) -> String {
+        Duration.seconds(seconds > 0 ? max(60, seconds) : 0).formatted(.units(allowed: [.hours, .minutes], width: .narrow).locale(.app))
+    }
+
+    private static func date(_ day: String) -> String? {
+        let parts = day.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3, let date = Calendar(identifier: .gregorian).date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2])) else { return nil }
+        return date.formatted(.dateTime.day().month(.wide).locale(.app))
+    }
+
+    private static func words(_ year: ReadingYear) -> String {
+        var words: [String] = []
+        if year.year == year.years.first, year.streak.now > 1 { words.append(String(localized: "\(year.streak.now) days in a row")) }
+        if year.finished > 0 { words.append(year.finished == 1 ? String(localized: "1 book finished") : String(localized: "\(year.finished) books finished")) }
+        return words.isEmpty ? String(localized: "\(year.days.count) days") : words.joined(separator: " · ")
+    }
+}
+
+/// The months below each other, with a dot for each day. The more was read, the larger the dot; an hour fills it.
+private struct YearChart: View {
+    let year: ReadingYear
+    @Binding var day: String?
+    @State private var width: CGFloat = 0
+
+    private struct Dot: Identifiable { let id: String; let day: Int; let month: String; let seconds: Int; let isToday: Bool }
+    private static let months: [String] = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.locale = .app
+        return calendar.shortMonthSymbols
+    }()
+
+    private var dots: [Dot] {
+        let calendar = Calendar(identifier: .gregorian)
+        return (1...12).flatMap { month in
+            let first = calendar.date(from: DateComponents(year: year.year, month: month, day: 1)) ?? .now
+            return (calendar.range(of: .day, in: .month, for: first) ?? 1..<31).map { day in
+                let id = Self.id(year.year, month, day)
+                return Dot(id: id, day: day, month: Self.months[month - 1], seconds: year.days[id] ?? 0, isToday: id == year.today)
+            }
+        }
+    }
+
+    private static func id(_ year: Int, _ month: Int, _ day: Int) -> String { "\(year)-\(month < 10 ? "0" : "")\(month)-\(day < 10 ? "0" : "")\(day)" }
+
+    var body: some View {
+        // What the names of the months leave to each day.
+        let cell = min(20, max(6, (width - 36) / 31))
+        Chart(dots) { dot in
+            PointMark(x: .value("Day", dot.day), y: .value("Month", dot.month))
+                .symbolSize(size(dot, in: cell))
+                .foregroundStyle(dot.isToday ? Color.ribbon : dot.seconds > 0 ? Color.ink : Color.quiet.opacity(0.35))
+                .accessibilityLabel(Text(verbatim: "\(dot.month) \(dot.day)")).accessibilityValue(ReadingView.time(dot.seconds)).accessibilityHidden(dot.seconds == 0)
+        }
+        .chartXScale(domain: 0.5...31.5)
+        .chartYScale(domain: Self.months)
+        .chartXAxis(.hidden)
+        .chartYAxis { AxisMarks(position: .leading) { _ in AxisValueLabel().font(.app(12, .caption)).foregroundStyle(Color.quiet) } }
+        .chartLegend(.hidden)
+        .chartGesture { chart in
+            SpatialTapGesture().onEnded { tap in
+                guard let x = chart.value(atX: tap.location.x, as: Double.self), let name = chart.value(atY: tap.location.y, as: String.self), let month = Self.months.firstIndex(of: name) else { return day = nil }
+                let pressed = Self.id(year.year, month + 1, min(31, max(1, Int(x.rounded()))))
+                day = pressed == day || year.days[pressed] == nil ? nil : pressed
+            }
+        }
+        .frame(height: max(1, max(cell, 15) * 12))
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .sensoryFeedback(.selection, trigger: day)
+    }
+
+    /// Charts measures its symbols by area.
+    private func size(_ dot: Dot, in cell: CGFloat) -> CGFloat {
+        let full = dot.seconds > 0 ? 0.3 + 0.6 * min(1, Double(dot.seconds) / 3600).squareRoot() : dot.isToday ? 0.4 : 0.18
+        let across = cell * full * (dot.id == day ? 1.4 : 1)
+        return across * across * .pi / 4
+    }
+}

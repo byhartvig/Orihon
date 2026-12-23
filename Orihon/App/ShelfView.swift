@@ -16,9 +16,8 @@ struct ShelfView: View {
     @State private var isSearching = false
     @State private var isSigningIn = false
     @State private var isLeaving = false
-    @State private var isAddingKey = false
     @State private var isUnderlining = false
-    @State private var isChoosingHelper = false
+    @State private var isShowingReading = false
     @State private var isMakingFolder = false
     private struct Opened: Identifiable { let book: Book; let line: Underline; var id: String { line.id } }
     @State private var opened: Opened?
@@ -31,7 +30,6 @@ struct ShelfView: View {
                     if let current = library.current { CurrentBook(book: current, covers: covers, open: { open(current.id) }, read: { read(current) }).padding(.bottom, 60) }
                     if !library.folders.isEmpty { FolderRow(covers: covers) { openFolder($0.id) }.padding(.bottom, 44) }
                     heading.padding(.bottom, 8)
-                    finding
                 }
                 BookGrid(books: books, shown: shown, covers: covers) { open($0) }
             }
@@ -68,9 +66,12 @@ struct ShelfView: View {
                 library.removeLines([opened.line.id], in: opened.book)
             }
         }
-        .sheet(isPresented: $isAddingKey) { HelperView { library.findAll() } }
-        .onChange(of: library.stopped) { if library.stopped == .needsKey { isAddingKey = true } }
-        .sheet(isPresented: $isChoosingHelper) { HelperView() }
+        .sheet(isPresented: $isShowingReading) {
+            ReadingView { id in
+                isShowingReading = false
+                open(id)
+            }
+        }
         .sheet(isPresented: $isMakingFolder) { FolderForm(folder: nil) }
         .alert("The collection wasn’t changed", isPresented: Binding { library.folderProblem != nil } set: { if !$0 { library.folderProblem = nil } }) {
             Button("OK") {}
@@ -91,10 +92,7 @@ struct ShelfView: View {
             Picker("Sort by", selection: $order.animation(.smooth)) { ForEach(Order.allCases, id: \.self) { Text($0.name) } }
             Section {
                 Button("New collection", systemImage: "folder.badge.plus") { isMakingFolder = true }
-                if !library.incomplete.isEmpty, library.booksLeft == 0 {
-                    Button("Find details for \(library.incomplete.count) books", systemImage: "text.magnifyingglass") { library.findAll() }
-                }
-                Button("Looking things up", systemImage: "magnifyingglass") { isChoosingHelper = true }
+                if library.keepsReading { Button("Your reading", systemImage: "calendar") { isShowingReading = true } }
             }
             Section(library.address?.host() ?? "") {
                 if library.needsLogin { Button("Sign in again", systemImage: "person.crop.circle.badge.exclamationmark") { isSigningIn = true } }
@@ -126,18 +124,6 @@ struct ShelfView: View {
             .frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
         }
         .buttonStyle(.plain)
-    }
-
-    /// Only there while the server fills in many books, or when it had to stop.
-    @ViewBuilder private var finding: some View {
-        Group {
-            if library.booksLeft > 0 {
-                Text("Finding details… \(library.booksLeft) left").monospacedDigit()
-            } else if case .failed(let reason) = library.stopped {
-                Text(reason)
-            }
-        }
-        .font(.app(15, .subheadline)).foregroundStyle(Color.quiet).padding(.bottom, 16)
     }
 
     /// The book being read has its own place at the top.
@@ -198,10 +184,10 @@ struct ReadButton: View {
         Button(action: read) {
             ZStack {
                 Text(place?.isFinished == true ? "Read again" : place?.isStarted == true ? "Continue" : "Read").opacity(isFetching ? 0 : 1)
-                if isFetching { ProgressView().tint(.page) }
+                if isFetching { ProgressView().tint(.ink) }
             }
         }
-        .buttonStyle(InkButton())
+        .buttonStyle(StrongButton())
         .disabled(isFetching)
     }
 }

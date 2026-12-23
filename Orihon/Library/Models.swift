@@ -35,31 +35,37 @@ nonisolated struct Folder: Codable, Identifiable, Hashable, Sendable {
     var books: [String]
 }
 
-/// Who can look things up for the server, each with a key of the reader's own.
-nonisolated enum Helper: String, CaseIterable, Sendable {
-    case deepseek, openai, claude
-
-    var name: String {
-        switch self {
-        case .deepseek: "DeepSeek"
-        case .openai: "OpenAI"
-        case .claude: "Claude"
-        }
-    }
-    /// Where a key is made.
-    var keys: URL {
-        switch self {
-        case .deepseek: URL(string: "https://platform.deepseek.com/api_keys")!
-        case .openai: URL(string: "https://platform.openai.com/api-keys")!
-        case .claude: URL(string: "https://platform.claude.com/settings/keys")!
-        }
-    }
+/// One time of reading, without long breaks. The server keeps them, so a whole year can be told of when it is over.
+nonisolated struct Sitting: Codable, Hashable, Sendable {
+    var id: String
+    var book: String
+    /// Milliseconds since 1970, as the server counts.
+    var startedAt: Double
+    var seconds: Int
+    var pages: Int
 }
 
-/// Who is chosen, and who the server has a key for. The keys themselves never come back.
-nonisolated struct Helpers: Decodable, Equatable, Sendable {
-    var chosen: String?
-    var saved: [String]
+/// What was read in a year, as Bogreol adds it up.
+nonisolated struct ReadingYear: Codable, Equatable, Sendable {
+    struct Streak: Codable, Equatable, Sendable { var now: Int; var longest: Int }
+    struct Read: Codable, Equatable, Identifiable, Sendable {
+        var id: String
+        var title: String
+        var author: String
+        var seconds: Int
+        var finishedAt: Double?
+    }
+    var year: Int
+    /// The newest first.
+    var years: [Int]
+    /// Days are written as 2027-01-31.
+    var today: String
+    var seconds: Int
+    var pages: Int
+    var finished: Int
+    var days: [String: Int]
+    var streak: Streak
+    var books: [Read]
 }
 
 /// Where the reader is in a book. `place` is an epub CFI, the same text Audiobookshelf's other apps save.

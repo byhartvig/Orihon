@@ -10,6 +10,7 @@ struct ReaderView: View {
 
     let book: Book
     @State private var page: ReaderPage
+    @State private var clock: ReadingClock
     /// The page fills the screen while it is read. Otherwise it lies on a table as a card, with the controls or its other looks around it.
     private enum Mode { case reading, controls, look }
     @State private var mode = Mode.reading
@@ -45,6 +46,7 @@ struct ReaderView: View {
     init(book: Book) {
         self.book = book
         _page = State(initialValue: ReaderPage(book: Library.file(of: book)))
+        _clock = State(initialValue: ReadingClock(book: book.id))
     }
 
     var body: some View {
@@ -85,7 +87,15 @@ struct ReaderView: View {
         .persistentSystemOverlays(mode == .reading ? .hidden : .automatic)
         .onChange(of: look) { if mode != .look { page.setLook(look, system) } }
         .onChange(of: system) { page.setLook(look, system) }
-        .onChange(of: phase) { if phase == .active { page.wake() } else { save() } }
+        .onChange(of: phase) {
+            if phase == .active {
+                page.wake()
+                clock.go()
+            } else {
+                save()
+                clock.stop()
+            }
+        }
         .task(id: left > 0) {
             while left > 0 {
                 try? await Task.sleep(for: .seconds(4))
@@ -94,13 +104,16 @@ struct ReaderView: View {
                 if UIApplication.shared.applicationState == .active { left = max(0, left - 4 / Self.sitting) }
             }
         }
-        .onDisappear(perform: save)
+        .onDisappear {
+            save()
+            clock.stop()
+        }
         .onAppear(perform: listen)
         .sheet(isPresented: $showsContents) {
-            ContentsView(chapters: page.contents, current: page.position?.chapterId, bookmarks: library.bookmarks(in: book), lines: library.lines(in: book)) { target in
+            ContentsView(page: page, bookmarks: library.bookmarks(in: book), lines: library.lines(in: book)) { target, isFound in
                 showsContents = false
                 mode = .reading
-                jump { page.go(to: target) }
+                jump { if isFound { page.show(target) } else { page.go(to: target) } }
             } remove: { ids in
                 library.removeBookmarks(ids, in: book)
                 page.setBookmarks(library.bookmarks(in: book).map(\.id), marked: page.marked.filter { !ids.contains($0) })
@@ -397,7 +410,7 @@ struct ReaderView: View {
         dismiss()
     }
 
-    private var hasContents: Bool { !page.contents.isEmpty || !library.bookmarks(in: book).isEmpty || !library.lines(in: book).isEmpty }
+    private var hasContents: Bool { page.canBeSearched || !page.contents.isEmpty || !library.bookmarks(in: book).isEmpty || !library.lines(in: book).isEmpty }
 
     private var tools: some View {
         HStack(spacing: 10) {
@@ -467,6 +480,8 @@ struct ReaderView: View {
     // MARK: Reading
 
     private func listen() {
+        clock.keep = { library.keep($0) }
+        clock.go()
         page.onMiddle = { show(mode == .reading ? .controls : .reading) }
         page.onTurn = {
             hasJumped = false
@@ -485,6 +500,7 @@ struct ReaderView: View {
             library.setPages(position.pages, in: book)
             // Folding the phone moves the text around, but the reader is still at the same place.
             guard !position.byLayout else { return }
+            clock.turned(to: position)
             unsaved = position
             saving?.cancel()
             saving = Task {
@@ -524,15 +540,30 @@ private struct LikePhone: ViewModifier {
     func body(content: Content) -> some View { content.foregroundStyle(Color.ink).tint(.ink).environment(\.colorScheme, system) }
 }
 
+/// Apple's own field, where the book has words to find.
+private struct SearchField: ViewModifier {
+    @Binding var words: String
+    let isShown: Bool
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if isShown { content.searchable(text: $words, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search the book") } else { content }
+    }
+}
+
 private struct ContentsView: View {
-    let chapters: [Chapter]
-    let current: String?
+    let page: ReaderPage
     let bookmarks: [Bookmark]
     let lines: [Underline]
-    /// Goes to the place of a chapter, a bookmark or an underlined passage.
-    let choose: (String) -> Void
+    /// Goes to the place of a chapter, a bookmark or an underlined passage. True when it was searched for, and is to be pointed out.
+    let choose: (String, Bool) -> Void
     let remove: ([String]) -> Void
     @State private var showsNotes = false
+    @State private var words = ""
+    private var wanted: String { words.trimmingCharacters(in: .whitespacesAndNewlines) }
+    /// One letter is in every line.
+    private var isSearching: Bool { wanted.count > 1 }
+    private var chapters: [Chapter] { page.contents }
+    private var current: String? { page.position?.chapterId }
 
     private struct Entry: Identifiable { let id: Int; let chapter: Chapter; let depth: Int }
     private var entries: [Entry] {
@@ -550,9 +581,9 @@ private struct ContentsView: View {
 
     var body: some View {
         NavigationStack {
-            Group { if showsNotes || chapters.isEmpty { notes } else { all } }
+            Group { if isSearching { found } else if showsNotes || chapters.isEmpty { notes } else { all } }
                 .toolbar {
-                    if !marks.isEmpty, !chapters.isEmpty {
+                    if !marks.isEmpty, !chapters.isEmpty, !isSearching {
                         ToolbarItem(placement: .principal) {
                             Picker("Show", selection: $showsNotes) {
                                 Text("Chapters").tag(false)
@@ -564,14 +595,40 @@ private struct ContentsView: View {
                 }
                 .onChange(of: marks.isEmpty) { if marks.isEmpty { showsNotes = false } }
                 .navigationTitle("Contents").navigationBarTitleDisplayMode(.inline)
+                .modifier(SearchField(words: $words, isShown: page.canBeSearched))
+                .task(id: wanted) {
+                    // Not at every letter.
+                    if isSearching { try? await Task.sleep(for: .milliseconds(300)) }
+                    if !Task.isCancelled { page.find(isSearching ? wanted : "") }
+                }
         }
         .presentationDetents([.medium, .large])
+    }
+
+    /// Where the words are, chapter by chapter.
+    private var found: some View {
+        List {
+            ForEach(page.found.chapters) { chapter in
+                Section {
+                    ForEach(chapter.places) { place in
+                        Button { choose(place.target, true) } label: { Text(place.text).font(.book(16)).lineSpacing(3).lineLimit(3).frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect) }
+                            .buttonStyle(.plain).listRowSeparator(.hidden).listRowBackground(Color.clear)
+                    }
+                } header: {
+                    Text(chapter.label.isEmpty ? String(localized: "Untitled") : chapter.label).font(.app(13, .footnote)).foregroundStyle(Color.quiet)
+                }
+            }
+        }
+        .listStyle(.plain).onPaper()
+        .overlay {
+            if page.found.chapters.isEmpty { if page.found.isDone, page.found.words == wanted { ContentUnavailableView.search(text: wanted) } else { ProgressView() } }
+        }
     }
 
     private var notes: some View {
         List {
             ForEach(marks) { mark in
-                Button { choose(mark.id) } label: {
+                Button { choose(mark.id, false) } label: {
                     switch mark {
                     case .line(let line): LineRow(line: line)
                     case .page(let bookmark):
@@ -592,7 +649,7 @@ private struct ContentsView: View {
     private var all: some View {
         ScrollViewReader { list in
             List(entries) { line in
-                Button { choose(line.chapter.target) } label: {
+                Button { choose(line.chapter.target, false) } label: {
                     HStack {
                         Text(line.chapter.label.isEmpty ? String(localized: "Untitled") : line.chapter.label).font(.book(16)).fontWeight(line.chapter.id == current ? .bold : .regular)
                         Spacer(minLength: 12)

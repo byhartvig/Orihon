@@ -8,7 +8,6 @@ struct NoteView: View {
     /// Takes the line away again.
     let remove: () -> Void
     @State private var note: String
-    @State private var isAddingKey = false
 
     init(book: Book, line: Underline, remove: @escaping () -> Void) {
         (self.book, self.line, self.remove) = (book, line, remove)
@@ -29,7 +28,6 @@ struct NoteView: View {
         }
         .animation(.easeOut(duration: 0.25), value: now.answer)
         .animation(.easeOut(duration: 0.25), value: library.lookUp(of: line, in: book))
-        .sheet(isPresented: $isAddingKey) { HelperView { library.lookUp(line, in: book) } }
         .onAppear { if now.answer == nil { library.lookUp(line, in: book) } }
         .onChange(of: note) { library.setNote(note.trimmingCharacters(in: .whitespacesAndNewlines), for: line, in: book) }
     }
@@ -40,9 +38,7 @@ struct NoteView: View {
             Text("Looking it up…").font(.app(16)).foregroundStyle(Color.quiet).transition(.blurReplace)
         case .failed(let reason):
             Text(reason).font(.app(16)).foregroundStyle(Color.quiet).transition(.blurReplace)
-        case .needsKey:
-            Button { isAddingKey = true } label: { Text("Choose who looks it up").font(.app(16)).fontWeight(.medium).frame(minHeight: 44).contentShape(.rect) }.buttonStyle(.plain)
-        case .nothing, nil:
+        case nil:
             if let answer = now.answer {
                 if answer.sentences.isEmpty {
                     Text("Nothing was found").font(.app(16)).foregroundStyle(Color.quiet).transition(.blurReplace)

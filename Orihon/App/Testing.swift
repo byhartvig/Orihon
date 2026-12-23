@@ -11,6 +11,8 @@ enum Testing {
     static let days = values["ORIHON_DAYS"].flatMap(Int.init) ?? 0
     /// The picture to use instead of a camera.
     static let page = values["ORIHON_PAGE"].flatMap { URL(string: $0) }
+    /// The picture of a code to sign in with, instead of a camera.
+    static let code = values["ORIHON_CODE"].flatMap { URL(string: $0) }
     /// Shows the widgets instead of the app.
     static let showsWidgets = values["ORIHON_WIDGETS"] != nil
     /// Where the opening stands still, from 0 to 1.
@@ -19,6 +21,7 @@ enum Testing {
     static let sitting: Double? = nil
     static let days = 0
     static let page: URL? = nil
+    static let code: URL? = nil
     static let showsWidgets = false
     static let opening: Double? = nil
     #endif

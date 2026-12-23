@@ -24,24 +24,23 @@ final class Library {
         var lines: [String: [Underline]]?
         /// Books on paper, known only to this phone.
         var paper: [Book]?
-        /// Books the server has already tried to fill in. They aren't suggested again.
-        var asked: Set<String>?
         var folders: [Folder]?
+        /// Times of reading the server hasn't got yet.
+        var sittings: [Sitting]?
+        /// Whether the server keeps them. Only Bogreol does.
+        var keepsReading: Bool?
+        /// The last year that was shown, for when there is no network.
+        var year: ReadingYear?
     }
 
     /// How it goes with something the server was asked to find out. Without an entry it wasn't asked, or has answered.
-    enum Asking: Equatable { case asking, nothing, needsKey, failed(LocalizedStringResource) }
+    enum Asking: Equatable { case asking, failed(LocalizedStringResource) }
 
     private var saved: Saved?
     private(set) var downloads: [String: Download] = [:]
     private(set) var onPhone: Set<String> = []
     /// The passages being looked up, by book and place.
     private var lookUps: [String: Asking] = [:]
-    /// The books being filled in, by id.
-    private(set) var finds: [String: Asking] = [:]
-    /// How many are left when many books are filled in, and why it stopped if it did.
-    private(set) var booksLeft = 0
-    private(set) var stopped: Asking?
     /// Why a collection couldn't be changed.
     var folderProblem: LocalizedStringResource?
     private(set) var isRefreshing = false
@@ -94,7 +93,12 @@ final class Library {
     // MARK: Login
 
     func signIn(address: URL, username: String, password: String) async throws {
-        let login = try await Server.signIn(address: address, username: username, password: password)
+        await enter(try await Server.signIn(address: address, username: username, password: password))
+    }
+
+    /// Goes in with a login the server has given.
+    func enter(_ login: Server.SignedIn) async {
+        let address = login.server.address
         Keychain.save(login.tokens)
         // Signing in again to the same library keeps what was read in the meantime.
         if saved?.address != address || saved?.username != login.username {
@@ -135,6 +139,7 @@ final class Library {
             }
             saved!.places = places
             await send()
+            await sendSittings()
             let books = try await server.books()
             guard saved != nil else { return }
             saved!.books = books.sorted { $0.addedAt > $1.addedAt }
@@ -159,6 +164,53 @@ final class Library {
             UIApplication.shared.endBackgroundTask(time)
         }
     }
+
+    // MARK: What has been read
+
+    var keepsReading: Bool { saved?.keepsReading == true }
+    var lastYear: ReadingYear? { saved?.year }
+
+    /// Kept here until the server has it. The same sitting may come again, longer.
+    func keep(_ sitting: Sitting) {
+        let others = (saved?.sittings ?? []).filter { $0.id != sitting.id }
+        saved?.sittings = others + [sitting]
+        write()
+        let time = UIApplication.shared.beginBackgroundTask()
+        Task {
+            await sendSittings()
+            UIApplication.shared.endBackgroundTask(time)
+        }
+    }
+
+    /// Asked also when there is nothing to send: that is how the app learns whether the server keeps them.
+    private func sendSittings() async {
+        guard let server, saved != nil else { return }
+        let sent = Array((saved?.sittings ?? []).prefix(500))
+        do {
+            try await server.keep(sent)
+            let left = (saved?.sittings ?? []).filter { !sent.contains($0) }
+            saved?.sittings = left
+            saved?.keepsReading = true
+        } catch ServerError.status(404) {
+            saved?.sittings = nil
+            saved?.keepsReading = false
+        } catch {
+            return noteFailure(error)
+        }
+        write()
+    }
+
+    func reading(in year: Int?) async throws -> ReadingYear {
+        await sendSittings()
+        let found = try await signedIn.reading(in: year)
+        if found.year == found.years.first {
+            saved?.year = found
+            write()
+        }
+        return found
+    }
+
+    // MARK: Pages and bookmarks
 
     func setPages(_ pages: Int, in book: Book) {
         guard saved?.pages[book.id] != pages else { return }
@@ -274,7 +326,7 @@ final class Library {
     }
 
     private func why(_ error: Error) -> LocalizedStringResource {
-        if case .failed(let words) = reason(error) { words } else { "There was no answer. Try again later" }
+        reason(error)
     }
 
     private var allLines: [(book: Book, line: Underline)] { books.flatMap { book in lines(in: book).map { (book: book, line: $0) } } }
@@ -313,63 +365,10 @@ final class Library {
                 change(line, in: book) { $0.answer = answer }
                 lookUps[name] = nil
             } catch {
-                lookUps[name] = reason(error)
+                lookUps[name] = .failed(reason(error))
             }
         }
     }
-
-    func isIncomplete(_ book: Book) -> Bool { !book.isPaper && (book.about == nil || !book.hasCover || book.isLookedUp != true) }
-    var incomplete: [Book] { books.filter { isIncomplete($0) && saved?.asked?.contains($0.id) != true } }
-
-    /// Fills in what one book lacks.
-    func find(_ book: Book) {
-        guard finds[book.id] != .asking else { return }
-        Task { await fill(book) }
-    }
-
-    /// Fills in one book after the other: the catalogues turn away those who ask for many at once.
-    func findAll() {
-        guard booksLeft == 0 else { return }
-        let books = incomplete
-        booksLeft = books.count
-        stopped = nil
-        Task {
-            defer { booksLeft = 0 }
-            for book in books where finds[book.id] != .asking {
-                await fill(book)
-                switch finds[book.id] {
-                case .needsKey, .failed:
-                    stopped = finds[book.id]
-                    finds[book.id] = nil
-                    return
-                default: booksLeft -= 1
-                }
-            }
-        }
-    }
-
-    private func fill(_ book: Book) async {
-        guard let server else { return }
-        finds[book.id] = .asking
-        var isFound = false, result: Asking?
-        do {
-            if book.about == nil { isFound = try await server.find(.description, for: book.id) }
-            if book.isLookedUp != true { isFound = try await server.find(.facts, for: book.id) || isFound }
-            if !book.hasCover { isFound = try await server.find(.cover, for: book.id) || isFound }
-            let asked = (saved?.asked ?? []).union([book.id])
-            saved?.asked = asked
-            write()
-            if !isFound { result = .nothing }
-        } catch {
-            result = reason(error)
-        }
-        if isFound { await refresh() }
-        finds[book.id] = result
-    }
-
-    func helpers() async throws -> Helpers { try await signedIn.helpers() }
-    func choose(_ helper: Helper, key: String) async throws -> Helpers { try await signedIn.choose(helper, key: key) }
-    func forget(_ helper: Helper) async throws -> Helpers { try await signedIn.forget(helper) }
 
     private var signedIn: Server {
         get throws {
@@ -378,16 +377,15 @@ final class Library {
         }
     }
 
-    private func reason(_ error: Error) -> Asking {
+    func reason(_ error: Error) -> LocalizedStringResource {
         switch error {
-        case ServerError.status(412): return .needsKey
-        case ServerError.status(404): return .failed("Your server can’t do this")
-        case ServerError.status(402): return .failed("Your account there is empty. Add to it or choose another")
+        case ServerError.status(404): return "Your server can’t do this"
+        case ServerError.status(429): return "That was a lot this month. There is more next month"
         case ServerError.signedOut:
             needsLogin = true
-            return .failed("Sign in again")
-        case let error as URLError where error.code != .timedOut: return .failed("You have to be online for this")
-        default: return .failed("There was no answer. Try again later")
+            return "Sign in again"
+        case let error as URLError where error.code != .timedOut: return "You have to be online for this"
+        default: return "There was no answer. Try again later"
         }
     }
 

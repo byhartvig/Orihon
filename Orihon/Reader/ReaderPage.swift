@@ -39,6 +39,16 @@ final class ReaderPage: NSObject {
         var byLayout: Bool
     }
 
+    /// Where the words searched for are. It fills up while the search goes through the book.
+    struct Found: Equatable {
+        struct Place: Identifiable, Equatable { let id: Int; let target: String; let text: AttributedString }
+        struct Chapter: Identifiable, Equatable { let id: Int; let label: String; var places: [Place] }
+        var words = ""
+        var chapters: [Chapter] = []
+        var isDone = false
+    }
+
+    private(set) var found = Found()
     private(set) var position: Position?
     private(set) var contents: [Chapter] = []
     /// The bookmarks on the pages one can see now.
@@ -145,6 +155,19 @@ final class ReaderPage: NSObject {
     func go(to target: String) { run("reader.go(value)", target) }
     func seek(_ fraction: Double) { run("reader.seek(value)", fraction) }
 
+    /// A comic has no words.
+    var canBeSearched: Bool { isOpen && book.pathExtension != "cbz" }
+
+    /// Nothing stops the search that goes on.
+    func find(_ words: String) {
+        guard isOpen, found.words != words else { return }
+        found = Found(words: words)
+        run("reader.find(value)", words)
+    }
+
+    /// Goes to a place that was found, and marks the words for a moment.
+    func show(_ target: String) { run("reader.show(value)", target) }
+
     private func run(_ script: String, _ value: Any = 0) {
         webView.callAsyncJavaScript(script, arguments: ["value": value], in: nil, in: .page) { [weak self] result in
             // Without this a book that can't be opened would only go on loading.
@@ -191,6 +214,25 @@ final class ReaderPage: NSObject {
             onUnderline(Underline(place: drawn.place, text: drawn.text, before: drawn.before, after: drawn.after, chapter: drawn.chapter, fraction: drawn.fraction, madeAt: Date.now.timeIntervalSince1970 * 1000))
         case "line":
             if let place = body["place"] as? String { onLine(place, body["onLeft"] as? Bool ?? true) }
+        case "found":
+            struct Batch: Decodable {
+                struct Place: Decodable { var label, before, match, after, target: String }
+                var words: String
+                var places: [Place]
+                var done: Bool
+            }
+            // An older search may still have something to say.
+            guard let batch = value(Batch.self), batch.words == found.words else { return }
+            var all = found
+            for place in batch.places {
+                if all.chapters.last?.label != place.label { all.chapters.append(.init(id: all.chapters.count, label: place.label, places: [])) }
+                var match = AttributedString(place.match)
+                match.swiftUI.font = .book(16).bold()
+                let last = all.chapters.count - 1
+                all.chapters[last].places.append(.init(id: last * 1000 + all.chapters[last].places.count, target: place.target, text: AttributedString(place.before) + match + AttributedString(place.after)))
+            }
+            all.isDone = batch.done
+            found = all
         case "middle": onMiddle()
         case "turned": onTurn()
         case "jumped": onJump()

@@ -12,6 +12,7 @@ struct OrihonApp: App {
             }
             .font(.app(16))
             .modifier(Opening())
+            .modifier(SignInByLink())
             .foregroundStyle(Color.ink)
             .tint(.ink)
             .environment(library)

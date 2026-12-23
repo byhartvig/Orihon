@@ -4,6 +4,7 @@
  */
 import { makeBook } from "./foliate/view.js";
 import { collapse, compare } from "./foliate/epubcfi.js";
+import { findInBook, showFound } from "./find.js";
 
 const mount = document.getElementById("book");
 const post = (type, body = {}) => window.webkit.messageHandlers.reader.postMessage({ type, ...body });
@@ -32,6 +33,8 @@ const styles = ({ size, font, bold, line, align, text, dark }) => [
 ];
 
 let view, renderer;
+/** Counts the searches. Only the last goes on. */
+let search = 0;
 
 /** Sizes in px and pt would otherwise ignore the chosen text size. */
 const scalable = (css) => css.replace(/(font-size\s*:\s*)([\d.]+)(px|pt)/gi, (_, name, n, unit) => `${name}${n / (unit.toLowerCase() === "px" ? 16 : 12)}rem`);
@@ -52,7 +55,7 @@ function presses(doc) {
     const [line] = renderer.getContents?.().find((c) => c.doc === doc)?.overlayer?.hitTest(e) ?? [];
     const x = (frame ? box.left + (e.clientX * box.width) / frame.offsetWidth : e.clientX) / innerWidth;
     // After a touch, foliate settles the page in the next frame. Turning before that would be undone.
-    if (line) post("line", { place: line, onLeft: x < 0.5 });
+    if (line && line !== "found") post("line", { place: line, onLeft: x < 0.5 });
     else if (x < 0.25) requestAnimationFrame(() => turn("left"));
     else if (x > 0.75) requestAnimationFrame(() => turn("right"));
     else post("middle");
@@ -352,6 +355,32 @@ window.reader = {
   mark(places) {
     bookmarks = places;
     marked();
+  },
+  /** Sends the places a few at a time, so the first are there at once. Without words it only stops the search that goes on. */
+  async find(words) {
+    const mine = ++search;
+    if (!words) return;
+    let places = [], count = 0, sent = performance.now();
+    const send = (done) => {
+      post("found", { words, places, done });
+      places = [];
+      sent = performance.now();
+    };
+    try {
+      for await (const { label, before, match, after, target } of findInBook(view, words)) {
+        if (mine !== search) return;
+        places.push({ label, before, match, after, target });
+        if (++count >= 200) break;
+        if (performance.now() - sent > 150) send(false);
+      }
+    } catch (e) {
+      console.error(e);
+    }
+    if (mine === search) send(true);
+  },
+  async show(target) {
+    await view.goTo(target);
+    showFound(view, target);
   },
   turn,
   go: (target) => view.goTo(target),

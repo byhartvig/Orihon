@@ -173,7 +173,7 @@ struct FromPaperView: View {
                     }
                     .buttonStyle(.plain)
                     Spacer(minLength: 0)
-                    Button("Save", action: keep).buttonStyle(InkButton())
+                    Button("Save", action: keep).buttonStyle(StrongButton())
                 }
                 .frame(maxWidth: 520).padding(.horizontal, 8)
             } else {

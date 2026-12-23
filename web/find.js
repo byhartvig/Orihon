@@ -1,0 +1,79 @@
+/** Finding words in a book. Case, accents, the kind of quotation mark and how the lines are broken make no difference. The same file is in Bogreol, as `public/find.js`. */
+const SAME = { "‘": "'", "’": "'", "“": '"', "”": '"', "–": "-", "—": "-" };
+const lower = (text) => {
+  const small = text.toLowerCase();
+  // A few letters become two, and then the places would be wrong.
+  return (small.length === text.length ? small : text.replace(/./gs, (c) => (c.toLowerCase().length === c.length ? c.toLowerCase() : c))).replace(/[‘’“”–—]/g, (c) => SAME[c]);
+};
+const bare = (text) => text.replace(/[\u00c0-\u024f\u1e00-\u1eff]/g, (c) => c.normalize("NFD")[0]);
+const tidy = (text) => text.replace(/\u00ad/g, "").replace(/\s+/g, " ");
+const AROUND = 44;
+
+/** Each place the words are in a text, with a little of what is around them. */
+export function* matches(text, query) {
+  const wanted = tidy(lower(query)).trim();
+  if (!wanted) return;
+  // "fur" also finds "für", but "für" only finds itself.
+  const isBare = bare(wanted) === wanted, inside = isBare ? bare(lower(text)) : lower(text);
+  const pattern = [...wanted].map((c) => (c === " " ? "\\s+" : c.replace(/[\\^$.*+?()[\]{}|/-]/g, "\\$&"))).join("\u00ad*");
+  for (const { index: start, 0: { length } } of inside.matchAll(new RegExp(pattern, "gu"))) {
+    const end = start + length;
+    const before = tidy(text.slice(Math.max(0, start - AROUND), start)).trimStart(), after = tidy(text.slice(end, end + AROUND * 2)).trimEnd();
+    yield { start, end, before: start > AROUND ? before.replace(/^\S*\s/, "…") : before, match: tidy(text.slice(start, end)), after: end + AROUND * 2 < text.length ? after.replace(/\s\S*$/, "…") : after };
+  }
+}
+
+const BLOCKS = "p, div, li, h1, h2, h3, h4, h5, h6, blockquote, dt, dd, td, th, section, article, figure, body";
+
+/** The same in a page of a book. Each has its place as a range. */
+export function* findIn(doc, query) {
+  const walker = doc.createTreeWalker(doc.body ?? doc.documentElement, NodeFilter.SHOW_TEXT, (node) => (node.parentElement?.closest("script, style, title") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT));
+  const nodes = [], starts = [];
+  let text = "", block = null;
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const own = node.parentElement?.closest(BLOCKS);
+    // Two paragraphs are two words.
+    if (own !== block && text) text += "\n";
+    block = own;
+    nodes.push(node);
+    starts.push(text.length);
+    text += node.data;
+  }
+  for (const { start, end, ...words } of matches(text, query)) {
+    const first = starts.findLastIndex((s) => s <= start), last = starts.findLastIndex((s) => s < end);
+    const range = doc.createRange();
+    range.setStart(nodes[first], Math.min(start - starts[first], nodes[first].length));
+    range.setEnd(nodes[last], Math.min(end - starts[last], nodes[last].length));
+    yield { ...words, range };
+  }
+}
+
+/** Everywhere in a book that foliate has opened. Each has a label, the name of its chapter, and a place to go to. */
+export async function* findInBook(view, query) {
+  for (const [index, section] of view.book.sections.entries()) {
+    if (!section.createDocument) continue;
+    const doc = await section.createDocument();
+    for (const { range, ...words } of findIn(doc, query)) yield { ...words, label: view.getProgressOf(index, range).tocItem?.label?.trim() ?? "", target: view.getCFI(index, range) };
+  }
+}
+
+/** Marks the words one went to, and lets the mark fade when the eye has found them. */
+export function showFound(view, target) {
+  const content = view.isFixedLayout ? null : view.renderer.getContents()[0], { index, anchor } = view.resolveNavigation(target) ?? {};
+  if (!content?.overlayer || content.index !== index) return;
+  const { overlayer, doc } = content;
+  overlayer.add("found", anchor(doc), (rects) => {
+    const group = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    group.setAttribute("fill", doc.defaultView.getComputedStyle(doc.body).color);
+    for (const { left, top, width, height } of rects) {
+      if (width < 0.5) continue;
+      const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      for (const [name, value] of Object.entries({ x: left - 3, y: top - 1, width: width + 6, height: height + 2, rx: 5 })) rect.setAttribute(name, value);
+      group.append(rect);
+    }
+    group.style.opacity = 0;
+    group.animate([{ opacity: 0.2 }, { opacity: 0.2, offset: 0.75 }, { opacity: 0 }], 3200);
+    return group;
+  });
+  setTimeout(() => overlayer.remove("found"), 3300);
+}
