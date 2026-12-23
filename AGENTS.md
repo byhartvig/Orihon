@@ -16,6 +16,7 @@
 - Underlining has no menu: the line is drawn when the finger is lifted (`PageWebView`, `reader.underline`). What was found out about it has small raised numbers that open the sources, never a list of them (`NoteView`). Open like a book, the note lies on the page across from the line.
 - `look-up`, `find-facts`, `find-description`, `find-cover` and `deepseek-key` under `/api/bogreol/` are extra to Audiobookshelf's API, and the app is the only place they are used from. A server without them answers 404, and one without a key 412, which opens `KeyView`. Nothing is found out before the reader asks for it.
 - The book is set again while a chapter's typeface arrives. Only the last place told of is the right one (`arrived` in `web/reader.js`).
+- `saved?.x = (saved?.x ?? []) + …` in `Library` stops the app: Swift has begun to change `saved` when it reads it again. Work the new value out on its own line first.
 - `PageLook` needs its own `==`. It is kept as text, and Swift would otherwise compare the texts, which made the reader set the book again and again.
 - A closure given to UIKit or SwiftUI that may run off the main thread (a `UIColor` for light and dark, a `Shape`'s path) must be made in `nonisolated` code. Everything else here belongs to the main thread, and Swift stops the app when that is broken.
 - Colours are white, greys and near-black, in `Look.swift`. The red is only for how far you have read and for places the reader has marked, never for errors.

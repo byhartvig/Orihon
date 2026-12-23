@@ -192,7 +192,8 @@ final class Library {
         guard saved != nil else { return }
         var lines = lines(in: book)
         change(&lines)
-        saved!.lines = (saved!.lines ?? [:]).merging([book.id: lines]) { $1 }
+        let all = (saved!.lines ?? [:]).merging([book.id: lines]) { $1 }
+        saved!.lines = all
         write()
     }
 
@@ -206,7 +207,8 @@ final class Library {
 
     func addPaperBook(title: String, author: String) -> Book.ID {
         let id = "paper:\(UUID().uuidString)", now = Date.now.timeIntervalSince1970 * 1000
-        saved?.paper = (saved?.paper ?? []) + [Book(id: id, title: title, author: author, genres: [], format: "paper", size: 0, addedAt: now, updatedAt: now, hasCover: false)]
+        let paper = (saved?.paper ?? []) + [Book(id: id, title: title, author: author, genres: [], format: "paper", size: 0, addedAt: now, updatedAt: now, hasCover: false)]
+        saved?.paper = paper
         write()
         return id
     }
@@ -275,7 +277,8 @@ final class Library {
             if book.about == nil { isFound = try await server.find(.description, for: book.id) }
             if book.isLookedUp != true { isFound = try await server.find(.facts, for: book.id) || isFound }
             if !book.hasCover { isFound = try await server.find(.cover, for: book.id) || isFound }
-            saved?.asked = (saved?.asked ?? []).union([book.id])
+            let asked = (saved?.asked ?? []).union([book.id])
+            saved?.asked = asked
             write()
             if !isFound { result = .nothing }
         } catch {
