@@ -31,6 +31,11 @@ struct ReaderView: View {
     private struct Opened: Identifiable { let line: Underline; let onLeft: Bool; var id: String { line.id } }
     @State private var opened: Opened?
     @State private var isOpenBook = false
+    @State private var footnote: ReaderPage.Footnote?
+    @State private var aloud = ReadAloud()
+    /// The sentence that is read aloud, and when the place was last saved while the phone was locked.
+    @State private var spoken: (spot: ReadAloud.Spot, sentence: ReadAloud.Sentence)?
+    @State private var heardAt = Date.distantPast
     /// What is left of ten minutes of reading, from 1 to 0. The ribbon shows it, and nothing else does.
     @State private var left = 0.0
     private static let sitting = Testing.sitting ?? 600
@@ -90,10 +95,12 @@ struct ReaderView: View {
         .onChange(of: phase) {
             if phase == .active {
                 page.wake()
+                // The page stood still while the phone was locked.
+                page.follow(aloud.isOn ? spoken?.spot : nil)
                 clock.go()
             } else {
                 save()
-                clock.stop()
+                if !aloud.isPlaying { clock.stop() }
             }
         }
         .task(id: left > 0) {
@@ -105,6 +112,7 @@ struct ReaderView: View {
             }
         }
         .onDisappear {
+            aloud.stop()
             save()
             clock.stop()
         }
@@ -124,6 +132,13 @@ struct ReaderView: View {
         // Folding the phone moves the note between the sheet and the other page, and doesn't close it.
         .sheet(item: Binding { isOpenBook ? nil : opened } set: { if !isOpenBook { opened = $0 } }) { opened in
             NoteSheet(book: book, line: now(opened)) { removeLines([opened.id]) }.modifier(LikePhone(system: system))
+        }
+        .sheet(item: $footnote) { note in
+            FootnoteSheet(text: note.text) {
+                footnote = nil
+                jump { page.go(to: note.target) }
+            }
+            .modifier(LikePhone(system: system))
         }
         // The looks lie above, and can be turned while this is up. Pulled down, the reader is done.
         .sheet(isPresented: Binding { mode == .look && sheetHeight != nil } set: { if !$0, sheetHeight != nil, mode == .look { hideLooks() } }) {
@@ -170,6 +185,7 @@ struct ReaderView: View {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 if hasContents { Button("Contents", systemImage: "list.bullet") { showsContents = true } }
                 if !page.isFixed { Button("Appearance", systemImage: "textformat.size", action: showLooks) }
+                if page.canBeSearched { ListenButton(aloud: aloud, start: readAloud) }
             }
         }
     }
@@ -416,6 +432,7 @@ struct ReaderView: View {
         HStack(spacing: 10) {
             if hasContents { RoundButton("Contents", "list.bullet") { showsContents = true } }
             if !page.isFixed { RoundButton("Appearance", "textformat.size", action: showLooks) }
+            if page.canBeSearched { ListenButton(aloud: aloud, start: readAloud).labelStyle(.iconOnly).buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.large) }
         }
     }
 
@@ -489,6 +506,10 @@ struct ReaderView: View {
             if turnsLeft < 0 { origin = nil }
             if mode == .controls { show(.reading) }
         }
+        page.onStep = { if mode == .controls { show(.reading) } }
+        page.onNote = { footnote = $0 }
+        page.onScript = { aloud.add($0, of: $1, from: $2) }
+        aloud.onSentence = heard
         page.onJump = remember
         page.onUnderline = { library.add($0, in: book) }
         page.onLine = { place, onLeft in
@@ -509,6 +530,30 @@ struct ReaderView: View {
                 if !Task.isCancelled { save() }
             }
         }
+    }
+
+    private func readAloud() {
+        Task {
+            aloud.start(title: book.title, author: book.author, cover: await Covers.shared.image(of: book, from: library))
+            page.readAloud()
+            show(.reading)
+        }
+    }
+
+    /// The page goes along with the voice. While the phone is locked it can't, and only the place is saved.
+    private func heard(_ sentence: (ReadAloud.Spot, ReadAloud.Sentence)?) {
+        let isAway = UIApplication.shared.applicationState == .background
+        if let sentence {
+            Testing.note("read aloud: \(sentence.0), \(sentence.1.text.prefix(60))")
+            spoken = sentence
+            if isAway { clock.heard() } else { page.follow(sentence.0) }
+        } else {
+            page.follow(nil)
+        }
+        guard isAway, let last = spoken?.sentence, sentence == nil || heardAt < .now - 60 else { return }
+        heardAt = .now
+        library.save(Place(place: last.place, fraction: last.fraction, isFinished: library.place(in: book)?.isFinished == true, updatedAt: Date.now.timeIntervalSince1970 * 1000), in: book)
+        if sentence == nil { clock.stop() }
     }
 
     private func jump(_ go: () -> Void) {

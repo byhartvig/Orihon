@@ -100,6 +100,30 @@ struct NoteSheet: View {
     }
 }
 
+/// What a small number in the text stands for, without leaving the page.
+struct FootnoteSheet: View {
+    let text: [String]
+    /// Goes to the note in the book.
+    let go: () -> Void
+    @State private var height: CGFloat = 200
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                ForEach(text.indices, id: \.self) { Text(text[$0]).font(.book(18)).lineSpacing(5) }
+                Button("Show in the book", action: go).font(.app(15, .subheadline)).foregroundStyle(Color.quiet).buttonStyle(.plain).frame(minHeight: 44)
+            }
+            .textSelection(.enabled)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 26).padding(.top, 34).padding(.bottom, 8)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .onPaper()
+        .presentationDetents([.height(max(140, height)), .large])
+    }
+}
+
 /// An underlined passage in a list of them, with what was written or found below.
 struct LineRow: View {
     let line: Underline

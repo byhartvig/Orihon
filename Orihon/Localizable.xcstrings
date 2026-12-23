@@ -183,7 +183,27 @@
     "Your reading" : {},
     "Your server can’t do this" : {},
     "Your server can’t receive books from the phone. Bogreol can" : {},
-    "Yours" : {}
+    "Yours" : {},
+    "Guide" : {},
+    "Off" : {},
+    "Line" : {},
+    "Sentence" : {},
+    "Paragraph" : {},
+    "The rest of the page fades. Tap to go on." : {},
+    "Show in the book" : {},
+    "Reading aloud" : {},
+    "Speed" : {},
+    "Voice" : {},
+    "Stop after" : {},
+    "Never" : {},
+    "The chapter" : {},
+    "An hour" : {},
+    "15 minutes" : {},
+    "30 minutes" : {},
+    "Stop" : {},
+    "Pause" : {},
+    "Play" : {},
+    "Read aloud" : {}
   },
   "version" : "1.0"
 }

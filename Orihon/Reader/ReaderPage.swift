@@ -48,6 +48,9 @@ final class ReaderPage: NSObject {
         var isDone = false
     }
 
+    /// What a small number in the text stands for.
+    struct Footnote: Decodable, Identifiable { var text: [String]; var target: String; var id: String { target } }
+
     private(set) var found = Found()
     private(set) var position: Position?
     private(set) var contents: [Chapter] = []
@@ -66,6 +69,11 @@ final class ReaderPage: NSObject {
     /// The place of the line that was pressed, and whether it is in the left half of the screen.
     @ObservationIgnored var onLine: (String, Bool) -> Void = { _, _ in }
     @ObservationIgnored var onLink: (URL) -> Void = { _ in }
+    /// The guide went on to the next line or sentence on the same page.
+    @ObservationIgnored var onStep: () -> Void = {}
+    @ObservationIgnored var onNote: (Footnote) -> Void = { _ in }
+    /// A chapter to read aloud, and the sentence to begin with. No sentences when there are no more chapters.
+    @ObservationIgnored var onScript: ([ReadAloud.Sentence], Int, Int) -> Void = { _, _, _ in }
 
     /// Made when it is first shown: SwiftUI may make a `ReaderPage` and throw it away each time the shelf is drawn.
     @ObservationIgnored private(set) lazy var webView = makeWebView()
@@ -159,6 +167,11 @@ final class ReaderPage: NSObject {
     func go(to target: String) { run("reader.go(value)", target) }
     func seek(_ fraction: Double) { run("reader.seek(value)", fraction) }
 
+    /// Asks for the text from this page on. It comes to `onScript`.
+    func readAloud() { run("reader.readAloud()") }
+    /// Goes along with what is read aloud. Nil when it is over.
+    func follow(_ spot: ReadAloud.Spot?) { if let spot { run("reader.aloud(value[0], value[1])", [spot.section, spot.index]) } else { run("reader.aloud()") } }
+
     /// A comic has no words.
     var canBeSearched: Bool { isOpen && book.pathExtension != "cbz" }
 
@@ -243,7 +256,12 @@ final class ReaderPage: NSObject {
         case "turned":
             Testing.note("turned")
             onTurn()
+        case "stepped": onStep()
         case "jumped": onJump()
+        case "note": if let note = value(Footnote.self) { onNote(note) }
+        case "script":
+            struct Script: Decodable { var section, from: Int; var sentences: [ReadAloud.Sentence] }
+            if let script = value(Script.self) { onScript(script.sentences, script.section, script.from) }
         case "link":
             if let url = (body["href"] as? String).flatMap(URL.init), ["http", "https"].contains(url.scheme?.lowercased()) { onLink(url) }
         case "error":

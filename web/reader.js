@@ -4,6 +4,7 @@
  */
 import { makeBook } from "./foliate/view.js";
 import { collapse, compare } from "./foliate/epubcfi.js";
+import { DIM, Guide, noteBehind, sentencesOf } from "./along.js";
 import { findInBook, showFound } from "./find.js";
 
 const mount = document.getElementById("book");
@@ -17,7 +18,7 @@ const FACES = [["Literata", "normal", "Literata"], ["Literata", "italic", "Liter
 const PARAGRAPHS = "p, li, blockquote, dd";
 
 /**
- * `look` is { size, font, bold, line, align, text, dark, turning }. An empty font or align, and a line of 0, are the book's own.
+ * `look` is { size, font, bold, line, align, text, dark, turning, guide }. An empty font or align, and a line of 0, are the book's own.
  * The first sheet goes before the book's, so the book decides when it says something; the second goes after.
  */
 const styles = ({ size, font, bold, line, align, text, dark }) => [
@@ -29,12 +30,13 @@ const styles = ({ size, font, bold, line, align, text, dark }) => [
   ${font ? `html, body, body *:not(pre, code, pre *, code *) { font-family: ${font} !important; }` : ""}
   ${bold ? `${PARAGRAPHS} { font-weight: 600 !important; }` : ""}
   ${line ? `${PARAGRAPHS} { line-height: ${line} !important; }` : ""}
-  ${align ? `${PARAGRAPHS} { text-align: ${align}${align === "start" ? "; hyphens: manual !important; -webkit-hyphens: manual" : "; hyphens: auto !important; -webkit-hyphens: auto"} !important; }` : ""}`,
+  ${align ? `${PARAGRAPHS} { text-align: ${align}${align === "start" ? "; hyphens: manual !important; -webkit-hyphens: manual" : "; hyphens: auto !important; -webkit-hyphens: auto"} !important; }` : ""}
+  ${DIM(text)}`,
 ];
 
-let view, renderer;
-/** Counts the searches. Only the last goes on. */
-let search = 0;
+let view, renderer, guide;
+/** Counts the searches, and the times the book is made ready to be read aloud. Only the last goes on. */
+let search = 0, script = 0;
 
 /** Sizes in px and pt would otherwise ignore the chosen text size. */
 const scalable = (css) => css.replace(/(font-size\s*:\s*)([\d.]+)(px|pt)/gi, (_, name, n, unit) => `${name}${n / (unit.toLowerCase() === "px" ? 16 : 12)}rem`);
@@ -42,6 +44,7 @@ const scalable = (css) => css.replace(/(font-size\s*:\s*)([\d.]+)(px|pt)/gi, (_,
 const contents = (items) => (items ?? []).map((i) => ({ id: String(i.id ?? ""), label: i.label?.trim() ?? "", target: i.href ?? "", items: contents(i.subitems) }));
 
 function turn(way) {
+  if (guide.step((way === "right") === (view.book.dir !== "rtl") ? 1 : -1)) return post("stepped");
   post("turned");
   return way === "left" ? view.goLeft() : view.goRight();
 }
@@ -162,6 +165,7 @@ function moved({ detail: { reason } }) {
     byLayout: reason === "anchor" && performance.now() - arrived > 1500,
   });
   marked();
+  guide.settle();
 }
 
 /** The underlined places, and the one just made, which is drawn as if by hand. */
@@ -280,6 +284,7 @@ window.reader = {
       if (book.rendition && innerHeight > innerWidth) book.rendition.spread = "none";
       await view.open(book);
       renderer = view.renderer;
+      guide = new Guide(view);
       view.addEventListener("load", ({ detail: { doc } }) => presses(doc));
       view.addEventListener("create-overlay", ({ detail: { index } }) => {
         for (const value of lines) if (view.resolveNavigation(value)?.index === index) view.addAnnotation({ value });
@@ -292,7 +297,13 @@ window.reader = {
           return drawn;
         });
       });
-      view.addEventListener("link", () => post("jumped"));
+      view.addEventListener("link", async (e) => {
+        e.preventDefault();
+        const { a, href } = e.detail, note = await noteBehind(view.book, a, href).catch(() => null);
+        if (note) return post("note", note);
+        post("jumped");
+        view.goTo(href);
+      });
       view.addEventListener("external-link", (e) => {
         e.preventDefault();
         post("link", { href: String(e.detail.href) });
@@ -341,6 +352,25 @@ window.reader = {
     if ((renderer.getAttribute("flow") ?? "paginated") !== flow) renderer.setAttribute("flow", flow);
     renderer.toggleAttribute("animated", look.turning === "slide" && !matchMedia("(prefers-reduced-motion: reduce)").matches);
     renderer.setStyles(styles(look));
+    guide.set(look.guide ?? "off");
+  },
+  /** The book from this page on, as sentences to read aloud. All of it, since nothing here goes on while the app is away. */
+  async readAloud() {
+    const mine = ++script, from = guide.first();
+    if (!from) return;
+    for await (const { section, sentences } of sentencesOf(view, from.section)) {
+      if (mine !== script) return;
+      post("script", { section, sentences, from: section === from.section ? from.index : 0 });
+    }
+    if (mine === script) post("script", { section: -1, sentences: [], from: 0 });
+  },
+  /** The sentence that is read aloud now, or nothing when it is over. */
+  aloud(section, index) {
+    if (section === undefined) {
+      script++;
+      return guide.follow(null);
+    }
+    return guide.follow({ section, index, go: (range) => renderer.scrollToAnchor(range) });
   },
   /** The app has been away. iOS may then show an older page than the one the book is at, until something moves. */
   wake() {

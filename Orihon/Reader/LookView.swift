@@ -63,11 +63,11 @@ struct LookView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .sensoryFeedback(.selection, trigger: chosen)
         .onChange(of: chosen) { if let chosen, look != cards[chosen] { look = cards[chosen] } }
-        // What is set in the form changes the card in the middle. How pages are turned isn't part of a theme, so that goes for all of them.
+        // What is set in the form changes the card in the middle. How one reads isn't part of a theme, so that goes for all of them.
         .onChange(of: look) {
             guard let chosen, cards[chosen] != look else { return }
             withAnimation(.easeOut(duration: 0.2)) { cards[chosen] = look }
-            for card in cards.indices { cards[card].turning = look.turning }
+            for card in cards.indices { (cards[card].turning, cards[card].guide) = (look.turning, look.guide) }
         }
     }
 }
@@ -90,6 +90,14 @@ struct LookForm: View {
                     Picker("Paper", selection: $look.paper) { ForEach(Paper.allCases, id: \.self) { Text($0.name) } }
                     Toggle("Bold text", isOn: $look.isBold)
                 }
+                Section {
+                    Picker("Guide", selection: $look.guide) {
+                        Text("Off").tag(PageLook.Guide.off)
+                        Text("Line").tag(PageLook.Guide.line)
+                        Text("Sentence").tag(PageLook.Guide.sentence)
+                        Text("Paragraph").tag(PageLook.Guide.paragraph)
+                    }
+                } footer: { Text("The rest of the page fades. Tap to go on.") }
                 if let focus {
                     Section { Toggle("Focus", isOn: focus) } footer: { Text("The book fills the whole screen while you read.") }
                 }
@@ -180,8 +188,9 @@ private struct PrintedText: UIViewRepresentable {
         first.firstLineHeadIndent = 0
         let all = NSMutableAttributedString()
         for (index, paragraph) in text.enumerated() {
+            // A hint of the guide, not the exact line.
             all.append(NSAttributedString(string: (index > 0 ? "\n" : "") + paragraph, attributes: [
-                .font: look.typeface.uiFont(size, isBold: look.isBold), .foregroundColor: UIColor(hex: color), .paragraphStyle: index > 0 ? style : first,
+                .font: look.typeface.uiFont(size, isBold: look.isBold), .foregroundColor: UIColor(hex: color).withAlphaComponent(look.guide != .off && index > 0 ? 0.32 : 1), .paragraphStyle: index > 0 ? style : first,
             ]))
         }
         guard view.text != all else { return }

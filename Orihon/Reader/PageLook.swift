@@ -107,6 +107,8 @@ struct PageLook: Equatable {
     enum Margins: String, Codable { case narrow, normal, wide }
     enum Edges: String, Codable { case book, straight, loose }
     enum Turning: String, Codable { case slide, instant, scroll }
+    /// What is lit while the rest of the page fades. Pressing for the next page goes to the next of them first.
+    enum Guide: String, Codable, CaseIterable { case off, line, sentence, paragraph }
     /// What the foot of the page tells.
     enum Foot: String, Codable, CaseIterable { case page, percent, chapter, book, nothing }
 
@@ -121,6 +123,7 @@ struct PageLook: Equatable {
     var edges = Edges.book
     var turning = Turning.slide
     var foot = Foot.page
+    var guide = Guide.off
 
     /// What reader.js needs. Its names are the ones in `look` there.
     func values(_ system: ColorScheme) -> [String: Any] {
@@ -128,12 +131,12 @@ struct PageLook: Equatable {
         return [
             "size": size, "font": typeface.css ?? "", "bold": isBold, "text": String(format: "#%06x", print.text), "dark": print.isDark,
             "line": ["tight": 1.35, "normal": 1.6, "airy": 1.9][spacing.rawValue] ?? 0,
-            "align": ["straight": "justify", "loose": "start"][edges.rawValue] ?? "", "turning": turning.rawValue,
+            "align": ["straight": "justify", "loose": "start"][edges.rawValue] ?? "", "turning": turning.rawValue, "guide": guide.rawValue,
         ]
     }
 }
 
-/// A look put together to be good from the start. Choosing one keeps how pages are turned and what the foot tells.
+/// A look put together to be good from the start. Choosing one keeps how pages are turned, what is lit and what the foot tells.
 struct Theme: Identifiable {
     let id: String
     let name: LocalizedStringKey
@@ -170,20 +173,22 @@ extension PageLook: RawRepresentable {
     /// Without this, Swift compares the stored texts, and those needn't be the same for the same look.
     static func == (a: PageLook, b: PageLook) -> Bool {
         (a.size, a.typeface, a.paper, a.isBold, a.spacing) == (b.size, b.typeface, b.paper, b.isBold, b.spacing)
-            && (a.margins, a.edges, a.turning, a.foot) == (b.margins, b.edges, b.turning, b.foot)
+            && (a.margins, a.edges, a.turning, a.foot) == (b.margins, b.edges, b.turning, b.foot) && a.guide == b.guide
     }
 
     private struct Stored: Codable {
         var size: Int, typeface: Typeface, paper: Paper, isBold: Bool, spacing: Spacing, margins: Margins, edges: Edges, turning: Turning, foot: Foot
+        /// Optional, so a look kept by an older version can still be read.
+        var guide: Guide?
     }
 
     init?(rawValue: String) {
         guard let s = try? JSONDecoder().decode(Stored.self, from: Data(rawValue.utf8)) else { return nil }
-        self.init(size: s.size, typeface: s.typeface, paper: s.paper, isBold: s.isBold, spacing: s.spacing, margins: s.margins, edges: s.edges, turning: s.turning, foot: s.foot)
+        self.init(size: s.size, typeface: s.typeface, paper: s.paper, isBold: s.isBold, spacing: s.spacing, margins: s.margins, edges: s.edges, turning: s.turning, foot: s.foot, guide: s.guide ?? .off)
     }
 
     var rawValue: String {
-        let stored = Stored(size: size, typeface: typeface, paper: paper, isBold: isBold, spacing: spacing, margins: margins, edges: edges, turning: turning, foot: foot)
+        let stored = Stored(size: size, typeface: typeface, paper: paper, isBold: isBold, spacing: spacing, margins: margins, edges: edges, turning: turning, foot: foot, guide: guide)
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         return (try? encoder.encode(stored)).flatMap { String(data: $0, encoding: .utf8) } ?? ""

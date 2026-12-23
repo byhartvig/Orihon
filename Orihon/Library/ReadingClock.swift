@@ -36,6 +36,13 @@ final class ReadingClock {
         if seconds - Double(sitting?.seconds ?? 0) > 60 { send() }
     }
 
+    /// Listening counts too, also while the phone is locked and no pages are turned.
+    func heard() {
+        guard last != nil else { return }
+        go()
+        if seconds - Double(sitting?.seconds ?? 0) > 60 { send() }
+    }
+
     func stop() {
         guard last != nil else { return }
         go()
