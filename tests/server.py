@@ -19,6 +19,12 @@ progress = {
     "alice": {"libraryItemId": "alice", "ebookLocation": None, "ebookProgress": 0.37, "isFinished": False, "lastUpdate": NOW - DAY},
     "hunger": {"libraryItemId": "hunger", "ebookLocation": None, "ebookProgress": 1, "isFinished": True, "lastUpdate": NOW - 9 * DAY},
 }
+# The books whose facts have been asked for.
+known = set()
+ANSWER = {
+    "sentences": [{"text": "The Pigeon takes Alice’s long neck for a snake, because she has just eaten from the mushroom.", "sources": [0]}, {"text": "Carroll drew her this way himself in the first handwritten book.", "sources": [1, 0]}],
+    "sources": [{"name": "Example", "url": "https://example.com/alice"}, {"name": "Example Library", "url": "https://example.org/carroll"}],
+}
 # The first access token has already run out, so signing in also tests that it is renewed.
 valid = {"access-2"}
 
@@ -27,6 +33,8 @@ def item(i, book):
     year, publisher, genres = FACTS[book["id"]]
     file = HERE / f"{book['id']}.epub"
     metadata = {"title": book["title"], "subtitle": None, "authorName": book["author"], "seriesName": "Alice #1" if book["id"] == "alice" else "", "publisher": publisher, "publishedYear": year, "language": "en", "description": book["description"], "genres": genres}
+    if book["id"] in known:
+        metadata |= {"lookedUpAt": NOW, "firstPublished": year} | ({"originalTitle": "Sult"} if book["id"] == "hunger" else {})
     # The one without a cover shows how the app sets a title by itself.
     cover = None if book["id"] == "time" else "/cover.jpg"
     return {"id": book["id"], "addedAt": NOW - i * DAY, "updatedAt": NOW - i * DAY, "mediaType": "book", "media": {"metadata": metadata, "coverPath": cover, "ebookFormat": "pdf" if book["id"] == "walden" else "epub", "size": file.stat().st_size if file.exists() else 412_000}}
@@ -82,6 +90,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer({"libraries": [{"id": "lib", "mediaType": "book"}, {"id": "pods", "mediaType": "podcast"}]})
         if path == "/api/libraries/lib/items":
             return self.answer({"results": [item(i, b) for i, b in enumerate(BOOKS)]})
+        if path == "/api/bogreol/find-facts":
+            known.add(body["id"])
+            return self.answer({"found": True})
+        if path == "/api/bogreol/look-up":
+            time.sleep(1)
+            return self.answer(ANSWER if body["passage"] else {"sentences": [], "sources": []})
         if path.startswith("/api/me/progress/") and self.command == "PATCH":
             progress[parts[3]] = {"libraryItemId": parts[3], **progress.get(parts[3], {}), **body}
             return self.answer(b"OK", kind="text/plain")

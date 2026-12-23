@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit.UIGestureRecognizerSubclass
 import WebKit
 
 /// Where the text may be on the screen. Matches `frame` in reader.js.
@@ -51,6 +52,9 @@ final class ReaderPage: NSObject {
     @ObservationIgnored var onMiddle: () -> Void = {}
     @ObservationIgnored var onTurn: () -> Void = {}
     @ObservationIgnored var onJump: () -> Void = {}
+    @ObservationIgnored var onUnderline: (Underline) -> Void = { _ in }
+    /// The place of the line that was pressed, and whether it is in the left half of the screen.
+    @ObservationIgnored var onLine: (String, Bool) -> Void = { _, _ in }
     @ObservationIgnored var onLink: (URL) -> Void = { _ in }
 
     /// Made when it is first shown: SwiftUI may make a `ReaderPage` and throw it away each time the shelf is drawn.
@@ -60,6 +64,7 @@ final class ReaderPage: NSObject {
     @ObservationIgnored private var look: [String: Any] = [:]
     @ObservationIgnored private var start: Place?
     @ObservationIgnored private var bookmarks: [String] = []
+    @ObservationIgnored private var lines: [String] = []
     @ObservationIgnored private var isReady = false
 
     init(book: URL) {
@@ -73,7 +78,8 @@ final class ReaderPage: NSObject {
         configuration.allowsInlineMediaPlayback = true
         configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
         configuration.userContentController.add(Messages(page: self), name: "reader")
-        let webView = WKWebView(frame: .zero, configuration: configuration)
+        let webView = PageWebView(frame: .zero, configuration: configuration)
+        webView.onRelease = { [weak self] in if let self, isOpen { run("reader.underline()") } }
         webView.navigationDelegate = self
         webView.isOpaque = false
         webView.backgroundColor = .clear
@@ -89,11 +95,12 @@ final class ReaderPage: NSObject {
 
     // MARK: What the app asks for
 
-    func open(at place: Place?, bookmarks: [String], frame: PageFrame, look: PageLook, scheme: ColorScheme) {
+    func open(at place: Place?, bookmarks: [String], lines: [String], frame: PageFrame, look: PageLook, scheme: ColorScheme) {
         guard start == nil else { return }
         start = place ?? Place(place: nil, fraction: 0, isFinished: false, updatedAt: 0)
         self.frame = frame
         self.bookmarks = bookmarks
+        self.lines = lines
         self.look = look.values(scheme)
         webView.load(URLRequest(url: ReaderFiles.start))
     }
@@ -125,15 +132,20 @@ final class ReaderPage: NSObject {
         if isOpen { run("reader.mark(value)", bookmarks) }
     }
 
+    func setLines(_ lines: [String]) {
+        self.lines = lines
+        if isOpen { run("reader.setLines(value)", lines) }
+    }
+
     func wake() {
-        if isOpen { webView.callAsyncJavaScript("reader.wake()", arguments: [:], in: nil, in: .page) }
+        if isOpen { run("reader.wake()") }
     }
 
     func turn(_ way: String) { run("reader.turn(value)", way) }
     func go(to target: String) { run("reader.go(value)", target) }
     func seek(_ fraction: Double) { run("reader.seek(value)", fraction) }
 
-    private func run(_ script: String, _ value: Any) {
+    private func run(_ script: String, _ value: Any = 0) {
         webView.callAsyncJavaScript(script, arguments: ["value": value], in: nil, in: .page) { [weak self] result in
             // Without this a book that can't be opened would only go on loading.
             if let self, !isOpen, isReady, case .failure(let error) = result { problem = error.localizedDescription }
@@ -158,7 +170,7 @@ final class ReaderPage: NSObject {
             guard let start, let frame else { return }
             isReady = true
             problem = nil
-            run("reader.open(value)", ["frame": Self.values(of: frame), "look": look, "location": start.place ?? "", "fraction": start.fraction, "bookmarks": bookmarks])
+            run("reader.open(value)", ["frame": Self.values(of: frame), "look": look, "location": start.place ?? "", "fraction": start.fraction, "bookmarks": bookmarks, "lines": lines])
         case "opened":
             struct Opened: Decodable { var contents: [Chapter]; var fixed: Bool }
             guard let opened = value(Opened.self) else { return }
@@ -172,6 +184,13 @@ final class ReaderPage: NSObject {
         case "marked":
             let places = body["places"] as? [String] ?? []
             if marked != places { marked = places }
+        case "underlined":
+            struct Drawn: Decodable { var place, text, before, after, chapter: String; var fraction: Double }
+            guard let drawn = value(Drawn.self) else { return }
+            lines.append(drawn.place)
+            onUnderline(Underline(place: drawn.place, text: drawn.text, before: drawn.before, after: drawn.after, chapter: drawn.chapter, fraction: drawn.fraction))
+        case "line":
+            if let place = body["place"] as? String { onLine(place, body["onLeft"] as? Bool ?? true) }
         case "middle": onMiddle()
         case "turned": onTurn()
         case "jumped": onJump()
@@ -244,6 +263,45 @@ final class ReaderFiles: NSObject, WKURLSchemeHandler {
         if path == "/book.epub" { return book }
         if path.hasPrefix("/fonts/") { return Bundle.main.url(forResource: String(path.dropFirst(7)), withExtension: nil) }
         return path.hasPrefix("/web/") ? Bundle.main.bundleURL.appending(path: path) : nil
+    }
+}
+
+/// Holding a word and drawing over the text draws a line under it as soon as the finger is lifted. There is no menu in between.
+private final class PageWebView: WKWebView {
+    var onRelease: () -> Void = {}
+
+    override init(frame: CGRect, configuration: WKWebViewConfiguration) {
+        super.init(frame: frame, configuration: configuration)
+        addGestureRecognizer(Release { [weak self] in self?.onRelease() })
+    }
+    required init?(coder: NSCoder) { nil }
+
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool { false }
+
+    /// Only watches, and never takes a touch from the page.
+    private final class Release: UIGestureRecognizer {
+        private let action: () -> Void
+        private var start: TimeInterval = 0
+
+        init(_ action: @escaping () -> Void) {
+            self.action = action
+            super.init(target: nil, action: nil)
+            (cancelsTouchesInView, delaysTouchesBegan, delaysTouchesEnded) = (false, false, false)
+        }
+
+        override func canPrevent(_ other: UIGestureRecognizer) -> Bool { false }
+        override func canBePrevented(by other: UIGestureRecognizer) -> Bool { false }
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) { start = event.timestamp }
+        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+            state = .failed
+            // A word is only chosen after a while. The page hears about it a moment later.
+            guard event.timestamp - start > 0.3 else { return }
+            Task { [action] in
+                try? await Task.sleep(for: .milliseconds(60))
+                action()
+            }
+        }
+        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { state = .failed }
     }
 }
 

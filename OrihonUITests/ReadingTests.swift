@@ -122,6 +122,30 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
             try await pose(.closed)
         }
 
+        // Holding a word and drawing over the text underlines it, and a press on the line looks it up.
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.45))
+        from.press(forDuration: 1, thenDragTo: from.withOffset(CGVector(dx: 60, dy: 60)), withVelocity: .slow, thenHoldForDuration: 0.2)
+        try await Task.sleep(for: .seconds(2))
+        try await picture("10d-streg")
+        from.withOffset(CGVector(dx: 60, dy: 30)).tap()
+        let answer = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'handwritten'")).firstMatch
+        XCTAssert(answer.waitForExistence(timeout: 10), "The passage is looked up")
+        try await picture("10e-opslag")
+        let note = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == 'Skriv en note'")).firstMatch
+        if note.exists {
+            note.tap()
+            note.typeText("Slangen igen")
+            try await Task.sleep(for: .seconds(1))
+            try await picture("10f-note")
+        } else { XCTFail("Not there: the note") }
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
+        try await Task.sleep(for: .seconds(2))
+        if canFold {
+            try await pose(.open)
+            try await picture("10g-streg-åben")
+            try await pose(.closed)
+        }
+
         // The controls, the contents and the way back.
         tap(0.5)
         XCTAssert(app.buttons["Indhold"].waitForExistence(timeout: 5))
@@ -163,9 +187,10 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         for _ in 0..<4 where !chapter.exists || !chapter.isHittable { app.collectionViews.firstMatch.swipeDown() }
         XCTAssert(chapter.waitForExistence(timeout: 5))
         try await picture("13-indhold")
-        press(app.buttons["Bogmærker"])
+        press(app.buttons["Noter"])
         try await Task.sleep(for: .seconds(1))
-        try await picture("13b-bogmærker")
+        try await picture("13b-noter")
+        XCTAssert(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Slangen igen'")).firstMatch.exists, "The note is in the list")
         press(app.buttons["Kapitler"])
         XCTAssert(chapter.waitForExistence(timeout: 5))
         for _ in 0..<4 where !chapter.isHittable { app.collectionViews.firstMatch.swipeDown() }

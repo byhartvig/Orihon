@@ -49,9 +49,11 @@ function presses(doc) {
     if (e.defaultPrevented || e.target.closest?.("a[href], button, input, audio, video") || !doc.getSelection().isCollapsed) return;
     const frame = doc.defaultView.frameElement;
     const box = frame?.getBoundingClientRect();
+    const [line] = renderer.getContents?.().find((c) => c.doc === doc)?.overlayer?.hitTest(e) ?? [];
     const x = (frame ? box.left + (e.clientX * box.width) / frame.offsetWidth : e.clientX) / innerWidth;
     // After a touch, foliate settles the page in the next frame. Turning before that would be undone.
-    if (x < 0.25) requestAnimationFrame(() => turn("left"));
+    if (line) post("line", { place: line, onLeft: x < 0.5 });
+    else if (x < 0.25) requestAnimationFrame(() => turn("left"));
     else if (x > 0.75) requestAnimationFrame(() => turn("right"));
     else post("middle");
   });
@@ -154,6 +156,48 @@ function moved({ detail: { reason } }) {
   marked();
 }
 
+/** The underlined places, and the one just made, which is drawn as if by hand. */
+let lines = [], fresh = null;
+
+/** The words of a range, line by line, without the boxes of the paragraphs around them. */
+function rows(range) {
+  const doc = range.startContainer.ownerDocument, found = [];
+  const walker = doc.createTreeWalker(range.commonAncestorContainer, NodeFilter.SHOW_TEXT);
+  for (let node = walker.currentNode.nodeType === Node.TEXT_NODE ? walker.currentNode : walker.nextNode(); node; node = walker.nextNode()) {
+    if (!range.intersectsNode(node) || !node.data.trim()) continue;
+    const part = doc.createRange();
+    part.setStart(node, node === range.startContainer ? range.startOffset : 0);
+    part.setEnd(node, node === range.endContainer ? range.endOffset : node.length);
+    for (const { left, right, bottom, height, width } of part.getClientRects()) {
+      if (width < 0.5) continue;
+      const last = found.at(-1);
+      // Words in italics are their own box on the same line.
+      if (last && Math.abs(last.bottom - bottom) < 2 && Math.abs(last.right - left) < 2) last.right = right;
+      else found.push({ left, right, bottom, height });
+    }
+  }
+  return found;
+}
+
+const SVG = "http://www.w3.org/2000/svg";
+function stroke(range, color, isFresh) {
+  const group = document.createElementNS(SVG, "g");
+  let delay = 0;
+  for (const { left, right, bottom, height } of rows(range)) {
+    const el = document.createElementNS(SVG, "rect"), thick = Math.max(1.5, height * 0.065);
+    for (const [name, value] of Object.entries({ x: left, y: bottom - height * 0.12, width: right - left, height: thick, rx: thick / 2, fill: color })) el.setAttribute(name, value);
+    if (isFresh && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const duration = 80 + (right - left) * 0.5;
+      el.style.transformBox = "fill-box";
+      el.style.transformOrigin = "left";
+      el.animate([{ transform: "scaleX(0)" }, { transform: "none" }], { duration, delay, fill: "backwards", easing: "ease-out" });
+      delay += duration;
+    }
+    group.append(el);
+  }
+  return group;
+}
+
 const BLOCKS = "h1, h2, h3, h4, h5, h6, p, li, blockquote, dd, pre";
 
 window.reader = {
@@ -175,10 +219,45 @@ window.reader = {
     }
     return texts;
   },
+  /** Underlines the words that are selected, when there are any. */
+  underline() {
+    const content = view && !view.isFixedLayout && renderer.getContents()[0], selection = content?.doc.getSelection();
+    if (!selection?.rangeCount || selection.isCollapsed) return;
+    const range = selection.getRangeAt(0).cloneRange(), { doc, index } = content;
+    selection.removeAllRanges();
+    const text = range.toString().replace(/\s+/g, " ").trim();
+    if (!text) return;
+    const place = view.getCFI(index, range);
+    if (lines.includes(place)) return;
+    const around = (start) => {
+      const other = doc.createRange();
+      other.selectNodeContents(doc.body);
+      if (start) other.setEnd(range.startContainer, range.startOffset);
+      else other.setStart(range.endContainer, range.endOffset);
+      const words = other.toString().replace(/\s+/g, " ").trim();
+      return start ? words.slice(-400) : words.slice(0, 400);
+    };
+    // How far down the page it is, so that notes come in the order of the book.
+    const [first] = rows(range), { fraction, tocItem, location: pages } = view.lastLocation;
+    const across = renderer.scrolled || !first ? 0 : (first.left % renderer.size) / renderer.size, columns = renderer.columnCount ?? 1;
+    const down = renderer.scrolled || !first ? 0 : (Math.floor(across * columns) + first.bottom / innerHeight) / columns;
+    lines.push(place);
+    fresh = place;
+    view.addAnnotation({ value: place }).then(() => (fresh = null));
+    post("underlined", { place, text, before: around(true), after: around(false), chapter: tocItem?.label?.trim() ?? "", fraction: Math.min(1, (fraction || 0) + (Math.min(0.99, Math.max(0, down)) / (pages?.total || 1))) });
+  },
+  /** `places` are all that should be underlined now. */
+  setLines(places) {
+    const gone = lines.filter((place) => !places.includes(place)), added = places.filter((place) => !lines.includes(place));
+    lines = [...places];
+    for (const value of gone) view.deleteAnnotation({ value });
+    for (const value of added) view.addAnnotation({ value });
+  },
   /** `frame`: see `frame` below. `look`: see `styles`. */
-  async open({ frame, look, location: place, fraction, bookmarks: places }) {
+  async open({ frame, look, location: place, fraction, bookmarks: places, lines: underlined }) {
     try {
       bookmarks = places ?? [];
+      lines = underlined ?? [];
       this.frame(frame);
       const file = await fetch("/book.epub");
       if (!file.ok) throw new Error(`book.epub ${file.status}`);
@@ -192,6 +271,17 @@ window.reader = {
       await view.open(book);
       renderer = view.renderer;
       view.addEventListener("load", ({ detail: { doc } }) => presses(doc));
+      view.addEventListener("create-overlay", ({ detail: { index } }) => {
+        for (const value of lines) if (view.resolveNavigation(value)?.index === index) view.addAnnotation({ value });
+      });
+      view.addEventListener("draw-annotation", ({ detail: { draw, annotation, range } }) => {
+        let isFresh = annotation.value === fresh;
+        draw(() => {
+          const drawn = stroke(range, getComputedStyle(document.documentElement).colorScheme === "dark" ? "#e5191d" : "#d8080c", isFresh);
+          isFresh = false;
+          return drawn;
+        });
+      });
       view.addEventListener("link", () => post("jumped"));
       view.addEventListener("external-link", (e) => {
         e.preventDefault();

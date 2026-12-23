@@ -19,11 +19,19 @@ final class Library {
         var pages: [String: Int] = [:]
         /// Only on this phone: the server has nowhere to keep them.
         var bookmarks: [String: [Bookmark]] = [:]
+        /// Optional, so what older versions of the app saved can still be read.
+        var lines: [String: [Underline]]?
+        /// Books the server has been asked to find out more about.
+        var asked: Set<String>?
     }
+
+    enum LookUp: Equatable { case asking, failed(LocalizedStringResource) }
 
     private var saved: Saved?
     private(set) var downloads: [String: Download] = [:]
     private(set) var onPhone: Set<String> = []
+    /// The passages being looked up, and those that couldn't be.
+    private(set) var lookUps: [String: LookUp] = [:]
     private(set) var isRefreshing = false
     /// The last attempt to reach the server failed.
     private(set) var isOffline = false
@@ -31,6 +39,7 @@ final class Library {
     private(set) var needsLogin = false
 
     @ObservationIgnored private var server: Server?
+    @ObservationIgnored private var asking: Set<String> = []
     @ObservationIgnored private var sending: Task<Void, Never>?
 
     private static let folder = URL.applicationSupportDirectory.appending(path: "Orihon")
@@ -51,12 +60,13 @@ final class Library {
     var username: String { saved?.username ?? "" }
     var books: [Book] { saved?.books ?? [] }
     var unsentCount: Int { saved?.unsent.count ?? 0 }
-    var hasBookmarks: Bool { saved?.bookmarks.values.contains { !$0.isEmpty } ?? false }
+    var hasNotes: Bool { saved.map { $0.bookmarks.values.contains { !$0.isEmpty } || $0.lines?.values.contains { !$0.isEmpty } == true } ?? false }
 
     func book(_ id: String?) -> Book? { books.first { $0.id == id } }
     func place(in book: Book) -> Place? { saved?.places[book.id] }
     func pages(in book: Book) -> Int? { saved?.pages[book.id] }
     func bookmarks(in book: Book) -> [Bookmark] { saved?.bookmarks[book.id] ?? [] }
+    func lines(in book: Book) -> [Underline] { saved?.lines?[book.id] ?? [] }
 
     /// The book read last, if it isn't finished.
     var current: Book? {
@@ -144,6 +154,64 @@ final class Library {
     func removeBookmarks(_ ids: [String], in book: Book) {
         saved?.bookmarks[book.id]?.removeAll { ids.contains($0.id) }
         write()
+    }
+
+    // MARK: Underlined passages
+
+    func add(_ line: Underline, in book: Book) { setLines(in: book) { $0 = ($0.filter { $0.id != line.id } + [line]).sorted { $0.fraction < $1.fraction } } }
+    func removeLines(_ ids: [String], in book: Book) { setLines(in: book) { $0.removeAll { ids.contains($0.id) } } }
+    func setNote(_ note: String, for line: Underline, in book: Book) { change(line, in: book) { $0.note = note } }
+
+    private func change(_ line: Underline, in book: Book, _ change: (inout Underline) -> Void) {
+        setLines(in: book) { lines in
+            if let index = lines.firstIndex(where: { $0.id == line.id }) { change(&lines[index]) }
+        }
+    }
+
+    private func setLines(in book: Book, _ change: (inout [Underline]) -> Void) {
+        guard saved != nil else { return }
+        var lines = lines(in: book)
+        change(&lines)
+        saved!.lines = (saved!.lines ?? [:]).merging([book.id: lines]) { $1 }
+        write()
+    }
+
+    /// Goes on also when the note is closed, so the answer is there the next time.
+    func lookUp(_ line: Underline, in book: Book) {
+        guard let server, lookUps[line.id] != .asking else { return }
+        lookUps[line.id] = .asking
+        Task {
+            do {
+                let answer = try await server.lookUp((line.text, line.before, line.after), in: book.id, language: Bundle.main.preferredLocalizations.first ?? "en")
+                lookUps[line.id] = nil
+                change(line, in: book) { $0.answer = answer }
+            } catch ServerError.status(404) {
+                lookUps[line.id] = .failed("Your server can’t look things up")
+            } catch ServerError.status(412) {
+                lookUps[line.id] = .failed("Your server needs a key for DeepSeek first")
+            } catch ServerError.status(402) {
+                lookUps[line.id] = .failed("Your DeepSeek account is empty")
+            } catch let error as URLError where error.code != .timedOut {
+                lookUps[line.id] = .failed("It can be looked up when you are online")
+            } catch {
+                if error as? ServerError == .signedOut { needsLogin = true }
+                lookUps[line.id] = .failed("It couldn’t be looked up")
+            }
+        }
+    }
+
+    /// Once for each book: what its file doesn't say is found by the server, and is there for all apps.
+    func findFacts(_ book: Book) {
+        guard let server, book.isLookedUp != true, saved?.asked?.contains(book.id) != true, !asking.contains(book.id) else { return }
+        asking.insert(book.id)
+        Task {
+            defer { asking.remove(book.id) }
+            // Without a key, or on another server, there is nothing to say: the book is as it was.
+            guard let isFound = try? await server.findFacts(book.id), saved != nil else { return }
+            saved!.asked = (saved!.asked ?? []).union([book.id])
+            write()
+            if isFound { await refresh() }
+        }
     }
 
     func setFinished(_ isFinished: Bool, _ book: Book) {

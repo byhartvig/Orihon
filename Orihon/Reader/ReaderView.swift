@@ -26,6 +26,10 @@ struct ReaderView: View {
     @State private var turnsLeft = 0
     /// The end of the book only counts when it was read to, not when it was jumped to.
     @State private var hasJumped = false
+    /// The underlined passage that is looked at. In an open book its note lies on the other page.
+    private struct Opened: Identifiable { let line: Underline; let onLeft: Bool; var id: String { line.id } }
+    @State private var opened: Opened?
+    @State private var isOpenBook = false
     /// Follows the finger on the slider.
     @State private var sliding: Double?
 
@@ -58,10 +62,14 @@ struct ReaderView: View {
             .frame(width: space.size.width, height: space.size.height, alignment: .top)
             .offset(x: -space.safe.leading, y: -space.safe.top)
             .onChange(of: pageFrame(space, look), initial: true) { _, frame in
-                page.open(at: library.place(in: book), bookmarks: library.bookmarks(in: book).map(\.id), frame: frame, look: look, scheme: system)
+                isOpenBook = frame.columns == 2
+                page.open(at: library.place(in: book), bookmarks: library.bookmarks(in: book).map(\.id), lines: library.lines(in: book).map(\.id), frame: frame, look: look, scheme: system)
                 page.setFrame(frame)
             }
         }
+        // The keyboard is for the note. The page behind it stays as it is.
+        .ignoresSafeArea(.keyboard)
+        .overlay { if let opened, isOpenBook { otherPage(opened).transition(.opacity) } }
         .foregroundStyle(ink)
         .tint(ink)
         .environment(\.colorScheme, print.isDark ? .dark : .light)
@@ -75,15 +83,20 @@ struct ReaderView: View {
         .onDisappear(perform: save)
         .onAppear(perform: listen)
         .sheet(isPresented: $showsContents) {
-            ContentsView(chapters: page.contents, current: page.position?.chapterId, bookmarks: library.bookmarks(in: book), pages: page.position?.pages ?? 1) { target in
+            ContentsView(chapters: page.contents, current: page.position?.chapterId, bookmarks: library.bookmarks(in: book), lines: library.lines(in: book)) { target in
                 showsContents = false
                 mode = .reading
                 jump { page.go(to: target) }
             } remove: { ids in
                 library.removeBookmarks(ids, in: book)
                 page.setBookmarks(library.bookmarks(in: book).map(\.id), marked: page.marked.filter { !ids.contains($0) })
+                removeLines(ids)
             }
         }
+        .sheet(item: Binding { isOpenBook ? nil : opened } set: { opened = $0 }) { opened in
+            NoteSheet(book: book, line: opened.line) { removeLines([opened.id]) }
+        }
+        .sensoryFeedback(.impact(weight: .light), trigger: library.lines(in: book).count)
     }
 
     private var print: Paper.Print { look.paper.print(system) }
@@ -103,6 +116,36 @@ struct ReaderView: View {
             }
             if page.isOpen { ribbon(space) } else { waiting.frame(maxWidth: .infinity, maxHeight: .infinity) }
         }
+    }
+
+    /// The page across from the line, as if it were blank, with the note on it. A press on the book puts it away.
+    private func otherPage(_ opened: Opened) -> some View {
+        GeometryReader { proxy in
+            let half = proxy.size.width / 2
+            ZStack(alignment: .topLeading) {
+                Color.clear.contentShape(.rect).onTapGesture(perform: closeNote)
+                    .accessibilityElement().accessibilityLabel("Continue").accessibilityAddTraits(.isButton).accessibilityAction(.default, closeNote)
+                ScrollView {
+                    NoteView(book: book, line: opened.line) { removeLines([opened.id]) }
+                        .id(opened.id).padding(.horizontal, 48).padding(.vertical, 72)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .defaultScrollAnchor(.center, for: .alignment)
+                .frame(width: half, height: proxy.size.height)
+                .background { PaperView(print: print).ignoresSafeArea() }
+                .clipped()
+                .offset(x: opened.onLeft ? half : 0)
+            }
+        }
+        .ignoresSafeArea(.container)
+    }
+
+    private func closeNote() { withAnimation(.easeOut(duration: 0.25)) { opened = nil } }
+
+    private func removeLines(_ ids: [String]) {
+        library.removeLines(ids, in: book)
+        page.setLines(library.lines(in: book).map(\.id))
+        if let opened, ids.contains(opened.id) { closeNote() }
     }
 
     // MARK: Layout
@@ -297,7 +340,7 @@ struct ReaderView: View {
 
     private var tools: some View {
         HStack(spacing: 10) {
-            if !page.contents.isEmpty || !library.bookmarks(in: book).isEmpty { RoundButton("Contents", "list.bullet") { showsContents = true } }
+            if !page.contents.isEmpty || !library.bookmarks(in: book).isEmpty || !library.lines(in: book).isEmpty { RoundButton("Contents", "list.bullet") { showsContents = true } }
             if !page.isFixed { RoundButton("Appearance", "textformat.size", action: showLooks) }
         }
     }
@@ -377,6 +420,11 @@ struct ReaderView: View {
             if mode == .controls { show(.reading) }
         }
         page.onJump = remember
+        page.onUnderline = { library.add($0, in: book) }
+        page.onLine = { place, onLeft in
+            guard let line = library.lines(in: book).first(where: { $0.id == place }) else { return }
+            withAnimation(.easeOut(duration: 0.25)) { opened = Opened(line: line, onLeft: onLeft) }
+        }
         page.onLink = { openURL($0) }
         page.onMove = { position in
             library.setPages(position.pages, in: book)
@@ -419,29 +467,37 @@ private struct ContentsView: View {
     let chapters: [Chapter]
     let current: String?
     let bookmarks: [Bookmark]
-    let pages: Int
-    /// Goes to a chapter's or a bookmark's place.
+    let lines: [Underline]
+    /// Goes to the place of a chapter, a bookmark or an underlined passage.
     let choose: (String) -> Void
     let remove: ([String]) -> Void
-    @State private var showsBookmarks = false
+    @State private var showsNotes = false
 
-    private struct Line: Identifiable { let id: Int; let chapter: Chapter; let depth: Int }
-    private var lines: [Line] {
+    private struct Entry: Identifiable { let id: Int; let chapter: Chapter; let depth: Int }
+    private var entries: [Entry] {
         func flat(_ list: [Chapter], _ depth: Int) -> [(Chapter, Int)] { list.flatMap { [($0, depth)] + flat($0.items, depth + 1) } }
-        return flat(chapters, 0).enumerated().map { Line(id: $0, chapter: $1.0, depth: $1.1) }
+        return flat(chapters, 0).enumerated().map { Entry(id: $0, chapter: $1.0, depth: $1.1) }
     }
+
+    /// Bookmarks and underlined passages together, in the order of the book.
+    private enum Mark: Identifiable {
+        case page(Bookmark), line(Underline)
+        var id: String { switch self { case .page(let bookmark): bookmark.id; case .line(let line): line.id } }
+        var fraction: Double { switch self { case .page(let bookmark): bookmark.fraction; case .line(let line): line.fraction } }
+    }
+    private var marks: [Mark] { (bookmarks.map(Mark.page) + lines.map(Mark.line)).sorted { $0.fraction < $1.fraction } }
 
     var body: some View {
         NavigationStack {
-            Group { if showsBookmarks || chapters.isEmpty { marks } else { all } }
+            Group { if showsNotes || chapters.isEmpty { notes } else { all } }
                 .toolbar {
-                    if !bookmarks.isEmpty, !chapters.isEmpty {
+                    if !marks.isEmpty, !chapters.isEmpty {
                         ToolbarItem(placement: .principal) {
-                            Choice(label: "Show", selection: $showsBookmarks, options: [(false, "Chapters"), (true, "Bookmarks")]).frame(width: 260)
+                            Choice(label: "Show", selection: $showsNotes, options: [(false, "Chapters"), (true, "Notes")]).frame(width: 260)
                         }
                     }
                 }
-                .onChange(of: bookmarks.isEmpty) { if bookmarks.isEmpty { showsBookmarks = false } }
+                .onChange(of: marks.isEmpty) { if marks.isEmpty { showsNotes = false } }
                 .navigationTitle("Contents").navigationBarTitleDisplayMode(.inline)
                 .toolbarBackground(Color.surface, for: .navigationBar)
         }
@@ -450,31 +506,30 @@ private struct ContentsView: View {
         .presentationCornerRadius(32)
     }
 
-    private var marks: some View {
+    private var notes: some View {
         List {
-            ForEach(bookmarks) { bookmark in
-                Button { choose(bookmark.location) } label: {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(bookmark.text.isEmpty ? bookmark.chapter : bookmark.text).font(.book(16)).lineLimit(2)
-                        HStack(spacing: 12) {
-                            Text(bookmark.chapter).lineLimit(1)
-                            Spacer(minLength: 0)
-                            Text(verbatim: "\(min(pages, Int(bookmark.fraction * Double(pages)) + 1))").monospacedDigit()
+            ForEach(marks) { mark in
+                Button { choose(mark.id) } label: {
+                    switch mark {
+                    case .line(let line): LineRow(line: line)
+                    case .page(let bookmark):
+                        HStack(alignment: .top, spacing: 16) {
+                            Text(bookmark.text.isEmpty ? bookmark.chapter : bookmark.text).font(.book(17)).lineSpacing(3).lineLimit(2).foregroundStyle(Color.quiet).frame(maxWidth: .infinity, alignment: .leading)
+                            Ribbon(height: 32)
                         }
-                        .font(.app(13, .footnote)).foregroundStyle(Color.quiet)
                     }
-                    .contentShape(.rect)
                 }
-                .buttonStyle(.plain).listRowSeparator(.hidden).listRowBackground(Color.clear)
+                .buttonStyle(.plain).padding(.vertical, 9).contentShape(.rect)
+                .listRowSeparator(.hidden).listRowBackground(Color.clear)
             }
-            .onDelete { remove($0.map { bookmarks[$0].id }) }
+            .onDelete { remove($0.map { marks[$0].id }) }
         }
         .listStyle(.plain)
     }
 
     private var all: some View {
         ScrollViewReader { list in
-            List(lines) { line in
+            List(entries) { line in
                 Button { choose(line.chapter.target) } label: {
                     HStack {
                         Text(line.chapter.label.isEmpty ? String(localized: "Untitled") : line.chapter.label).font(.book(16)).fontWeight(line.chapter.id == current ? .bold : .regular)
@@ -488,7 +543,7 @@ private struct ContentsView: View {
                 .listRowSeparator(.hidden).listRowBackground(Color.clear)
             }
             .listStyle(.plain)
-            .onAppear { if let line = lines.first(where: { $0.chapter.id == current }) { list.scrollTo(line.id, anchor: .center) } }
+            .onAppear { if let line = entries.first(where: { $0.chapter.id == current }) { list.scrollTo(line.id, anchor: .center) } }
         }
     }
 }

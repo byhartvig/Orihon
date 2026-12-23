@@ -54,7 +54,7 @@ struct ShelfView: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             let books = library.unsentCount > 0 ? String(localized: "Books are removed from this phone. Some places in them haven’t reached the server yet and may be lost.") : String(localized: "Books are removed from this phone. They stay on the server.")
-            Text(verbatim: library.hasBookmarks ? "\(books) \(String(localized: "Your bookmarks are only on this phone and are deleted."))" : books)
+            Text(verbatim: library.hasNotes ? "\(books) \(String(localized: "Your notes are only on this phone and are deleted."))" : books)
         }
     }
 

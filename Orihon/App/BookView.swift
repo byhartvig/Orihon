@@ -32,6 +32,8 @@ struct BookView: View {
                     }
                 }
                 facts
+                let lines = library.lines(in: book)
+                if !lines.isEmpty { VStack(alignment: .leading, spacing: 26) { ForEach(lines) { LineRow(line: $0) } }.padding(.top, 8) }
             }
             .padding(.horizontal, 28).padding(.top, 8).padding(.bottom, 32)
             .frame(maxWidth: 520)
@@ -39,6 +41,7 @@ struct BookView: View {
         }
         .toolbar { ToolbarItem(placement: .topBarTrailing) { menu } }
         .navigationBarTitleDisplayMode(.inline)
+        .onChange(of: book.id, initial: true) { library.findFacts(book) }
     }
 
     private var isStarted: Bool { library.place(in: book)?.isStarted == true }
@@ -57,6 +60,8 @@ struct BookView: View {
             fact("Series", book.series)
             fact("Publisher", book.publisher)
             fact("Published", book.year)
+            fact("First published", book.firstPublished == book.year ? nil : book.firstPublished)
+            fact("Original title", book.originalTitle)
             fact("Language", book.language.map { Locale.current.localizedString(forIdentifier: $0)?.localizedCapitalized ?? $0 })
             fact("Subjects", book.genres.isEmpty ? nil : book.genres.formatted(.list(type: .and)))
             fact("File", "\(book.format.uppercased()), \(book.size.formatted(.byteCount(style: .file)))")

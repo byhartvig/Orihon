@@ -17,6 +17,10 @@ nonisolated struct Book: Codable, Identifiable, Hashable, Sendable {
     var addedAt: Double
     var updatedAt: Double
     var hasCover: Bool
+    /// What Bogreol has found out. Other servers don't have it.
+    var firstPublished: String?
+    var originalTitle: String?
+    var isLookedUp: Bool?
 
     /// Only epubs can be opened so far.
     var isReadable: Bool { format == "epub" }
@@ -43,6 +47,29 @@ struct Bookmark: Codable, Identifiable, Equatable {
     var id: String { location }
 }
 
+/// Words the reader has drawn a line under, and what came of it.
+struct Underline: Codable, Identifiable, Equatable {
+    /// Where it is in the book. Also what it is known by.
+    var place: String
+    var text: String
+    /// The text around it, for looking it up.
+    var before: String
+    var after: String
+    var chapter: String
+    var fraction: Double
+    var note = ""
+    var answer: Answer?
+    var id: String { place }
+}
+
+/// What was found out about a passage. A sentence points to its sources, counted from 0.
+nonisolated struct Answer: Codable, Equatable, Sendable {
+    struct Sentence: Codable, Equatable, Sendable { var text: String; var sources: [Int] }
+    struct Source: Codable, Equatable, Sendable { var name: String; var url: String }
+    var sentences: [Sentence]
+    var sources: [Source]
+}
+
 /// A library item as an Audiobookshelf server sends it.
 nonisolated struct Item: Decodable, Sendable {
     struct Media: Decodable, Sendable {
@@ -56,6 +83,9 @@ nonisolated struct Item: Decodable, Sendable {
             var language: String?
             var description: String?
             var genres: [String]?
+            var firstPublished: String?
+            var originalTitle: String?
+            var lookedUpAt: Double?
         }
         var metadata: Metadata
         var coverPath: String?
@@ -78,7 +108,8 @@ nonisolated struct Item: Decodable, Sendable {
         return Book(
             id: id, title: text(m.title) ?? "–", subtitle: text(m.subtitle), author: m.authorName ?? "", series: text(m.seriesName),
             publisher: text(m.publisher), year: text(m.publishedYear), language: text(m.language), about: text(m.description).map(plainText),
-            genres: m.genres ?? [], format: format.lowercased(), size: media.size ?? 0, addedAt: addedAt, updatedAt: updatedAt, hasCover: media.coverPath != nil
+            genres: m.genres ?? [], format: format.lowercased(), size: media.size ?? 0, addedAt: addedAt, updatedAt: updatedAt, hasCover: media.coverPath != nil,
+            firstPublished: text(m.firstPublished), originalTitle: text(m.originalTitle), isLookedUp: m.lookedUpAt != nil
         )
     }
 }

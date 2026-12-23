@@ -9,9 +9,11 @@
 - `kept` in `web/reader.js` is the place the reader came to. Only turning a page or jumping changes it, never a new look or a press; otherwise the book slips back a little with each look.
 - Whether a bookmark is on the page shown is measured on the page, not by comparing CFIs. Otherwise it also shows on the page next to it.
 - The page is a thing that can be put down: read, it fills the screen; pressed, it lies on a table as a card with the controls around it (`ReaderView`); and beside it lie its other looks, with one wheel for every setting (`LookView`). A new setting is a new word on the wheel, not a new panel. What there is to choose on the shelf is behind its heading.
+- Underlining has no menu: the line is drawn when the finger is lifted (`PageWebView`, `reader.underline`). What was found out about it has small raised numbers that open the sources, never a list of them (`NoteView`). Open like a book, the note lies on the page across from the line.
+- `POST /api/bogreol/look-up` and `/find-facts` are extra to Audiobookshelf's API. A server without them answers 404, and the app must be whole without them.
 - `PageLook` needs its own `==`. It is kept as text, and Swift would otherwise compare the texts, which made the reader set the book again and again.
 - A closure given to UIKit or SwiftUI that may run off the main thread (a `UIColor` for light and dark, a `Shape`'s path) must be made in `nonisolated` code. Everything else here belongs to the main thread, and Swift stops the app when that is broken.
-- Colours are white, greys and near-black, in `Look.swift`. The red is only for how far you have read and for marked places, never for errors.
+- Colours are white, greys and near-black, in `Look.swift`. The red is only for how far you have read and for places the reader has marked, never for errors.
 - As little text as possible, no borders, rounded corners. Texts are in `Localizable.xcstrings`, in English and Danish; Danish is short and in sentence case.
 - `Cloth.swift` is the ribbon's fall, with fixed steps, so it falls alike on all screens. With Reduce Motion it doesn't swing.
 - `web/foliate` is foliate-js 1.0.1 from npm, only the files epub needs. The one change is that `fixed-layout.js` no longer imports a stylesheet polyfill. Put own code in `web/reader.js`.

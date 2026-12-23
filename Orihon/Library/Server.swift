@@ -97,6 +97,27 @@ actor Server {
         _ = try await data(for: request)
     }
 
+    /// What can be found out about a passage. Only Bogreol can do this; another server answers 404.
+    func lookUp(_ line: (text: String, before: String, after: String), in book: String, language: String) async throws -> Answer {
+        try JSONDecoder().decode(Answer.self, from: await ask("look-up", ["id": book, "passage": line.text, "before": line.before, "after": line.after, "language": language]))
+    }
+
+    /// Has Bogreol fill in what a book's file doesn't say. True when something was found.
+    func findFacts(_ book: String) async throws -> Bool {
+        struct Found: Decodable { var found: Bool }
+        return try JSONDecoder().decode(Found.self, from: await ask("find-facts", ["id": book])).found
+    }
+
+    private func ask(_ path: String, _ body: [String: String]) async throws -> Data {
+        var request = request("api/bogreol/\(path)")
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "content-type")
+        request.httpBody = try JSONEncoder().encode(body)
+        // It searches the web and reads what it finds.
+        request.timeoutInterval = 90
+        return try await data(for: request)
+    }
+
     func cover(of book: String) async throws -> Data {
         try await data(for: request("api/items/\(book)/cover", query: [URLQueryItem(name: "width", value: "600")]))
     }

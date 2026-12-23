@@ -121,16 +121,6 @@
         }
       }
     },
-    "Bookmarks": {
-      "localizations": {
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bogmærker"
-          }
-        }
-      }
-    },
     "Books are removed from this phone. Some places in them haven’t reached the server yet and may be lost.": {
       "localizations": {
         "da": {
@@ -251,6 +241,16 @@
         }
       }
     },
+    "Copy": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopiér"
+          }
+        }
+      }
+    },
     "Done": {
       "localizations": {
         "da": {
@@ -301,12 +301,42 @@
         }
       }
     },
+    "First published": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Først udgivet"
+          }
+        }
+      }
+    },
     "Fog": {
       "localizations": {
         "da": {
           "stringUnit": {
             "state": "translated",
             "value": "Tåge"
+          }
+        }
+      }
+    },
+    "It can be looked up when you are online": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Det kan slås op, når du er online"
+          }
+        }
+      }
+    },
+    "It couldn’t be looked up": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Det kunne ikke slås op"
           }
         }
       }
@@ -347,6 +377,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Linjer"
+          }
+        }
+      }
+    },
+    "Look up again": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slå op igen"
+          }
+        }
+      }
+    },
+    "Looking it up…": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slår op…"
           }
         }
       }
@@ -461,6 +511,26 @@
         }
       }
     },
+    "Notes": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noter"
+          }
+        }
+      }
+    },
+    "Nothing was found": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jeg fandt ikke noget"
+          }
+        }
+      }
+    },
     "Offline": {
       "localizations": {
         "da": {
@@ -481,12 +551,12 @@
         }
       }
     },
-    "PDFs can’t be opened here yet": {
+    "Original title": {
       "localizations": {
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pdf kan ikke åbnes her endnu"
+            "value": "Originaltitel"
           }
         }
       }
@@ -527,6 +597,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Adgangskode"
+          }
+        }
+      }
+    },
+    "PDFs can’t be opened here yet": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pdf kan ikke åbnes her endnu"
           }
         }
       }
@@ -597,6 +677,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fjern fra telefonen"
+          }
+        }
+      }
+    },
+    "Remove the line": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fjern stregen"
           }
         }
       }
@@ -971,6 +1061,16 @@
         }
       }
     },
+    "Write a note": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skriv en note"
+          }
+        }
+      }
+    },
     "Wrong username or password": {
       "localizations": {
         "da": {
@@ -981,12 +1081,42 @@
         }
       }
     },
-    "Your bookmarks are only on this phone and are deleted.": {
+    "Your DeepSeek account is empty": {
       "localizations": {
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dine bogmærker findes kun på denne telefon og bliver slettet."
+            "value": "Der er ikke flere penge på din DeepSeek-konto"
+          }
+        }
+      }
+    },
+    "Your notes are only on this phone and are deleted.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dine noter findes kun på denne telefon og bliver slettet."
+          }
+        }
+      }
+    },
+    "Your server can’t look things up": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Din server kan ikke slå op"
+          }
+        }
+      }
+    },
+    "Your server needs a key for DeepSeek first": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Din server mangler en nøgle til DeepSeek"
           }
         }
       }
