@@ -102,6 +102,47 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         _ = try await call("test/forget")
     }
 
+    /// With the letters of the phone set large, and what Apple's own check says about names, sizes and contrast. What it says is only written down.
+    @MainActor func testZLarge() async throws {
+        app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+        app.launch()
+        // The test before it may have left the app signed in.
+        if !app.buttons["Sort and more"].waitForExistence(timeout: 12) { try await signIn() }
+        try await Task.sleep(for: .seconds(2))
+        try await look(at: "27-stor-bogreol")
+        press(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Dracula'")).allElementsBoundByIndex.last { $0.isHittable } ?? app.buttons["Dracula"])
+        try await Task.sleep(for: .seconds(2))
+        try await look(at: "27a-stor-bogside")
+        press(app.buttons["Read"].firstMatch)
+        XCTAssert(app.webViews.firstMatch.staticTexts.firstMatch.waitForExistence(timeout: 60))
+        try await Task.sleep(for: .seconds(2))
+        tap(0.5)
+        XCTAssert(app.buttons["Appearance"].waitForExistence(timeout: 10))
+        try await Task.sleep(for: .seconds(1))
+        try await look(at: "27b-stor-læser")
+        press(app.buttons["Appearance"])
+        try await Task.sleep(for: .seconds(2))
+        try await look(at: "27c-stor-udseende")
+        press(app.buttons["Done"])
+        try await Task.sleep(for: .seconds(2))
+        if !app.buttons["Contents"].exists { tap(0.5) }
+        press(app.buttons["Contents"])
+        try await Task.sleep(for: .seconds(2))
+        try await look(at: "27d-stor-indhold")
+    }
+
+    @MainActor private func look(at name: String) async throws {
+        try await picture(name)
+        var said: [String] = []
+        try? app.performAccessibilityAudit { issue in
+            said.append("\(issue.compactDescription): \(issue.element?.label ?? "?")")
+            return true
+        }
+        var request = URLRequest(url: server.appending(path: "test/note"))
+        request.httpMethod = "POST"
+        _ = try await URLSession.shared.upload(for: request, from: Data("AUDIT \(name)\n\(said.joined(separator: "\n"))".utf8))
+    }
+
     /// What was added to the shelf and the reader later: words in all the books, a pdf, corrections, reading aloud and one line at a time.
     @MainActor func testMore() async throws {
         app.launch()
