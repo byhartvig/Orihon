@@ -23,6 +23,7 @@ struct ShelfView: View {
     @State private var isLeaving = false
     @State private var isScanning = false
     @State private var isShowingReading = false
+    @State private var isShowingNotes = false
     @State private var isMakingFolder = false
     @State private var isChoosingFiles = false
     private struct Opened: Identifiable { let book: Book; let line: Underline; var id: String { line.id } }
@@ -88,6 +89,7 @@ struct ShelfView: View {
                 library.removeLines([opened.line.id], in: opened.book)
             }
         }
+        .sheet(isPresented: $isShowingNotes) { NotesView() }
         .sheet(isPresented: $isShowingReading) {
             ReadingView { id in
                 isShowingReading = false
@@ -115,6 +117,7 @@ struct ShelfView: View {
             Picker("Show", systemImage: "books.vertical", selection: $which.animation(.smooth)) { ForEach(Shown.allCases, id: \.self) { Text($0.name) } }.pickerStyle(.menu)
             Section {
                 Button("New collection", systemImage: "folder.badge.plus") { isMakingFolder = true }
+                if !library.notes.isEmpty { Button("Your notes", systemImage: "text.quote") { isShowingNotes = true } }
                 if library.keepsReading { Button("Your reading", systemImage: "calendar") { isShowingReading = true } }
             }
             Section(library.address?.host() ?? "") {

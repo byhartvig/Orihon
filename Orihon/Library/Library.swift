@@ -352,6 +352,12 @@ final class Library {
         reason(error)
     }
 
+    /// The books something is underlined in, and what. The one with the newest line first.
+    var notes: [(book: Book, lines: [Underline])] {
+        books.map { (book: $0, lines: lines(in: $0)) }.filter { !$0.lines.isEmpty }.sorted { a, b in
+            (a.lines.compactMap(\.madeAt).max() ?? 0) > (b.lines.compactMap(\.madeAt).max() ?? 0)
+        }
+    }
     private var allLines: [(book: Book, line: Underline)] { books.flatMap { book in lines(in: book).map { (book: book, line: $0) } } }
 
     /// The same as the widget shows.
