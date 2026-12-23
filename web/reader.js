@@ -36,24 +36,50 @@ function turn(way) {
   if (guide.step(isForward ? 1 : -1)) return post("stepped");
   if (isForward && atLast()) return post("ended");
   post("turned");
+  touching.clear();
   return way === "left" ? view.goLeft() : view.goRight();
 }
 
 /** The app shows it, where it can be brought closer. */
 async function showPicture({ src, alt }) {
-  const blob = await (await fetch(src)).blob(), reader = new FileReader();
-  reader.onload = () => post("picture", { data: reader.result.split(",")[1], kind: blob.type, name: alt.slice(0, 80) });
-  reader.readAsDataURL(blob);
+  // Many a book doesn't say what kind its pictures are, or says something wrong.
+  const known = (data) => Object.entries({ "/9j/": "jpeg", iVBOR: "png", R0lG: "gif", UklGR: "webp" }).find(([start]) => data?.startsWith(start))?.[1];
+  let data = src.match(/^data:[^,]*;base64,(.*)$/s)?.[1];
+  if (!src.startsWith("data:")) {
+    const blob = await (await fetch(src)).blob(), reader = new FileReader();
+    data = await new Promise((done) => ((reader.onloadend = () => done(reader.result?.split(",")[1])), reader.readAsDataURL(blob)));
+  }
+  let kind = known(data);
+  if (!kind) {
+    // A drawing, or something else that only the page can read.
+    const image = Object.assign(new Image(), { src }), canvas = document.createElement("canvas");
+    await image.decode();
+    const { naturalWidth: width, naturalHeight: height } = image, scale = 2000 / Math.max(width, height, 1);
+    [canvas.width, canvas.height] = [Math.round(width * scale), Math.round(height * scale)];
+    canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+    [kind, data] = ["png", canvas.toDataURL("image/png").split(",")[1]];
+  }
+  post("picture", { data, kind: `image/${kind}`, name: alt.slice(0, 80) });
 }
+
+/** How many fingers are on each of the pages that lie open. Each only hears of its own. */
+const touching = new Map();
+/** One finger, and where it was put down. */
+let finger = null;
+const fingers = (doc, e) => (touching.set(doc, e.touches.length), [...touching.values()].reduce((sum, n) => sum + n, 0));
 
 /** Presses at the sides turn the page; in the middle they show or hide the app's controls. */
 function presses(doc) {
   // foliate turns the page after the finger, but says nothing when there is none to turn to. Asked before the page goes along.
   // Pages of a fixed size it doesn't turn at all. Seen closer, the finger moves them about.
-  let from = null;
-  doc.addEventListener("touchstart", (e) => (from = e.touches.length === 1 && (view.isFixedLayout ? visualViewport.scale < 1.01 : atLast()) ? e.touches[0] : null), { passive: true });
+  const isWhole = () => visualViewport.scale < 1.01;
+  doc.addEventListener("touchstart", (e) => (finger = fingers(doc, e) === 1 && (view.isFixedLayout ? isWhole() : atLast()) ? e.touches[0] : null), { passive: true });
+  doc.addEventListener("touchcancel", (e) => (fingers(doc, e), (finger = null)));
   doc.addEventListener("touchend", (e) => {
-    if (!from || !doc.getSelection().isCollapsed) return;
+    const from = finger;
+    fingers(doc, e);
+    finger = null;
+    if (!from || !doc.getSelection().isCollapsed || (view.isFixedLayout && !isWhole())) return;
     const dx = e.changedTouches[0].screenX - from.screenX, dy = e.changedTouches[0].screenY - from.screenY;
     if (Math.abs(dx) < 50 || Math.abs(dx) < 2 * Math.abs(dy)) return;
     if (view.isFixedLayout) turn(dx > 0 ? "left" : "right");
@@ -68,7 +94,7 @@ function presses(doc) {
   }, { passive: true });
   doc.addEventListener("touchmove", (e) => {
     if (!closer || e.touches.length !== 2 || apart(e) < closer.from * 1.2) return;
-    showPicture(closer.picture);
+    showPicture(closer.picture).catch(() => {});
     closer = null;
   }, { passive: true });
   doc.addEventListener("click", (e) => {
@@ -80,7 +106,7 @@ function presses(doc) {
     // After a touch, foliate settles the page in the next frame. Turning before that would be undone.
     const picture = !view.isFixedLayout && pictureAt(e.target);
     if (line && line !== "found") post("line", { place: line, onLeft: x < 0.5 });
-    else if (picture && !picture.fills) showPicture(picture);
+    else if (picture && !picture.fills) showPicture(picture).catch(() => post("middle"));
     else if (x < 0.25) requestAnimationFrame(() => turn("left"));
     else if (x > 0.75) requestAnimationFrame(() => turn("right"));
     else post("middle");

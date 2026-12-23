@@ -126,10 +126,13 @@ struct ReaderView: View {
             aloud.stop()
             save()
             clock.stop()
+            page.letGo()
+            aloud.onSentence = { _ in }
+            clock.keep = { _ in }
         }
         .onAppear(perform: listen)
         // Whatever lay over the page may have had the keys.
-        .onChange(of: page.isOpen && mode != .look && !showsContents && footnote == nil && opened == nil && !isAtEnd, initial: true) { _, isAlone in if isAlone { page.webView.becomeFirstResponder() } }
+        .onChange(of: page.isOpen && mode != .look && !showsContents && footnote == nil && opened == nil && picture == nil && !isAtEnd, initial: true) { _, isAlone in if isAlone { page.webView.becomeFirstResponder() } }
         .accessibilityAction(.escape) { if mode == .reading { show(.controls) } else { close() } }
         .accessibilityAction(.magicTap) { if aloud.isOn { aloud.toggle() } else if page.canBeSearched { readAloud() } }
         .onChange(of: page.isOpen) {

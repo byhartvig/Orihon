@@ -163,7 +163,11 @@ nonisolated struct Underline: Codable, Identifiable, Equatable, Sendable {
     var answer: Answer?
     var id: String { place }
     /// A word or a name rather than a passage. These become a list of words by themselves.
-    var isWord: Bool { text.count < 40 && text.split(whereSeparator: \.isWhitespace).count < 3 }
+    var isWord: Bool {
+        // Chinese, Japanese and Thai are written without spaces, so there it goes by the length.
+        let isUnspaced = text.unicodeScalars.contains { $0.properties.isIdeographic || (0x3040...0x30FF).contains($0.value) || (0x0E00...0x0E7F).contains($0.value) }
+        return text.count < (isUnspaced ? 9 : 40) && text.split(whereSeparator: \.isWhitespace).count < 3
+    }
 }
 
 /// What was found out about a passage. A sentence points to its sources, counted from 0.

@@ -45,16 +45,28 @@ export function letterAt(place) {
   return letter;
 }
 
+/** The pieces of text in a range. What is before and after it isn't gone through: a chapter may be a whole book. */
+function* textIn(range) {
+  const { startContainer: first, startOffset, commonAncestorContainer: root } = range;
+  if (root.nodeType === Node.TEXT_NODE) return yield root;
+  const walker = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  walker.currentNode = first.childNodes[startOffset] ?? first;
+  for (let node = walker.currentNode.nodeType === Node.TEXT_NODE ? walker.currentNode : walker.nextNode(); node; node = walker.nextNode()) {
+    if (range.intersectsNode(node)) yield node;
+    else if (range.comparePoint(node, 0) > 0) return;
+  }
+}
+
 /** The words of a range as one line of text, with room between two paragraphs. */
 export function wordsOf(range, most = Infinity) {
   const root = range?.commonAncestorContainer;
   if (!root) return "";
   if (root.nodeType === Node.TEXT_NODE) return range.toString().slice(0, most).replace(/\s+/g, " ").trim();
-  const walker = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   let text = "", block = null;
-  for (let node = walker.nextNode(); node && text.length < most; node = walker.nextNode()) {
+  for (const node of textIn(range)) {
+    if (text.length >= most) break;
     // The small numbers of notes are not among the words.
-    if (!range.intersectsNode(node) || node.parentElement.closest("sup a, a sup")) continue;
+    if (node.parentElement.closest("sup a, a sup")) continue;
     const own = node.parentElement.closest(BLOCKS);
     if (own !== block || node.previousSibling?.nodeName.toLowerCase() === "br") text += " ";
     block = own;
@@ -67,9 +79,8 @@ const BLOCKS = "p, li, blockquote, dd, dt, h1, h2, h3, h4, h5, h6, td, th, pre, 
 /** The words of a range, line by line, without the boxes of the paragraphs around them. */
 export function rows(range) {
   const doc = range.startContainer.ownerDocument, found = [];
-  const walker = doc.createTreeWalker(range.commonAncestorContainer, NodeFilter.SHOW_TEXT);
-  for (let node = walker.currentNode.nodeType === Node.TEXT_NODE ? walker.currentNode : walker.nextNode(); node; node = walker.nextNode()) {
-    if (!range.intersectsNode(node) || !node.data.trim()) continue;
+  for (const node of textIn(range)) {
+    if (!node.data.trim()) continue;
     const part = doc.createRange();
     part.setStart(node, node === range.startContainer ? range.startOffset : 0);
     part.setEnd(node, node === range.endContainer ? range.endOffset : node.length);

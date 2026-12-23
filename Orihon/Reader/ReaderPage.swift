@@ -81,6 +81,12 @@ final class ReaderPage: NSObject {
     /// A chapter to read aloud, and the sentence to begin with. No sentences when there are no more chapters.
     @ObservationIgnored var onScript: ([ReadAloud.Sentence], Int, Int) -> Void = { _, _, _ in }
 
+    /// What it calls holds on to it. Without this a book that is closed would stay in the memory.
+    func letGo() {
+        (onMove, onMiddle, onTurn, onJump, onEnd, onStep) = ({ _ in }, {}, {}, {}, {}, {})
+        (onUnderline, onLine, onLink, onPicture, onNote, onScript) = ({ _ in }, { _, _ in }, { _ in }, { _ in }, { _ in }, { _, _, _ in })
+    }
+
     /// Made when it is first shown: SwiftUI may make a `ReaderPage` and throw it away each time the shelf is drawn.
     @ObservationIgnored private(set) lazy var webView = makeWebView()
     @ObservationIgnored private let book: URL

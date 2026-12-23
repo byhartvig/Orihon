@@ -78,9 +78,13 @@ final class ReadAloud: NSObject {
 
     func toggle() { if isPlaying { pause() } else { play() } }
 
+    /// Waits for the phone's sound.
+    @ObservationIgnored private var resuming: Task<Void, Never>?
+
     func pause() {
         guard isPlaying else { return }
         isPlaying = false
+        resuming?.cancel()
         synthesizer.pauseSpeaking(at: .word)
         tellSystem()
     }
@@ -89,9 +93,9 @@ final class ReadAloud: NSObject {
         guard isOn, !isPlaying else { return }
         isPlaying = true
         tellSystem()
-        Task {
+        resuming = Task {
             await Sound.shared.goOn()
-            if isPlaying, !synthesizer.continueSpeaking() { again() }
+            if !Task.isCancelled, isPlaying, !synthesizer.continueSpeaking() { again() }
         }
     }
 

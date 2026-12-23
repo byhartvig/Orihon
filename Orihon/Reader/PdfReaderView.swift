@@ -106,6 +106,8 @@ struct PdfReaderView: View {
         .onDisappear {
             save()
             clock.stop()
+            paper.letGo()
+            clock.keep = { _ in }
         }
     }
 
@@ -267,6 +269,9 @@ final class PdfPaper {
     @ObservationIgnored var hasChosen = false
     /// Turned past the last page.
     @ObservationIgnored var onEnd: () -> Void = {}
+
+    /// What it calls holds on to it. Without this a pdf that is closed would stay in the memory.
+    func letGo() { (onTap, onUnderline, onLine, onEnd) = ({}, { _ in }, { _ in }, {}) }
 
     /// The last heading at or before this page.
     var chapter: Int? { contents.last { $0.page <= page }?.id }

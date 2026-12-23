@@ -587,36 +587,59 @@ final class Library {
 
     static func file(of book: Book) -> URL { booksFolder.appending(path: "\(book.id.replacing("/", with: "_")).\(book.format)") }
 
-    /// Fetches the book unless it is on the phone already. True when it can be opened.
+    /// Those that are on their way, so whoever wants one that is waits for it.
+    @ObservationIgnored private var fetching: [String: Task<Bool, Never>] = [:]
+    /// When the next in a series was last tried.
+    @ObservationIgnored private var triedAt: [String: Date] = [:]
+
+    /// Fetches the book unless it is on the phone already. True when it can be opened. One the reader hasn't asked for fails without a word.
     @discardableResult
-    func fetch(_ book: Book) async -> Bool {
+    func fetch(_ book: Book, isAsked: Bool = true) async -> Bool {
         if onPhone.contains(book.id) { return true }
-        guard let server, downloads[book.id] != .fetching else { return false }
-        downloads[book.id] = .fetching
+        guard let server else { return false }
+        let task = fetching[book.id] ?? Task { await bring(book, from: server) }
+        fetching[book.id] = task
+        if isAsked { downloads[book.id] = .fetching }
+        let isHere = await task.value
+        if fetching[book.id] == task { fetching[book.id] = nil }
+        guard self.server === server else {
+            downloads[book.id] = nil
+            return false
+        }
+        if isHere { downloads[book.id] = nil } else if isAsked { downloads[book.id] = .failed }
+        return isHere
+    }
+
+    private func bring(_ book: Book, from server: Server) async -> Bool {
         do {
             let file = try await server.download(book.id)
+            // Meanwhile someone may have signed out, or the book was deleted.
+            guard self.server === server, books.contains(where: { $0.id == book.id }) else {
+                try? FileManager.default.removeItem(at: file)
+                return false
+            }
             let target = Self.file(of: book)
             try? FileManager.default.removeItem(at: target)
             try FileManager.default.moveItem(at: file, to: target)
-            downloads[book.id] = nil
             onPhone.insert(book.id)
             return true
         } catch {
-            downloads[book.id] = .failed
-            noteFailure(error)
+            if self.server === server { noteFailure(error) }
             return false
         }
     }
 
     /// One after the other, as for a journey.
     func fetch(all books: [Book]) {
-        Task { for book in books where book.isReadable && !book.isPaper { await fetch(book) } }
+        let server = server
+        Task { for book in books where book.isReadable && !book.isPaper && self.server === server { await fetch(book) } }
     }
 
     /// Near the end of a book the next in its series comes to the phone, so it is there also without a network. A large one waits for the reader.
     func fetchNext(after book: Book) {
-        guard let next = next(after: book), !onPhone.contains(next.id), downloads[next.id] == nil, next.size < 30_000_000 else { return }
-        Task { await fetch(next) }
+        guard let next = next(after: book), !onPhone.contains(next.id), fetching[next.id] == nil, next.size < 30_000_000, triedAt[next.id].map({ $0 < .now - 180 }) ?? true else { return }
+        triedAt[next.id] = .now
+        Task { await fetch(next, isAsked: false) }
     }
 
     func removeFile(of book: Book) {
@@ -639,6 +662,8 @@ final class Library {
         Covers.shared.forget()
         onPhone = []
         downloads = [:]
+        for task in fetching.values { task.cancel() }
+        (fetching, triedAt) = ([:], [:])
     }
 
     /// Away from the screen's own work: with many books it takes longer than a page may take to turn.
