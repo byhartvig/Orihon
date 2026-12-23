@@ -22,8 +22,33 @@ export const styles = (faces, { size, font, bold, spaced, line, align, text, dar
   ${spaced ? `body, body *:not(pre, code, pre *, code *) { letter-spacing: 0.05em !important; word-spacing: 0.14em !important; }` : ""}
   ${line ? `${PARAGRAPHS} { line-height: ${line} !important; }` : ""}
   ${align ? `${PARAGRAPHS} { text-align: ${align}${align === "start" ? "; hyphens: manual !important; -webkit-hyphens: manual" : "; hyphens: auto !important; -webkit-hyphens: auto"} !important; }` : ""}
+  pre { white-space: pre-wrap !important; overflow-wrap: anywhere; }
   ${DIM(text)}${BILINGUAL}`,
 ];
+
+/** A table or a formula that is wider than the page would lie across the next one. It is made smaller, and what is still too wide is moved with a finger. */
+export function fitWidth(doc) {
+  const wide = [...doc.querySelectorAll("table, math[display=block]")].filter((e) => !e.parentElement.closest("table"));
+  if (!wide.length) return;
+  let before = "";
+  const fit = () => {
+    const now = `${doc.body.clientWidth} ${doc.defaultView.getComputedStyle(doc.documentElement).fontSize} ${doc.fonts.status}`;
+    if (now === before) return;
+    before = now;
+    for (const e of wide) {
+      Object.assign(e.style, { zoom: "", display: "", overflowX: "", maxWidth: "" });
+      const box = doc.defaultView.getComputedStyle(e.parentElement), room = e.parentElement.clientWidth - parseFloat(box.paddingLeft) - parseFloat(box.paddingRight);
+      // One that goes on overleaf has a part on each page.
+      const width = Math.max(0, ...[...e.getClientRects()].map((r) => r.width));
+      if (room < 50 || width <= room + 1) continue;
+      const zoom = Math.max(0.45, room / width);
+      e.style.zoom = zoom;
+      if (room / width < zoom) Object.assign(e.style, { display: "block", overflowX: "auto", maxWidth: `${room / zoom}px` });
+    }
+  };
+  new doc.defaultView.ResizeObserver(fit).observe(doc.body);
+  doc.fonts.addEventListener("loadingdone", fit);
+}
 
 /** Sizes in px and pt would otherwise ignore the chosen text size. */
 export const scalable = (css) => css.replace(/(font-size\s*:\s*)([\d.]+)(px|pt)/gi, (_, name, n, unit) => `${name}${n / (unit.toLowerCase() === "px" ? 16 : 12)}rem`);

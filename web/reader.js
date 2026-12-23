@@ -9,7 +9,7 @@ import { collapse } from "./foliate/epubcfi.js";
 import { Guide, noteBehind, pictureAt, sentencesOf } from "./along.js";
 import { findInBook, metBefore, placeOf, placesOf, showFound, textsOf } from "./find.js";
 import { isHere, letterAt, redraw, stroke, takeSelection, wordsOf } from "./marks.js";
-import { scalable, styles } from "./styles.js";
+import { fitWidth, scalable, styles } from "./styles.js";
 
 const mount = document.getElementById("book");
 const post = (type, body = {}) => window.webkit.messageHandlers.reader.postMessage({ type, ...body });
@@ -269,6 +269,7 @@ window.reader = {
       view.addEventListener("load", ({ detail: { doc } }) => {
         presses(doc);
         doc.fonts.addEventListener("loadingdone", () => redraw(view));
+        if (!view.isFixedLayout) fitWidth(doc);
         const runsDown = doc.defaultView.getComputedStyle(doc.body).writingMode.startsWith("vertical");
         if (runsDown === isVertical) return;
         isVertical = runsDown;
