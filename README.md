@@ -9,7 +9,7 @@ An e-book reader for iPhone, made for iPhone Duo. It reads the books on your own
 - Scan a book on paper: hold the phone over it and turn the pages. It takes both pages by itself, says “Next page”, notices the ones you skipped, and makes an ordinary book of it. The words are read on the phone, and only the cover is kept as a picture.
 - Pull the ribbon all the way down to read for ten minutes. It has risen again when they are over.
 - Comics (cbz), with manga read from the right.
-- “Your notes” gathers what you have underlined in all your books.
+- “Your notes” gathers what you have underlined in all your books, with single words as a list of their own.
 - One of your own lines greets you on the shelf, another each day.
 - A red ring shows how far you are. Turn it to go somewhere else in the book. Closed, an iPhone Duo keeps it at its side, in line with the buttons.
 - Focus, on iPhone Duo: the book takes the side with the buttons too, and nothing else is left on the screen.

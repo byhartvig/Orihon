@@ -359,7 +359,8 @@ final class Library {
             (a.lines.compactMap(\.madeAt).max() ?? 0) > (b.lines.compactMap(\.madeAt).max() ?? 0)
         }
     }
-    private var allLines: [(book: Book, line: Underline)] { books.flatMap { book in lines(in: book).map { (book: book, line: $0) } } }
+    /// The passages. A word by itself says nothing on another day.
+    private var allLines: [(book: Book, line: Underline)] { books.flatMap { book in lines(in: book).filter { !$0.isWord }.map { (book: book, line: $0) } } }
 
     /// The same as the widget shows.
     var lineOfTheDay: (book: Book, line: Underline)? {

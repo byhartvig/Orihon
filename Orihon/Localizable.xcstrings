@@ -253,7 +253,9 @@
     "More by the authors" : {},
     "More by %@" : {},
     "Page %lld" : {},
-    "Time left" : {}
+    "Time left" : {},
+    "All" : {},
+    "Words" : {}
   },
   "version" : "1.0"
 }

@@ -6,11 +6,14 @@ struct NotesView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var words = ""
     @State private var opened: Noted?
+    @State private var onlyWords = false
 
     private struct Noted: Identifiable { let book: Book; let line: Underline; var id: String { "\(book.id) \(line.id)" } }
 
     var body: some View {
-        let all = library.notes, wanted = words.trimmingCharacters(in: .whitespacesAndNewlines)
+        let kept = library.notes, hasBoth = kept.contains { $0.lines.contains(where: \.isWord) } && kept.contains { !$0.lines.allSatisfy(\.isWord) }
+        let all = !onlyWords || !hasBoth ? kept : kept.map { (book: $0.book, lines: $0.lines.filter(\.isWord)) }.filter { !$0.lines.isEmpty }
+        let wanted = words.trimmingCharacters(in: .whitespacesAndNewlines)
         let shown = wanted.isEmpty ? all : all.compactMap { book, lines in
             let found = "\(book.title) \(book.author)".localizedStandardContains(wanted) ? lines : lines.filter { "\($0.text) \($0.note)".localizedStandardContains(wanted) }
             return found.isEmpty ? nil : (book, found)
@@ -41,6 +44,17 @@ struct NotesView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { dismiss() } }
                 if !all.isEmpty { ToolbarItem(placement: .topBarTrailing) { ShareLink("Share notes", item: all.map { notesText(of: $0.book, $0.lines) }.joined(separator: "\n\n")) } }
+            }
+            .toolbar {
+                if hasBoth {
+                    ToolbarItem(placement: .principal) {
+                        Picker("Show", selection: $onlyWords) {
+                            Text("All").tag(false)
+                            Text("Words").tag(true)
+                        }
+                        .pickerStyle(.segmented).frame(width: 180)
+                    }
+                }
             }
             .navigationTitle("Your notes").navigationBarTitleDisplayMode(.inline)
         }

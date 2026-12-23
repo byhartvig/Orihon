@@ -162,6 +162,8 @@ struct Underline: Codable, Identifiable, Equatable {
     var note = ""
     var answer: Answer?
     var id: String { place }
+    /// A word or a name rather than a passage. These become a list of words by themselves.
+    var isWord: Bool { text.count < 40 && text.split(whereSeparator: \.isWhitespace).count < 3 }
 }
 
 /// What was found out about a passage. A sentence points to its sources, counted from 0.
