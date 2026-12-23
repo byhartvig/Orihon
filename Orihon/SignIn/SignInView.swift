@@ -105,7 +105,7 @@ struct SignInView: View {
                     }
                     .buttonStyle(StrongButton())
                     .disabled(isWorking || address.isEmpty || username.isEmpty || password.isEmpty)
-                    Button { scan(space) } label: { Label("Scan a code", systemImage: "qrcode.viewfinder").font(.app(16)).fontWeight(.medium).frame(maxWidth: .infinity) }
+                    Button { scan(space) } label: { Label("Scan code", systemImage: "qrcode.viewfinder").font(.app(16)).fontWeight(.medium).frame(maxWidth: .infinity) }
                         .buttonStyle(.glass).buttonBorderShape(.capsule).controlSize(.large)
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { button = $0 }
                 }

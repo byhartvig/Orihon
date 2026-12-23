@@ -373,7 +373,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
             try await picture("01a-log-ind-åben")
             try await pose(.closed)
         }
-        press(app.buttons["Scan a code"])
+        press(app.buttons["Scan code"])
         XCTAssert(app.buttons["Close"].waitForExistence(timeout: 10))
         try await Task.sleep(for: .seconds(1))
         try await picture("01b-scanner")
