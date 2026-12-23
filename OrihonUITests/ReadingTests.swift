@@ -39,6 +39,105 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         _ = try await call("test/forget")
     }
 
+    /// What was added to the shelf and the reader later: words in all the books, a pdf, corrections, reading aloud and one line at a time.
+    @MainActor func testMore() async throws {
+        app.launch()
+        try await signIn()
+        func book(_ title: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).allElementsBoundByIndex.last { $0.isHittable } ?? app.buttons[title] }
+
+        // Only some of the books, in the order of their series.
+        press(app.buttons["Sort and more"])
+        try await Task.sleep(for: .seconds(1))
+        try await picture("20-menu")
+        press(app.buttons["Series"])
+        try await Task.sleep(for: .seconds(2))
+        try await picture("20a-serier")
+        press(app.buttons["Add a book"])
+        try await Task.sleep(for: .seconds(1))
+        try await picture("20b-læg-ind")
+        tap(0.3)
+        try await Task.sleep(for: .seconds(1))
+
+        // A book in a series, and what is known about it.
+        press(book("Dracula"))
+        try await Task.sleep(for: .seconds(2))
+        let more = app.staticTexts["More in the series"].firstMatch
+        for _ in 0..<3 where !more.exists || !more.isHittable { app.swipeUp() }
+        XCTAssert(more.exists, "The others in the series are shown")
+        try await picture("21-mere-i-serien")
+        press(app.buttons["More"].firstMatch)
+        try await Task.sleep(for: .seconds(1))
+        try await picture("21a-bogens-menu")
+        press(app.buttons["Edit details"])
+        let title = app.textFields["Title"].firstMatch
+        XCTAssert(title.waitForExistence(timeout: 10))
+        try await Task.sleep(for: .seconds(1))
+        try await picture("21b-ret")
+        if title.exists {
+            title.tap()
+            title.typeText(" revised")
+            press(app.buttons["Save"])
+            XCTAssert(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'revised'")).firstMatch.waitForExistence(timeout: 15), "The new title is kept")
+        }
+        goBack()
+        try await Task.sleep(for: .seconds(2))
+
+        // A pdf.
+        press(book("Walden"))
+        try await Task.sleep(for: .seconds(2))
+        press(app.buttons["Read"].firstMatch)
+        try await Task.sleep(for: .seconds(6))
+        try await picture("22-pdf")
+        app.swipeLeft()
+        try await Task.sleep(for: .seconds(4))
+        let pdf = try await place("walden")
+        XCTAssertEqual(pdf, "2", "The page of a pdf is saved as its number")
+        tap(0.5)
+        XCTAssert(app.buttons["Close the book"].waitForExistence(timeout: 5))
+        try await picture("22a-pdf-knapper")
+        press(app.buttons["Contents"])
+        try await Task.sleep(for: .seconds(1))
+        try await picture("22b-pdf-indhold")
+        press(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Conclusion'")).firstMatch)
+        try await Task.sleep(for: .seconds(2))
+        if canFold {
+            try await pose(.open)
+            try await picture("22c-pdf-åben")
+            try await pose(.closed)
+        }
+        press(app.buttons["Close the book"])
+        try await Task.sleep(for: .seconds(2))
+        goBack()
+        try await Task.sleep(for: .seconds(1))
+
+        // Words in all the books. A press opens the book where they are.
+        press(app.buttons.matching(NSPredicate(format: "label IN {'Search', 'Søg'}")).firstMatch)
+        let field = app.searchFields.firstMatch
+        XCTAssert(field.waitForExistence(timeout: 5), "The search opens")
+        guard field.exists else { return }
+        field.typeText("rabbit hole")
+        let found = app.buttons.matching(NSPredicate(format: "label CONTAINS 'went straight on'")).firstMatch
+        XCTAssert(found.waitForExistence(timeout: 15), "The words are found in the book")
+        try await Task.sleep(for: .seconds(1))
+        try await picture("23-søg-i-alle")
+        press(found)
+        try await Task.sleep(for: .seconds(canFold ? 45 : 8))
+        try await picture("23a-åbnet-ved-ordene")
+        XCTAssert(app.webViews.firstMatch.staticTexts.matching(NSPredicate(format: "label CONTAINS 'straight on like a tunnel'")).firstMatch.waitForExistence(timeout: 20), "The book opens where the words are")
+
+        // Read aloud, and then one line at a time.
+        if !app.buttons["Read aloud"].exists { tap(0.5) }
+        press(app.buttons["Read aloud"])
+        try await Task.sleep(for: .seconds(4))
+        try await picture("24-oplæsning")
+        if !app.buttons["Contents"].exists { tap(0.5) }
+        try await Task.sleep(for: .seconds(1))
+        try await picture("24a-oplæsning-knapper")
+        press(app.buttons["Reading aloud"].exists ? app.buttons["Reading aloud"] : app.buttons["Read aloud"])
+        try await Task.sleep(for: .seconds(2))
+        try await picture("24b-oplæsning-menu")
+    }
+
     @MainActor func testReading() async throws {
         app.launch()
 

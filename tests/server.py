@@ -23,6 +23,11 @@ ANSWER = {
     "sentences": [{"text": "The Pigeon takes Alice’s long neck for a snake, because she has just eaten from the mushroom.", "sources": [0]}, {"text": "Carroll drew her this way himself in the first handwritten book.", "sources": [1, 0]}],
     "sources": [{"name": "Example", "url": "https://example.com/alice"}, {"name": "Example Library", "url": "https://example.org/carroll"}],
 }
+# The book has these words here, so the reader can find them.
+FOUND = {"books": [{"id": "alice", "more": 13, "places": [
+    {"section": 0, "label": "Down the Rabbit-Hole", "before": "The ", "match": "rabbit-hole", "after": " went straight on like a tunnel for some way, and then dipped suddenly down, so suddenly that Alice had not a moment to"},
+    {"section": 3, "label": "The Rabbit Sends in a Little Bill", "before": "I almost wish I hadn’t gone down that ", "match": "rabbit-hole", "after": "—and yet—and yet—it’s rather curious, you know, this sort of life! I"}]}], "left": 0}
+SERIES = {"alice": "Alice #1", "dracula": "Gothic #1", "frankenstein": "Gothic #2", "jekyll": "Gothic #3"}
 collections = {"gothic": {"name": "Gothic", "books": ["dracula", "frankenstein", "jekyll", "dorian"]}}
 # The code in books/code.jpg. A real one only works once; this one works for as many phones as there are tests.
 CODE = "only-for-the-test-000001"
@@ -65,7 +70,7 @@ valid = {"access-2"}
 def item(i, book):
     year, publisher, genres = FACTS.get(book["id"], (None, None, []))
     file = HERE / f"{book['id']}.epub"
-    metadata = {"title": book["title"], "subtitle": None, "authorName": book["author"], "seriesName": "Alice #1" if book["id"] == "alice" else "", "publisher": publisher, "publishedYear": year, "language": "en", "description": book["description"] if book["id"] in FACTS else None, "genres": genres}
+    metadata = {"title": book["title"], "subtitle": None, "authorName": book["author"], "seriesName": SERIES.get(book["id"], ""), "publisher": publisher, "publishedYear": year, "language": "en", "description": book["description"] if book["id"] in FACTS else None, "genres": genres}
     metadata |= {"lookedUpAt": NOW, "firstPublished": year} | ({"originalTitle": {"hunger": "Sult", "dracula": "The Un-Dead"}[book["id"]]} if book["id"] in ("hunger", "dracula") else {})
     # The one without a cover shows how the app sets a title by itself.
     cover = None if book["id"] == "time" else "/cover.jpg"
@@ -187,6 +192,13 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith("/api/me/progress/") and self.command == "PATCH":
             progress[parts[3]] = {"libraryItemId": parts[3], **progress.get(parts[3], {}), **body}
             return self.answer(b"OK", kind="text/plain")
+        if path == "/api/bogreol/search":
+            return self.answer(FOUND if "rabbit" in self.path.lower() else {"books": [], "left": 0})
+        if path.startswith("/api/items/") and self.command == "PATCH":
+            book, new = next(b for b in BOOKS if b["id"] == parts[2]), body["metadata"]
+            print("   changed:", json.dumps(new), file=sys.stderr, flush=True)
+            book |= ({"title": new["title"]} if "title" in new else {}) | ({"author": ", ".join(a["name"] for a in new["authors"])} if "authors" in new else {})
+            return self.answer(b"OK", kind="text/plain")
         if path.startswith("/api/items/") and len(parts) == 3:
             return self.answer({"id": parts[2], "libraryId": "lib"})
         if path.startswith("/api/items/") and len(parts) == 4:
@@ -194,6 +206,8 @@ class Handler(BaseHTTPRequestHandler):
             if name in uploads:
                 return self.answer(uploads[name], kind="image/jpeg" if parts[3] == "cover" else "application/epub+zip")
             file = HERE / name
+            if parts[3] != "cover" and (HERE / f"{parts[2]}.pdf").exists():
+                return self.answer((HERE / f"{parts[2]}.pdf").read_bytes(), kind="application/pdf")
             if file.exists():
                 return self.answer(file.read_bytes(), kind="image/jpeg" if parts[3] == "cover" else "application/epub+zip")
         self.answer(b"Not Found", 404, "text/plain")

@@ -38,6 +38,10 @@ enum Paper: String, Codable, CaseIterable {
 /// The typefaces are in the app or on every iPhone, so nothing is fetched.
 enum Typeface: String, Codable, CaseIterable {
     case book, literata, newYork, palatino, charter, grotesk, system, atkinson
+    /// The one from the reader's own files.
+    case own
+
+    static var allCases: [Typeface] { [.book, .literata, .newYork, .palatino, .charter, .grotesk, .system, .atkinson] + (OwnTypeface.shared.family == nil ? [] : [.own]) }
 
     var name: String {
         switch self {
@@ -49,6 +53,7 @@ enum Typeface: String, Codable, CaseIterable {
         case .grotesk: "Grotesk"
         case .system: "San Francisco"
         case .atkinson: "Atkinson"
+        case .own: OwnTypeface.shared.family ?? String(localized: "Your own")
         }
     }
 
@@ -63,6 +68,7 @@ enum Typeface: String, Codable, CaseIterable {
         case .grotesk: "\"Schibsted Grotesk\", sans-serif"
         case .system: "-apple-system, sans-serif"
         case .atkinson: "\"Atkinson\", sans-serif"
+        case .own: "\"Own\", serif"
         }
     }
 
@@ -75,6 +81,7 @@ enum Typeface: String, Codable, CaseIterable {
         case .grotesk: .custom("SchibstedGrotesk-Regular", fixedSize: size)
         case .system: .system(size: size)
         case .atkinson: .custom("AtkinsonHyperlegibleNext-Regular", fixedSize: size)
+        case .own: Font(uiFont(size, isBold: false))
         }
     }
 }
@@ -97,6 +104,7 @@ extension Typeface {
         case .grotesk: own("SchibstedGrotesk-Regular")
         case .system: system
         case .atkinson: own("AtkinsonHyperlegibleNext-Regular")
+        case .own: OwnTypeface.shared.uiFont(size, isBold: isBold) ?? system
         }
     }
 }
@@ -129,7 +137,7 @@ struct PageLook: Equatable {
     func values(_ system: ColorScheme) -> [String: Any] {
         let print = paper.print(system)
         return [
-            "size": size, "font": typeface.css ?? "", "bold": isBold, "text": String(format: "#%06x", print.text), "dark": print.isDark,
+            "size": size, "font": typeface.css ?? "", "own": typeface == .own ? OwnTypeface.shared.values : [], "bold": isBold, "text": String(format: "#%06x", print.text), "dark": print.isDark,
             "line": ["tight": 1.35, "normal": 1.6, "airy": 1.9][spacing.rawValue] ?? 0,
             "align": ["straight": "justify", "loose": "start"][edges.rawValue] ?? "", "turning": turning.rawValue, "guide": guide.rawValue,
         ]

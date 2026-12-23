@@ -237,7 +237,10 @@
     "Book" : {},
     "Search your books" : {},
     "In the books" : {},
-    "%lld more in this book" : {}
+    "%lld more in this book" : {},
+    "Add a typeface" : {},
+    "Your own" : {},
+    "The file isn’t a typeface" : {}
   },
   "version" : "1.0"
 }

@@ -16,6 +16,8 @@ const failed = (e) => post("error", { message: String(e?.message ?? e) });
 const FACES = [["Literata", "normal", "Literata"], ["Literata", "italic", "Literata-Italic"], ["Schibsted Grotesk", "normal", "SchibstedGrotesk"], ["Atkinson", "normal", "Atkinson"], ["Atkinson", "italic", "Atkinson-Italic"]]
   .map(([family, style, file]) => `@font-face { font-family: "${family}"; font-style: ${style}; font-weight: 200 900; src: url("${new URL(`/fonts/${file}.ttf`, location.href)}"); }`)
   .join("\n");
+/** The typeface from the reader's own files, one rule for each of them. */
+const ownFaces = (own = []) => own.map(({ file, weight, style }) => `@font-face { font-family: "Own"; font-style: ${style}; font-weight: ${weight}; src: url("${new URL(`/fonts/own/${file}`, location.href)}"); }`).join("\n");
 
 let view, renderer, guide;
 /** Counts the searches, and the times the book is made ready to be read aloud. Only the last goes on. */
@@ -63,6 +65,8 @@ function firstPlace({ cfi, range, section }) {
 
 /** The bookmarks in this book, as places. The app is told which of them are on the pages one can see. */
 let bookmarks = [];
+/** The space there is for the text, and whether its lines run down the page, as in many Japanese books. */
+let room = null, isVertical = false;
 function marked() {
   if (!view?.lastLocation) return;
   post("marked", { places: bookmarks.filter((place) => {
@@ -187,7 +191,13 @@ window.reader = {
       await view.open(book);
       renderer = view.renderer;
       guide = new Guide(view);
-      view.addEventListener("load", ({ detail: { doc } }) => presses(doc));
+      view.addEventListener("load", ({ detail: { doc } }) => {
+        presses(doc);
+        const runsDown = doc.defaultView.getComputedStyle(doc.body).writingMode.startsWith("vertical");
+        if (runsDown === isVertical) return;
+        isVertical = runsDown;
+        reader.frame(room);
+      });
       view.addEventListener("create-overlay", ({ detail: { index } }) => {
         for (const value of lines) if (view.resolveNavigation(value)?.index === index) view.addAnnotation({ value });
       });
@@ -213,7 +223,6 @@ window.reader = {
       renderer.addEventListener("relocate", moved);
       presses(document);
       if (!view.isFixedLayout) {
-        renderer.setAttribute("max-inline-size", "560px");
         const jump = renderer.scrollToAnchor.bind(renderer);
         renderer.scrollToAnchor = (anchor, select) => {
           kept = anchor;
@@ -240,10 +249,15 @@ window.reader = {
     else await view.init({});
   },
   /** Where the text may be: `top`, `bottom`, `left` and `right` in px, `columns` 1 or 2, and `gap` between them in percent of the width. */
-  frame({ top, bottom, left, right, columns, gap }) {
+  frame(wide) {
+    const { top, bottom, left, right, columns, gap } = (room = wide);
     for (const [name, value] of Object.entries({ top, bottom, left, right })) mount.style.setProperty(`--${name}`, `${value}px`);
     if (!renderer || view.isFixedLayout) return;
-    const wanted = { margin: "0px", gap: `${gap}%`, "max-column-count": String(columns) };
+    // Where the lines run down the page, foliate measures both by the height: the margins at the sides and how long a line may be.
+    const { width, height } = mount.getBoundingClientRect();
+    const wanted = isVertical
+      ? { margin: "0px", gap: `${(gap * width) / (width / 2 + height)}%`, "max-column-count": "1", "max-inline-size": "1200px" }
+      : { margin: "0px", gap: `${gap}%`, "max-column-count": String(columns), "max-inline-size": "560px" };
     for (const [name, value] of Object.entries(wanted)) if (renderer.getAttribute(name) !== value) renderer.setAttribute(name, value);
   },
   look(look) {
@@ -253,7 +267,7 @@ window.reader = {
     const flow = look.turning === "scroll" ? "scrolled" : "paginated";
     if ((renderer.getAttribute("flow") ?? "paginated") !== flow) renderer.setAttribute("flow", flow);
     renderer.toggleAttribute("animated", look.turning === "slide" && !matchMedia("(prefers-reduced-motion: reduce)").matches);
-    renderer.setStyles(styles(FACES, look));
+    renderer.setStyles(styles(`${FACES}\n${ownFaces(look.own)}`, look));
     guide.set(look.guide ?? "off");
   },
   /** The book from this page on, as sentences to read aloud. All of it, since nothing here goes on while the app is away. */

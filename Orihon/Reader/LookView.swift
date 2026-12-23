@@ -78,6 +78,8 @@ struct LookForm: View {
     /// Nil on phones where the book has the whole screen already.
     let focus: Binding<Bool>?
     let done: () -> Void
+    @State private var isAddingTypeface = false
+    @State private var isNoTypeface = false
 
     var body: some View {
         NavigationStack {
@@ -87,6 +89,7 @@ struct LookForm: View {
                         LabeledContent("Size") { Text(Double(look.size) / 100, format: .percent.locale(.app)).monospacedDigit().contentTransition(.numericText(value: Double(look.size))).animation(.snappy, value: look.size) }
                     }
                     Picker("Typeface", selection: $look.typeface) { ForEach(Typeface.allCases, id: \.self) { Text(verbatim: $0.name) } }
+                    Button("Add a typeface") { isAddingTypeface = true }
                     Picker("Paper", selection: $look.paper) { ForEach(Paper.allCases, id: \.self) { Text($0.name) } }
                     Toggle("Bold text", isOn: $look.isBold)
                 }
@@ -126,6 +129,11 @@ struct LookForm: View {
                 }
             }
             .onPaper(.surface)
+            .fileImporter(isPresented: $isAddingTypeface, allowedContentTypes: OwnTypeface.kinds, allowsMultipleSelection: true) { result in
+                guard case .success(let files) = result, !files.isEmpty else { return }
+                if OwnTypeface.shared.add(files) { look.typeface = .own } else { isNoTypeface = true }
+            }
+            .alert("The file isn’t a typeface", isPresented: $isNoTypeface) { Button("OK") {} }
             .toolbar {
                 ToolbarItem(placement: .principal) { Text(Theme.name(of: look)).font(.app(17, .headline)).fontWeight(.semibold).contentTransition(.opacity).accessibilityIdentifier("look") }
                 ToolbarItem(placement: .topBarTrailing) { Button("Done", systemImage: "checkmark", action: done) }
