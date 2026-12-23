@@ -981,7 +981,9 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         press(book)
         try await Task.sleep(for: .seconds(2))
         press(app.buttons.matching(NSPredicate(format: "label IN {'Read', 'Start reading'}")).firstMatch)
-        try await Task.sleep(for: .seconds(8))
+        XCTAssert(app.webViews.firstMatch.waitForExistence(timeout: 60), "The scanned book opens")
+        _ = app.activityIndicators.firstMatch.waitForNonExistence(timeout: 60)
+        try await Task.sleep(for: .seconds(3))
         try await picture("16f-læst-fra-papir")
         if !isShown(app.buttons["Close the book"]) { tap(0.5) }
         press(app.buttons["Close the book"])

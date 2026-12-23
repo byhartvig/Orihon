@@ -545,7 +545,7 @@ struct ReaderView: View {
                 Button("Close the book") { dismiss() }.buttonStyle(.glass)
             }
         } else {
-            ProgressView()
+            Opening { dismiss() }
         }
     }
 
@@ -775,5 +775,20 @@ private struct ContentsView: View {
             .listStyle(.plain).onPaper()
             .onAppear { if let line = entries.first(where: { $0.chapter.id == current }) { list.scrollTo(line.id, anchor: .center) } }
         }
+    }
+}
+
+/// The book is on its way. Takes it long, one can leave again.
+private struct Opening: View {
+    let close: () -> Void
+    @State private var isLong = false
+
+    var body: some View {
+        ProgressView()
+            .overlay(alignment: .top) { if isLong { RoundButton("Close the book", "xmark", action: close).fixedSize().offset(y: 56).transition(.opacity) } }
+            .task {
+                try? await Task.sleep(for: .seconds(3))
+                if !Task.isCancelled { withAnimation { isLong = true } }
+            }
     }
 }
