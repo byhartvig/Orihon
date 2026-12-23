@@ -275,24 +275,27 @@ private extension ShelfView.Order {
 /// The book being read, one tap from the page it was left on.
 private struct CurrentBook: View {
     @Environment(Library.self) private var library
+    @Environment(\.dynamicTypeSize) private var typeSize
     let book: Book
     let covers: Namespace.ID
     let open: () -> Void
     let read: () -> Void
 
     var body: some View {
-        HStack(alignment: .top, spacing: 22) {
+        // The largest letters need the whole width.
+        let isLarge = typeSize.isAccessibilitySize
+        let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 34)) : AnyLayout(HStackLayout(alignment: .top, spacing: 22))
+        layout {
             Button(action: open) { Cover(book: book).matchedTransitionSource(id: Step.book(book.id, from: nil), in: covers).frame(width: 132).ribbon(true) }.buttonStyle(CoverButton()).accessibilityLabel(book.title)
             VStack(alignment: .leading, spacing: 6) {
-                Text(book.title).font(.book(25, .title2)).lineLimit(3).minimumScaleFactor(0.8)
-                Text(book.author).font(.app(15, .subheadline)).foregroundStyle(Color.quiet).lineLimit(1)
+                Text(book.title).font(.book(25, .title2)).lineLimit(isLarge ? nil : 3).minimumScaleFactor(isLarge ? 1 : 0.8)
+                Text(book.author).font(.app(15, .subheadline)).foregroundStyle(Color.quiet).lineLimit(isLarge ? nil : 1)
                 Spacer(minLength: 12)
                 ReadButton(book: book, read: read)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(height: 198)
-        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .frame(height: isLarge ? nil : 198)
     }
 }
 
