@@ -1,6 +1,7 @@
 #!/bin/bash
 # Runs the test on a simulator, after xcodebuild build-for-testing into build/. Pictures end up in pictures/<device>.
 #   tests/run.sh "iPhone Duo" 27.3
+# Only the long test of reading a book, or only all the others, with "reading" or "more" after that.
 set -o pipefail
 cd "$(dirname "$0")/.."
 # A Mac has no timeout command, and a simulator can hang.
@@ -29,8 +30,13 @@ for i in {1..32}; do
   [ $i -lt 8 ] || [ $load -gt 30 ] || break
 done
 step "Load $load"
+READING=OrihonUITests/ReadingTests/testReading
+case "$3" in
+  reading) only="-only-testing:$READING" ;;
+  more) only="-skip-testing:$READING" ;;
+esac
 step "Testing"
-limit 2760 xcodebuild test-without-building -test-timeouts-enabled YES -default-test-execution-time-allowance 2100 -maximum-test-execution-time-allowance 2100 -project Orihon.xcodeproj -scheme Orihon -destination "id=$SIMULATOR" -derivedDataPath build 2>&1 | tee "$PICTURES/test.log" | grep -E "error:|\*\* |passed|failed|^Pose"
+limit 2760 xcodebuild test-without-building -test-timeouts-enabled YES -default-test-execution-time-allowance 2100 -maximum-test-execution-time-allowance 2100 -project Orihon.xcodeproj -scheme Orihon -destination "id=$SIMULATOR" -derivedDataPath build $only 2>&1 | tee "$PICTURES/test.log" | grep -E "error:|\*\* |passed|failed|^Pose"
 result=$?
 step "Done: $result"
 if [ $result != 0 ]; then

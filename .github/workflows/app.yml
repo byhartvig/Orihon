@@ -11,11 +11,13 @@ concurrency:
   cancel-in-progress: true
 jobs:
   test:
-    name: ${{ matrix.phone }}
-    # GitHub's Macs only have memory for one simulator, so each phone gets its own.
+    name: ${{ matrix.phone }}${{ matrix.part == 'more' && ' more' || '' }}
+    # GitHub's Macs only have memory for one simulator, so each phone gets its own. Reading a book takes as long as all the rest.
     strategy:
       fail-fast: false
       matrix:
+        phone: [iPhone Duo, iPhone 17]
+        part: [reading, more]
         include:
           - {phone: iPhone Duo, ios: "27.3"}
           - {phone: iPhone 17, ios: "27.2"}
@@ -33,17 +35,17 @@ jobs:
       # With its own limit, because GitHub keeps no log or pictures when the whole job runs out of time.
       - name: Test
         timeout-minutes: 55
-        run: tests/run.sh "${{ matrix.phone }}" ${{ matrix.ios }}
+        run: tests/run.sh "${{ matrix.phone }}" ${{ matrix.ios }} ${{ matrix.part }}
       - uses: actions/upload-artifact@v4
         if: always()
         timeout-minutes: 3
         with:
-          name: ${{ matrix.phone }}
+          name: ${{ matrix.phone }}${{ matrix.part == 'more' && ' more' || '' }}
           path: pictures/${{ matrix.phone }}
           if-no-files-found: ignore
       # The app people get leaves out what is only for the test, and is built in another way.
       - name: Build for the App Store
-        if: always() && matrix.phone == 'iPhone 17'
+        if: always() && matrix.phone == 'iPhone 17' && matrix.part == 'more'
         timeout-minutes: 12
         run: |
           set -o pipefail
