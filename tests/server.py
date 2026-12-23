@@ -136,7 +136,8 @@ class Handler(BaseHTTPRequestHandler):
             title, _, author = name.partition(" - ")
             with zipfile.ZipFile(io.BytesIO(data)) as book:
                 assert book.testzip() is None and book.namelist()[0] == "mimetype"
-                uploads["scanned.jpg"] = book.read("cover.jpg")
+                if "cover.jpg" in book.namelist():
+                    uploads["scanned.jpg"] = book.read("cover.jpg")
             uploads["scanned.epub"] = data
             BOOKS.append({**BOOKS[0], "id": "scanned", "title": title, "author": author})
             pictures = pathlib.Path(os.environ.get("PICTURES", "pictures"))
@@ -182,6 +183,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer(self.user(2)) if self.headers.get("x-refresh-token", "").startswith("refresh-") else self.answer({}, 401)
         if path == "/logout":
             return self.answer({})
+        # Safari isn't signed in.
+        if path == "/test/article":
+            return self.answer(("<!DOCTYPE html><html lang=en><head><title>How books were bound</title><meta name=viewport content='width=device-width'></head><body><article><h1>How books were bound</h1>" + "<p>The folded sheets were sewn onto cords, and the cords were laced into the boards.</p>" * 9 + "</article></body></html>").encode(), kind="text/html; charset=utf-8")
         if self.headers.get("authorization", "").removeprefix("Bearer ") not in valid:
             return self.answer(b"Unauthorized", 401, "text/plain")
         if path == "/api/me":
@@ -212,8 +216,6 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 collections[id]["books"] = [b for b in collections[id]["books"] if b not in body["books"]]
             return self.answer(collection(id))
-        if path == "/test/article":
-            return self.answer(("<!DOCTYPE html><html lang=en><head><title>How books were bound</title><meta name=viewport content='width=device-width'></head><body><article><h1>How books were bound</h1>" + "<p>The folded sheets were sewn onto cords, and the cords were laced into the boards.</p>" * 9 + "</article></body></html>").encode(), kind="text/html; charset=utf-8")
         # A page on the web becomes a small book.
         if path == "/api/bogreol/page":
             print("   page:", body["url"], len(body.get("html") or ""), file=sys.stderr, flush=True)

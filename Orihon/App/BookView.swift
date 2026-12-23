@@ -130,7 +130,7 @@ struct BookView: View {
                 Button(isFinished ? "Mark as unread" : "Mark as finished", systemImage: isFinished ? "book.closed" : "checkmark") { library.setFinished(!isFinished, book) }
                 Button("Edit details", systemImage: "pencil") { isEditing = true }
                 // Two books at once, such as one and its translation.
-                if hasWindows, isBeside, book.isReadable { Button("Open in a new window", systemImage: "rectangle.split.2x1") { openWindow(value: book.id) } }
+                if hasWindows, isBeside, book.isReadable { Button("Open in a new window", systemImage: "macwindow.badge.plus") { openWindow(value: book.id) } }
             }
             let lines = library.lines(in: book)
             if !lines.isEmpty { ShareLink("Share notes", item: notesText(of: book, lines), subject: Text(book.title)) }

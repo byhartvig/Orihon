@@ -8,7 +8,7 @@ struct OrihonApp: App {
     var body: some Scene {
         Group {
             WindowGroup { window(nil) }
-            // Another one beside it on an open iPhone Duo, with a book in it.
+            // Another one on an open iPhone Duo, with a book in it. iOS decides where it is, and one can place them side by side.
             WindowGroup(for: Book.ID.self) { book in window(book.wrappedValue) }
         }
         .onChange(of: phase, initial: true) {

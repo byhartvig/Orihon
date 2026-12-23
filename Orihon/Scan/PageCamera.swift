@@ -204,17 +204,17 @@ nonisolated enum PageReader {
         }
         return Seen(
             opening: opening, words: Set(lines.flatMap { $0.flatMap { ScannedPage.words($0.text) } }), sureness: sure.isEmpty ? 0 : sure.reduce(0, +) / Double(sure.count),
-            cover: wantsCover ? (shape.results?.first ?? edges(handler)).flatMap { cover(in: frame, at: $0, lines, tall) } : nil, lines: marks
+            cover: wantsCover ? shape.results?.first.flatMap { cover(in: frame, at: $0, lines, tall) } ?? edges(handler).lazy.compactMap { cover(in: frame, at: $0, lines, tall) }.first : nil, lines: marks
         )
     }
 
-    /// The largest rectangle, when nothing else was seen to lie there.
-    private static func edges(_ handler: VNImageRequestHandler) -> VNRectangleObservation? {
+    /// The rectangles that are seen, the largest first, for when what lies there wasn't found, or isn't like the front of a book.
+    private static func edges(_ handler: VNImageRequestHandler) -> [VNRectangleObservation] {
         let request = VNDetectRectanglesRequest()
-        (request.minimumAspectRatio, request.maximumAspectRatio, request.minimumSize, request.maximumObservations, request.quadratureTolerance) = (0.45, 1, 0.3, 4, 20)
+        (request.minimumAspectRatio, request.maximumAspectRatio, request.minimumSize, request.maximumObservations, request.quadratureTolerance) = (0.45, 1, 0.3, 8, 25)
         request.minimumConfidence = 0.5
         try? handler.perform([request])
-        return request.results?.max { $0.boundingBox.width * $0.boundingBox.height < $1.boundingBox.width * $1.boundingBox.height }
+        return (request.results ?? []).sorted { $0.boundingBox.width * $0.boundingBox.height > $1.boundingBox.width * $1.boundingBox.height }
     }
 
     /// The front of a book, seen straight on.

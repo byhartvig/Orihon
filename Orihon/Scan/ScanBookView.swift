@@ -176,10 +176,14 @@ struct ScanBookView: View {
             guard let (data, answer) = try? await URLSession.shared.data(from: url.appending(path: "\(number)")), (answer as? HTTPURLResponse)?.statusCode == 200,
                   let image = UIImage(data: data), let still = image.cgImage else { break }
             (picture, sight) = (image, .open)
-            try? await Task.sleep(for: .seconds(1.5))
-            let start = ContinuousClock.now, seen = await PageReader.read(PageSight(picture: .still(still), angle: 0), wantsCover: desk.step == .cover)
-            _ = desk.see(seen, isSpeaking: isSpeaking)
-            Testing.note("page \(number): \(seen.words.count) words, sure \(seen.sureness), cover \(seen.cover != nil), \(seen.opening.sheets.count) pages \(seen.opening.sheets.map { $0.page.number ?? -1 }), \(ContinuousClock.now - start)")
+            // The front is held there until it is seen, or somebody skips it.
+            for _ in 0..<(number == 0 ? 8 : 1) {
+                try? await Task.sleep(for: .seconds(1.5))
+                let start = ContinuousClock.now, seen = await PageReader.read(PageSight(picture: .still(still), angle: 0), wantsCover: desk.step == .cover)
+                if number == 0, desk.step != .cover { break }
+                _ = desk.see(seen, isSpeaking: isSpeaking)
+                Testing.note("page \(number): \(seen.words.count) words, sure \(seen.sureness), cover \(seen.cover != nil), \(seen.opening.sheets.count) pages \(seen.opening.sheets.map { $0.page.number ?? -1 }), \(ContinuousClock.now - start)")
+            }
             try? await Task.sleep(for: .seconds(2))
         }
         if sight == .waiting { sight = .missing }

@@ -514,7 +514,7 @@ private nonisolated final class PdfSheet: PDFPage {
     override func draw(with box: PDFDisplayBox, to context: CGContext) {
         let (color, isDark) = Self.paper.withLock { $0 }
         defer { underline(for: box, in: context, isDark) }
-        let area = context.boundingBoxOfClipPath, white = CGColor(red: 1, green: 1, blue: 1, alpha: 1)
+        let area = context.boundingBoxOfClipPath, white = CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)
         guard color != 0xFFFFFF, !area.isInfinite, !area.isNull else { return super.draw(with: box, to: context) }
         func cover(_ color: CGColor, _ mode: CGBlendMode) {
             context.saveGState()
@@ -528,7 +528,7 @@ private nonisolated final class PdfSheet: PDFPage {
         super.draw(with: box, to: context)
         context.restoreGState()
         if isDark { cover(white, .difference) }
-        cover(CGColor(red: CGFloat(color >> 16 & 0xFF) / 255, green: CGFloat(color >> 8 & 0xFF) / 255, blue: CGFloat(color & 0xFF) / 255, alpha: 1), isDark ? .screen : .multiply)
+        cover(CGColor(srgbRed: CGFloat(color >> 16 & 0xFF) / 255, green: CGFloat(color >> 8 & 0xFF) / 255, blue: CGFloat(color & 0xFF) / 255, alpha: 1), isDark ? .screen : .multiply)
     }
 
     /// The same line as in other books: just under the words, and in the colour of the ribbon.
@@ -538,7 +538,7 @@ private nonisolated final class PdfSheet: PDFPage {
         context.saveGState()
         // From the paper's own measures to those of the box that is shown, also when the page is turned.
         transform(context, for: box)
-        context.setFillColor(isDark ? CGColor(red: 0.898, green: 0.098, blue: 0.114, alpha: 1) : CGColor(red: 0.847, green: 0.031, blue: 0.047, alpha: 1))
+        context.setFillColor(isDark ? CGColor(srgbRed: 0.898, green: 0.098, blue: 0.114, alpha: 1) : CGColor(srgbRed: 0.847, green: 0.031, blue: 0.047, alpha: 1))
         for row in rows {
             let thick = max(0.9, row.height * 0.065)
             context.addPath(CGPath(roundedRect: CGRect(x: row.minX, y: row.minY + row.height * 0.12 - thick, width: row.width, height: thick), cornerWidth: min(thick, row.width) / 2, cornerHeight: thick / 2, transform: nil))
