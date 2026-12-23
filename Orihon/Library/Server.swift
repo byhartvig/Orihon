@@ -241,13 +241,38 @@ actor Server {
     }
 
     /// Puts a new book in the library. Only Bogreol can do this; another server answers 404.
+    /// What is too big for one call is sent in parts.
     func add(_ file: Data, named name: String) async throws {
+        guard file.count <= 100_000_000 else { return try await addInParts(file, named: name) }
         var request = request("api/bogreol/upload", query: [URLQueryItem(name: "filename", value: name)])
         request.httpMethod = "PUT"
         request.setValue("application/octet-stream", forHTTPHeaderField: "content-type")
         request.httpBody = file
         request.timeoutInterval = 300
         _ = try await data(for: request)
+    }
+
+    private func addInParts(_ file: Data, named name: String) async throws {
+        struct Coming: Decodable { var id: String; var part: Int }
+        var begin = request("api/bogreol/parts", query: [URLQueryItem(name: "filename", value: name), URLQueryItem(name: "size", value: String(file.count))])
+        begin.httpMethod = "POST"
+        let coming = try JSONDecoder().decode(Coming.self, from: try await data(for: begin))
+        guard coming.part > 0 else { throw URLError(.cannotParseResponse) }
+        for (index, from) in stride(from: 0, to: file.count, by: coming.part).enumerated() {
+            var request = request("api/bogreol/parts", query: [URLQueryItem(name: "id", value: coming.id), URLQueryItem(name: "part", value: String(index + 1))])
+            request.httpMethod = "PUT"
+            request.setValue("application/octet-stream", forHTTPHeaderField: "content-type")
+            request.httpBody = file.subdata(in: file.startIndex + from..<file.startIndex + min(from + coming.part, file.count))
+            request.timeoutInterval = 300
+            do { _ = try await data(for: request) } catch is URLError {
+                // A network that was gone for a moment shouldn't cost all that has been sent.
+                try await Task.sleep(for: .seconds(3))
+                _ = try await data(for: request)
+            }
+        }
+        var end = request("api/bogreol/parts-sent", query: [URLQueryItem(name: "id", value: coming.id)])
+        end.httpMethod = "POST"
+        _ = try await data(for: end)
     }
 
     func cover(of book: String) async throws -> Data {

@@ -406,8 +406,9 @@ final class Library {
                 let isLent = file.startAccessingSecurityScopedResource()
                 defer { if isLent { file.stopAccessingSecurityScopedResource() } }
                 do {
-                    if let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > 100_000_000 { throw ServerError.status(413) }
-                    let isText = file.pathExtension.lowercased() == "txt"
+                    let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+                    if size > 1_000_000_000 { throw ServerError.status(413) }
+                    let isText = file.pathExtension.lowercased() == "txt" && size < 20_000_000
                     let (data, clippings) = try await Task.detached {
                         let data = try Data(contentsOf: file, options: .mappedIfSafe)
                         return (data, isText ? Clipping.read(String(decoding: data, as: UTF8.self)) : [])
@@ -557,7 +558,7 @@ final class Library {
         switch error {
         case ServerError.status(404): return "Your server can’t do this"
         case ServerError.status(409): return "It is already in your library"
-        case ServerError.status(413): return "The file is over 100 MB"
+        case ServerError.status(413): return "The file is over 1 GB"
         case ServerError.status(415): return "This kind of file can’t be added"
         case ServerError.status(422): return "The file can’t be read"
         case ServerError.status(507): return "There isn’t room for it on your server"
