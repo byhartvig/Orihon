@@ -213,9 +213,9 @@ final class ReadAloud: NSObject {
                 Task { @MainActor in
                     guard let self else { return }
                     if type == .began {
-                        wasPlaying = isPlaying
-                        pause()
-                    } else if goesOn, wasPlaying { play() }
+                        self.wasPlaying = self.isPlaying
+                        self.pause()
+                    } else if goesOn, self.wasPlaying { self.play() }
                 }
             },
             // The headphones were taken out.
