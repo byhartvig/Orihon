@@ -373,6 +373,7 @@ private struct ContentsView: View {
                 }
                 .onChange(of: bookmarks.isEmpty) { if bookmarks.isEmpty { showsBookmarks = false } }
                 .navigationTitle("Contents").navigationBarTitleDisplayMode(.inline)
+                .toolbarBackground(Color.surface, for: .navigationBar)
         }
         .presentationDetents([.medium, .large])
         .presentationBackground(Color.surface)

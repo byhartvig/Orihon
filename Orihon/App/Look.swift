@@ -15,10 +15,11 @@ extension Color {
     static let quiet = Color(light: 0x6B6B6B, dark: 0xA0A0A0)
     static let ribbon = Color(light: 0xD8080C, dark: 0xE5191D)
 
-    init(light: UInt32, dark: UInt32) {
+    /// SwiftUI may ask for the colour on another thread while something moves. Bound to the main thread, the app would stop there.
+    nonisolated init(light: UInt32, dark: UInt32) {
         self.init(uiColor: UIColor { UIColor(hex: $0.userInterfaceStyle == .dark ? dark : light) })
     }
-    init(hex: UInt32) { self.init(uiColor: UIColor(hex: hex)) }
+    nonisolated init(hex: UInt32) { self.init(uiColor: UIColor(hex: hex)) }
 }
 
 extension UIColor {
