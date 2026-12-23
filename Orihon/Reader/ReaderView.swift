@@ -545,7 +545,7 @@ struct ReaderView: View {
                 Button("Close the book") { dismiss() }.buttonStyle(.glass)
             }
         } else {
-            Opening { dismiss() }
+            OnItsWay { dismiss() }
         }
     }
 
@@ -779,7 +779,7 @@ private struct ContentsView: View {
 }
 
 /// The book is on its way. Takes it long, one can leave again.
-private struct Opening: View {
+private struct OnItsWay: View {
     let close: () -> Void
     @State private var isLong = false
 
