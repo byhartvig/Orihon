@@ -245,7 +245,16 @@ final class RibbonView: UIView {
             context.concatenate(CGAffineTransform(a: (b.x - a.x) / size.width, b: (b.y - a.y) / size.width, c: down.dx / slice, d: down.dy / slice, tx: a.x, ty: a.y))
             let part = CGRect(x: 0, y: 0, width: size.width, height: slice * (j > 0 ? 1.5 : 1))
             if j == 0 { context.clip(to: part) }
-            picture.draw(in: CGRect(x: 0, y: Double(j + 1) * slice - size.height, width: size.width, height: size.height))
+            let top = Double(j + 1) * slice - size.height
+            picture.draw(in: CGRect(x: 0, y: top, width: size.width, height: size.height))
+            if top > 0 {
+                // Pulled all the way out, the ribbon is longer than the picture. It goes on as its own mirror image, so there is no seam.
+                context.saveGState()
+                context.translateBy(x: 0, y: top)
+                context.scaleBy(x: 1, y: -1)
+                picture.draw(in: CGRect(x: 0, y: 0, width: size.width, height: size.height))
+                context.restoreGState()
+            }
 
             let near = leaning[max(0, j - 2)...min(last, j + 3)], lean = near.reduce(0, +) / Double(near.count)
             let light = 1.0 * lean + 0.2 * exp(-pow((lean - 0.3) / 0.14, 2))

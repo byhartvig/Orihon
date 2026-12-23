@@ -21,7 +21,7 @@ struct HomeView: View {
                 NavigationStack {
                     ShelfView(shown: space.isSpread ? shown?.id : nil, open: { if space.isSpread { chosen = $0 } else { opened = $0 } }, read: read)
                         .navigationDestination(item: $opened) { id in
-                            if let book = library.book(id) { BookView(book: book, read: read) }
+                            BookPage(id: id, read: read)
                         }
                 }
                 .frame(width: space.isSpread ? half - gutter(space) - space.safe.leading : nil)
@@ -77,5 +77,16 @@ struct HomeView: View {
 
     private func read(_ book: Book) {
         Task { if await library.fetch(book) { reading = book } }
+    }
+}
+
+/// Looks the book up by itself. SwiftUI makes a page on top of the shelf once, and would go on showing the book as it was then.
+private struct BookPage: View {
+    @Environment(Library.self) private var library
+    let id: Book.ID
+    let read: (Book) -> Void
+
+    var body: some View {
+        if let book = library.book(id) { BookView(book: book, read: read) }
     }
 }

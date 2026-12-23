@@ -170,8 +170,12 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
             try await Task.sleep(for: .seconds(1))
             try await picture("10f-note")
         } else { XCTFail("Not there: the note") }
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
-        try await Task.sleep(for: .seconds(2))
+        // A press on the page beside the note puts it away. The first may only make the note lower.
+        for _ in 0..<3 where note.exists {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.03)).tap()
+            try await Task.sleep(for: .seconds(2))
+        }
+        XCTAssertFalse(note.exists, "The note is put away")
         if canFold {
             try await pose(.open)
             try await picture("10g-streg-åben")
@@ -409,7 +413,8 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
 
     /// Presses the page itself: near its right side is forward, in the middle is the controls.
     @MainActor private func tap(_ x: Double) {
-        app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.45)).tap()
+        // In the middle it keeps clear of the underlined words, which open their note.
+        app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: x == 0.5 ? 0.72 : 0.45)).tap()
     }
 
     /// One page back or forward, until the page with or without the bookmark is there.

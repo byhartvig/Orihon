@@ -60,8 +60,8 @@ struct NoteView: View {
             if !text.characters.isEmpty { text += AttributedString(" ") }
             text += AttributedString(sentence.text)
             for source in sentence.sources.sorted() where answer.sources.indices.contains(source) {
-                // A space between two numbers, or 1 and 2 would be read as 12.
-                var number = AttributedString("\u{2009}\(source + 1)" + (source == sentence.sources.max() ? "" : "\u{2009}"))
+                // A comma between two numbers, or 1 and 2 would be read as 12.
+                var number = AttributedString("\u{2009}\(source + 1)" + (source == sentence.sources.max() ? "" : ","))
                 number.swiftUI.font = .app(12)
                 number.swiftUI.baselineOffset = 6
                 number.swiftUI.foregroundColor = .quiet
