@@ -24,16 +24,25 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild build-for-testing -project Orihon.xcodeproj -scheme Orihon -destination "generic/platform=iOS Simulator" -derivedDataPath build ARCHS=arm64 2>&1 | tee build.log | grep -E "error:|warning:|\*\* " | sort -u
+      # The pictures are saved after each phone, and each has its own limit: when the whole job runs out of time, GitHub keeps nothing.
       - name: iPhone Duo
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        timeout-minutes: 15
         run: tests/run.sh "iPhone Duo" 27.2
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iPhone Duo
+          path: pictures/iPhone Duo
+          if-no-files-found: ignore
       # iOS 27.0 is from before the fold existed, so this also shows that the app does without it.
       - name: iPhone 17
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        timeout-minutes: 15
         run: tests/run.sh "iPhone 17" 27.0
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: pictures
-          path: pictures
+          name: iPhone 17
+          path: pictures/iPhone 17
           if-no-files-found: ignore
