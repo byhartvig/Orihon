@@ -97,7 +97,7 @@ def words(epub):
         pages = [name for name in book.namelist() if name.endswith("html") and "nav" not in name and "toc" not in name]
         return re.findall(r"\w+", " ".join(html.unescape(re.sub(r"<[^>]+>", " ", re.sub(r"(?s)<head.*?</head>", "", book.read(page).decode()))) for page in pages).lower())
 
-def right(scanned):
+def rightness(scanned):
     """From 0 to 1: the scanned pages against the same chapter of the real book."""
     book, read = words((HERE / "alice.epub").read_bytes()), words(scanned)
     text = " ".join(book)
@@ -158,7 +158,7 @@ class Handler(BaseHTTPRequestHandler):
             pictures = pathlib.Path(os.environ.get("PICTURES", "pictures"))
             pictures.mkdir(parents=True, exist_ok=True)
             (pictures / "scanned.epub").write_bytes(data)
-            uploads["right"] = right(data)
+            uploads["right"] = rightness(data)
             return self.answer({})
         body = self.body()
         parts = path.strip("/").split("/")
