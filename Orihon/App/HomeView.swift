@@ -67,11 +67,16 @@ struct HomeView: View {
             .onChange(of: library.books.count) { path.removeAll { $0.book != nil && library.book($0.book) == nil } }
             .onChange(of: library.folders.map(\.id)) { path.removeAll { if case .folder(let id) = $0 { library.folder(id) == nil } else { false } } }
             .onChange(of: path) { if !space.isSpread { chosen = path.last?.book } }
+            // Without an animation: under the reader it can't be seen, and would never come to an end.
             .onChange(of: space.isSpread) {
-                if space.isSpread {
-                    path.removeAll { $0.book != nil }
-                } else if let chosen, path.last?.book == nil {
-                    path.append(.book(chosen, from: inFolder))
+                var still = Transaction()
+                still.disablesAnimations = true
+                withTransaction(still) {
+                    if space.isSpread {
+                        path.removeAll { $0.book != nil }
+                    } else if let chosen, path.last?.book == nil {
+                        path.append(.book(chosen, from: inFolder))
+                    }
                 }
             }
             .background(alignment: .trailing) {
