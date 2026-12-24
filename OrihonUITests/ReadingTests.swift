@@ -39,6 +39,54 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         _ = try await call("test/forget")
     }
 
+    @MainActor func testAOpenPhone() async throws {
+        guard canFold else { return }
+        func say(_ text: String) async throws {
+            var request = URLRequest(url: server.appending(path: "test/note"))
+            request.httpMethod = "POST"
+            _ = try await URLSession.shared.upload(for: request, from: Data("TRY \(text)".utf8))
+        }
+        func tries(_ when: String) async throws {
+            let web = app.webViews.firstMatch
+            try await say("\(when): app \(app.frame), web \(web.frame), interface \(XCUIDevice.shared.orientation.rawValue)")
+            for (x, y) in [(0.45, 0.05), (0.45, 0.95), (0.95, 0.45), (0.05, 0.45), (0.5, 0.72)] {
+                try await say("app \(x) \(y)")
+                app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)).tap()
+                try await Task.sleep(for: .seconds(4))
+            }
+            for (x, y) in [(0.95, 0.45), (0.45, 0.05)] {
+                try await say("web \(x) \(y)")
+                web.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)).tap()
+                try await Task.sleep(for: .seconds(4))
+            }
+            let words = web.staticTexts.allElementsBoundByIndex.filter { $0.exists && $0.isHittable }
+            if let last = words.last {
+                try await say("words \(last.label.prefix(30)) \(last.frame)")
+                last.tap()
+                try await Task.sleep(for: .seconds(4))
+            }
+            try await say("swipe")
+            web.swipeUp(velocity: .fast)
+            try await Task.sleep(for: .seconds(4))
+            web.swipeLeft(velocity: .fast)
+            try await Task.sleep(for: .seconds(4))
+            try await picture("00-\(when)")
+        }
+        try await launchFresh()
+        try await signIn()
+        try await pose(.open)
+        press(app.buttons["Continue"].firstMatch)
+        XCTAssert(app.webViews.firstMatch.waitForExistence(timeout: 60))
+        try await Task.sleep(for: .seconds(6))
+        try await tries("opened on the open phone")
+        try await pose(.closed)
+        try await say("closed")
+        tap(0.92)
+        try await Task.sleep(for: .seconds(4))
+        try await pose(.open)
+        try await tries("unfolded with the book open")
+    }
+
     /// Your own language under each paragraph, and gone again without the place being lost.
     @MainActor func testTranslation() async throws {
         app.launchEnvironment["ORIHON_TRANSLATIONS"] = "http://localhost:8377/test/translate"

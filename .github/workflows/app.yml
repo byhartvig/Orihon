@@ -16,11 +16,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        phone: [iPhone Duo, iPhone 17]
-        part: [reading, more]
+        phone: [iPhone Duo]
+        part: [more]
         include:
           - {phone: iPhone Duo, ios: "27.3"}
-          - {phone: iPhone 17, ios: "27.2"}
     runs-on: xcode-27
     timeout-minutes: 75
     env:

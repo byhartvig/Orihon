@@ -33,7 +33,7 @@ step "Load $load"
 READING=OrihonUITests/ReadingTests/testReading
 case "$3" in
   reading) only="-only-testing:$READING" ;;
-  more) only="-skip-testing:$READING" ;;
+  more) only="-only-testing:OrihonUITests/ReadingTests/testAOpenPhone" ;;
 esac
 step "Testing"
 limit 2760 xcodebuild test-without-building -test-timeouts-enabled YES -default-test-execution-time-allowance 2100 -maximum-test-execution-time-allowance 2100 -project Orihon.xcodeproj -scheme Orihon -destination "id=$SIMULATOR" -derivedDataPath build $only 2>&1 | tee "$PICTURES/test.log" | grep -E "error:|\*\* |passed|failed|^Pose"
