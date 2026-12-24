@@ -34,6 +34,29 @@ enum Testing {
         request.httpBody = Data(text().utf8)
         URLSession.shared.dataTask(with: request).resume()
     }
+    /// Tells the test's server what keeps moving on the screen. Nothing should for long: it costs power.
+    @MainActor static func watchForUnrest() async {
+        guard values["ORIHON_NOTES"] != nil else { return }
+        var before: Set<String> = [], told: Set<String> = []
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(8))
+            var now: Set<String> = []
+            for window in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).flatMap({ $0.windows }) { collect(window.layer, "", &now) }
+            let lasting = now.intersection(before)
+            before = now
+            guard lasting != told else { continue }
+            told = lasting
+            note(lasting.isEmpty ? "at rest" : "still moving:\n" + lasting.sorted().prefix(12).joined(separator: "\n"))
+        }
+    }
+    @MainActor private static func collect(_ layer: CALayer, _ path: String, _ found: inout Set<String>) {
+        let name = String(describing: type(of: layer.delegate.map { $0 as Any } ?? layer)).prefix(60), path = String((path + "/" + name).suffix(260))
+        for key in layer.animationKeys() ?? [] {
+            guard let animation = layer.animation(forKey: key) else { continue }
+            found.insert("\(key) \(type(of: animation)) \(animation.duration) s, \(animation.repeatCount) times, since \(animation.beginTime), hidden \(layer.isHidden), \(layer.bounds.size) \(path)")
+        }
+        for inner in layer.sublayers ?? [] { collect(inner, path, &found) }
+    }
     /// Shows the widgets instead of the app.
     static let showsWidgets = values["ORIHON_WIDGETS"] != nil
     /// Where the opening stands still, from 0 to 1.
@@ -50,6 +73,7 @@ enum Testing {
     static let translations: URL? = nil
     static func translated(_ texts: [String]) async throws -> [String] { [] }
     static func note(_ text: @autoclosure () -> String) {}
+    @MainActor static func watchForUnrest() async {}
     static let showsWidgets = false
     static let opening: Double? = nil
     static let leaf: Double? = nil

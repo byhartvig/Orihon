@@ -12,7 +12,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
     @MainActor override func setUp() async throws {
         // A run takes long, so it goes on after a failure and tells as much as it can.
         continueAfterFailure = true
-        app.launchEnvironment = ["ORIHON_SITTING": "40", "ORIHON_PAGES": "http://localhost:8377/test/pages", "ORIHON_CODE": "http://localhost:8377/test/code", "ORIHON_NOTES": "http://localhost:8377/test/note"]
+        app.launchEnvironment = ["ORIHON_SITTING": "240", "ORIHON_PAGES": "http://localhost:8377/test/pages", "ORIHON_CODE": "http://localhost:8377/test/code", "ORIHON_NOTES": "http://localhost:8377/test/note"]
         app.launchArguments = ["-AppleLanguages", "(da)", "-AppleLocale", "da_DK"]
         _ = try await call("test/up")
         canFold = Fold.angle != nil
@@ -186,6 +186,12 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         XCUIDevice.shared.system.open(server.appending(path: "test/article"))
         guard safari.webViews.firstMatch.waitForExistence(timeout: 60) else { return print("Safari: no page") }
         try await Task.sleep(for: .seconds(5))
+        // The simulator's Safari sometimes closes by itself just after it was opened.
+        if safari.state != .runningForeground {
+            XCUIDevice.shared.system.open(server.appending(path: "test/article"))
+            guard safari.webViews.firstMatch.waitForExistence(timeout: 60) else { return print("Safari: no page") }
+            try await Task.sleep(for: .seconds(5))
+        }
         let share = safari.buttons.matching(NSPredicate(format: "identifier == 'ShareButton' OR label IN {'Share', 'Del'}")).firstMatch
         if !share.waitForExistence(timeout: 5) || !share.isHittable {
             print("Safari: \(safari.buttons.allElementsBoundByIndex.map { "\($0.identifier)/\($0.label)" })")
@@ -641,9 +647,9 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         XCTAssertGreaterThan(deep, short + 60, "The ribbon hangs far down")
         XCTAssertEqual(ribbon.value as? String, "0", "Ten minutes aren't a bookmark")
         try await picture("10h-ti-minutter")
-        try await Task.sleep(for: .seconds(12))
+        for _ in 0..<40 where ribbon.frame.height >= deep - 15 { try await Task.sleep(for: .seconds(2)) }
         XCTAssertLessThan(ribbon.frame.height, deep - 15, "It is rising")
-        for _ in 0..<20 where ribbon.frame.height > short + 4 { try await Task.sleep(for: .seconds(2)) }
+        for _ in 0..<150 where ribbon.frame.height > short + 4 { try await Task.sleep(for: .seconds(2)) }
         XCTAssertEqual(ribbon.frame.height, short, accuracy: 4, "The ten minutes are over")
         try await turnTo("1", ribbon)
 

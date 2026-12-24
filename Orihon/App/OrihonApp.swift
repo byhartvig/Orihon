@@ -8,6 +8,7 @@ struct OrihonApp: App {
     init() {
         // Shared beside the app, or by somebody who was here before the page was. Otherwise it is found when the app is opened.
         Self.listen()
+        Task { await Testing.watchForUnrest() }
     }
 
     private nonisolated static func listen() {
