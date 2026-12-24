@@ -20,6 +20,13 @@ nonisolated struct SavedPage: Codable, Sendable {
         return file
     }
 
+    static let word = "dk.byhartvig.orihon.page"
+
+    /// Tells the app, which may be open already, that a page has come.
+    static func tell() {
+        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName(word as CFString), nil, nil, true)
+    }
+
     /// Whether it has waited for days. The name of the file tells when it was kept.
     static func isOld(_ file: URL) -> Bool { Double(file.lastPathComponent.prefix { $0 != "-" }).map { $0 / 1000 < Date.now.timeIntervalSince1970 - 3 * 86400 } ?? true }
 

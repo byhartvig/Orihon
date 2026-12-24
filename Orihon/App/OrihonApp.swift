@@ -5,6 +5,17 @@ struct OrihonApp: App {
     @State private var library = Library.shared
     @Environment(\.scenePhase) private var phase
 
+    init() {
+        // Shared beside the app, or by somebody who was here before the page was. Otherwise it is found when the app is opened.
+        Self.listen()
+    }
+
+    private nonisolated static func listen() {
+        CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), nil, { _, _, _, _, _ in
+            Task { @MainActor in if UIApplication.shared.applicationState != .background { Library.shared.save() } }
+        }, SavedPage.word as CFString, nil, .deliverImmediately)
+    }
+
     var body: some Scene {
         Group {
             WindowGroup { window(nil) }

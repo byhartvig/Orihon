@@ -210,6 +210,8 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
             orihon.tap()
             try await Task.sleep(for: .seconds(3))
         }
+        // The sheet goes when the page is kept, which takes a while on a busy Mac.
+        if !orihon.waitForNonExistence(timeout: 20) { print("Safari: the sheet is still there") }
         app.activate()
         XCTAssert(app.buttons.matching(NSPredicate(format: "label CONTAINS 'How books were bound'")).firstMatch.waitForExistence(timeout: 30), "What was shared is on the shelf")
         signOut()

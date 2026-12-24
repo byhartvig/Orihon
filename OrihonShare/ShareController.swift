@@ -29,7 +29,10 @@ final class ShareController: UIViewController {
         // What Safari tells has the page in it, and the link hasn't.
         let isPage = { (provider: NSItemProvider) in provider.hasItemConformingToTypeIdentifier(UTType.propertyList.identifier) }
         for provider in providers.filter(isPage) + providers.filter({ !isPage($0) }) {
-            if let page = await Self.page(in: provider), SavedPage.address(from: page.url) != nil, (try? page.keep()) != nil { return true }
+            if let page = await Self.page(in: provider), SavedPage.address(from: page.url) != nil, (try? page.keep()) != nil {
+                SavedPage.tell()
+                return true
+            }
         }
         return false
     }
