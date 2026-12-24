@@ -182,8 +182,9 @@ nonisolated enum PageMaker {
         }
         var rows: [(middle: CGFloat, words: [Line])] = []
         for line in lines.sorted(by: { middle($0) < middle($1) }) {
-            let own = frame(line), at = middle(line)
-            if let last = rows.last, abs(last.middle - at) < height(line) * 0.5, !last.words.contains(where: { frame($0).minX < own.maxX && own.minX < frame($0).maxX }) {
+            // Pieces of one line are seldom found quite as high up, and may touch.
+            let own = frame(line), at = middle(line), touch = height(line) * 0.4
+            if let last = rows.last, abs(last.middle - at) < max(height(line), last.words.map(height).max() ?? 0) * 0.7, !last.words.contains(where: { frame($0).minX < own.maxX - touch && own.minX < frame($0).maxX - touch }) {
                 rows[rows.count - 1].words.append(line)
             } else {
                 rows.append((at, [line]))
@@ -250,7 +251,7 @@ nonisolated enum PageMaker {
             let isCentered = abs(row.frame.midX - center) < tall * 1.2 && row.frame.minX > left + tall * 1.5 && isShort
             let endsSentence = row.text.last.map { ".,;:!?…".contains($0) } ?? true
             let isLarge = row.height > tall * 1.35 && row.text.count < 80
-            let isHeading = isLarge || namesChapter(row.text) && isShort || isCentered && !endsSentence && row.text.count < 60 && row.text.first?.isLetter == true && (last == nil || gap > step * 1.7) && after > step * 1.4
+            let isHeading = isLarge || namesChapter(row.text) && isShort || isCentered && !endsSentence && row.text.count < 60 && row.text.first?.isLetter == true && (last == nil || gap > step * 1.7 || page.parts.last?.isHeading == true) && after > step * 1.4
 
             if isHeading {
                 // "Chapter 5" and its name below it are one heading.

@@ -316,17 +316,22 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         // Over the fold of the open book.
         try await pose(.open)
         try await Task.sleep(for: .seconds(3))
+        let before = try await place("alice")
         tap(0.95)
-        try await Task.sleep(for: .seconds(3))
+        try await Task.sleep(for: .seconds(2))
         try await picture("31c-blad-åben")
         try await Task.sleep(for: .seconds(1))
         try await picture("31d-blad-åben")
         try await Task.sleep(for: .seconds(7))
         try await picture("31e-blad-åben-vendt")
+        let after = try await place("alice")
+        XCTAssertNotEqual(before, after, "A press at the edge turns the page of the open phone")
         tap(0.05)
         try await Task.sleep(for: .seconds(4))
         try await picture("31f-blad-åben-tilbage")
         try await Task.sleep(for: .seconds(6))
+        let back = try await place("alice")
+        XCTAssertNotEqual(back, after, "And back again")
         try await pose(.closed)
     }
 
@@ -1169,7 +1174,10 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
     /// Presses the page itself: near its right side is forward, in the middle is the controls.
     @MainActor private func tap(_ x: Double) {
         // In the middle it keeps clear of the underlined words, which open their note.
-        app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: x == 0.5 ? 0.72 : 0.45)).tap()
+        let y = x == 0.5 ? 0.72 : 0.45, frame = app.frame
+        // The open iPhone Duo is held on its side, but to the test it stands up.
+        let isOnSide = canFold && frame.width > 600 && frame.height > frame.width
+        app.coordinate(withNormalizedOffset: isOnSide ? CGVector(dx: y, dy: 1 - x) : CGVector(dx: x, dy: y)).tap()
     }
 
     /// One page back or forward, until the page with or without the bookmark is there.
