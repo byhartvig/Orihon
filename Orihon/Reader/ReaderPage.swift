@@ -565,7 +565,6 @@ final class Release: UIGestureRecognizer {
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) { start = event.timestamp }
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
         if let touch = touches.first { last = touch.location(in: view) }
-        Testing.note("a finger at \(Int(last.x)), \(Int(last.y)) of \(Int(view?.bounds.width ?? 0)) x \(Int(view?.bounds.height ?? 0))")
         state = .failed
         // A word is only chosen after a while. The page hears about it a moment later.
         guard event.timestamp - start > 0.3 else { return }

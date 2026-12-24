@@ -39,54 +39,6 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         _ = try await call("test/forget")
     }
 
-    @MainActor func testAOpenPhone() async throws {
-        guard canFold else { return }
-        func say(_ text: String) async throws {
-            var request = URLRequest(url: server.appending(path: "test/note"))
-            request.httpMethod = "POST"
-            _ = try await URLSession.shared.upload(for: request, from: Data("TRY \(text)".utf8))
-        }
-        func tries(_ when: String) async throws {
-            let web = app.webViews.firstMatch
-            try await say("\(when): app \(app.frame), web \(web.frame), interface \(XCUIDevice.shared.orientation.rawValue)")
-            for (x, y) in [(0.45, 0.05), (0.45, 0.95), (0.95, 0.45), (0.05, 0.45), (0.5, 0.72)] {
-                try await say("app \(x) \(y)")
-                app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)).tap()
-                try await Task.sleep(for: .seconds(4))
-            }
-            for (x, y) in [(0.95, 0.45), (0.45, 0.05)] {
-                try await say("web \(x) \(y)")
-                web.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)).tap()
-                try await Task.sleep(for: .seconds(4))
-            }
-            let words = web.staticTexts.allElementsBoundByIndex.filter { $0.exists && $0.isHittable }
-            if let last = words.last {
-                try await say("words \(last.label.prefix(30)) \(last.frame)")
-                last.tap()
-                try await Task.sleep(for: .seconds(4))
-            }
-            try await say("swipe")
-            web.swipeUp(velocity: .fast)
-            try await Task.sleep(for: .seconds(4))
-            web.swipeLeft(velocity: .fast)
-            try await Task.sleep(for: .seconds(4))
-            try await picture("00-\(when)")
-        }
-        try await launchFresh()
-        try await signIn()
-        try await pose(.open)
-        press(app.buttons["Continue"].firstMatch)
-        XCTAssert(app.webViews.firstMatch.waitForExistence(timeout: 60))
-        try await Task.sleep(for: .seconds(6))
-        try await tries("opened on the open phone")
-        try await pose(.closed)
-        try await say("closed")
-        tap(0.92)
-        try await Task.sleep(for: .seconds(4))
-        try await pose(.open)
-        try await tries("unfolded with the book open")
-    }
-
     /// Your own language under each paragraph, and gone again without the place being lost.
     @MainActor func testTranslation() async throws {
         app.launchEnvironment["ORIHON_TRANSLATIONS"] = "http://localhost:8377/test/translate"
@@ -1222,10 +1174,9 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
     /// Presses the page itself: near its right side is forward, in the middle is the controls.
     @MainActor private func tap(_ x: Double) {
         // In the middle it keeps clear of the underlined words, which open their note.
-        let y = x == 0.5 ? 0.72 : 0.45, frame = app.frame
-        // The open iPhone Duo is held on its side, but to the test it stands up.
-        let isOnSide = canFold && frame.width > 600 && frame.height > frame.width
-        app.coordinate(withNormalizedOffset: isOnSide ? CGVector(dx: y, dy: 1 - x) : CGVector(dx: x, dy: y)).tap()
+        let place = CGVector(dx: x, dy: x == 0.5 ? 0.72 : 0.45), web = app.webViews.firstMatch
+        // On the open iPhone Duo the test believes the app stands up, and its presses reach nothing. The page knows better.
+        (canFold && app.frame.width > 600 && web.exists ? web : app).coordinate(withNormalizedOffset: place).tap()
     }
 
     /// One page back or forward, until the page with or without the bookmark is there.
