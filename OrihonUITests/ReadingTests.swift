@@ -54,11 +54,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         tap(0.5)
         press(app.buttons["Contents"])
         let chapter = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Rabbit-Hole'")).firstMatch
-        // The list begins at the chapter one is in, and on a small sheet the first one is further up.
-        try await Task.sleep(for: .seconds(1))
-        // Behind the search field it counts as something to press, but the field is what gets the press.
-        let field = app.searchFields.firstMatch
-        for _ in 0..<4 where !isShown(chapter) || field.exists && chapter.frame.midY < field.frame.maxY { app.collectionViews.firstMatch.swipeDown(velocity: .slow) }
+        try await bringOut(chapter)
         press(chapter)
         XCTAssert(chapter.waitForNonExistence(timeout: 10), "The contents are put away")
         try await Task.sleep(for: .seconds(3))
@@ -276,11 +272,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         tap(0.5)
         press(app.buttons["Contents"])
         let chapter = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Rabbit-Hole'")).firstMatch
-        // The list begins at the chapter one is in, and on a small sheet the first one is further up.
-        try await Task.sleep(for: .seconds(1))
-        // Behind the search field it counts as something to press, but the field is what gets the press.
-        let field = app.searchFields.firstMatch
-        for _ in 0..<4 where !isShown(chapter) || field.exists && chapter.frame.midY < field.frame.maxY { app.collectionViews.firstMatch.swipeDown(velocity: .slow) }
+        try await bringOut(chapter)
         press(chapter)
         XCTAssert(chapter.waitForNonExistence(timeout: 10), "The contents are put away")
         try await Task.sleep(for: .seconds(3))
@@ -1120,6 +1112,19 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         // A button in a bar that is still coming in can't be pressed yet.
         for _ in 0..<10 where !element.isHittable { usleep(300_000) }
         element.tap()
+    }
+
+    /// The contents begin at the chapter one is in, and on a small sheet the first one is further up.
+    /// Behind the search field it counts as something to press, but the field is what gets the press.
+    @MainActor private func bringOut(_ chapter: XCUIElement) async throws {
+        try await Task.sleep(for: .seconds(1))
+        let field = app.searchFields.firstMatch
+        for _ in 0..<5 where !isShown(chapter) || field.exists && chapter.frame.midY < field.frame.maxY {
+            // From low on the list: a pull that begins on the field takes the whole sheet away.
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.8))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 90)), withVelocity: .slow, thenHoldForDuration: 0.2)
+            try await Task.sleep(for: .seconds(1))
+        }
     }
 
     /// Closed, an iPhone Duo has the back button at the right side and not in a bar at the top.
