@@ -21,20 +21,8 @@ struct EditBookView: View {
         NavigationStack {
             Form {
                 Section {
-                    PhotosPicker(selection: $photo, matching: .images) {
-                        VStack(spacing: 12) {
-                            Group {
-                                if let cover {
-                                    Color.clear.aspectRatio(2 / 3, contentMode: .fit).overlay { Image(uiImage: cover).resizable().scaledToFill() }.clipShape(.rect(cornerRadius: Cover.radius, style: .continuous))
-                                } else {
-                                    Cover(book: book)
-                                }
-                            }
-                            .frame(width: 120)
-                            Text("Choose a cover").font(.app(15, .subheadline)).foregroundStyle(Color.quiet)
-                        }
-                        .frame(maxWidth: .infinity)
-                    }
+                    let choice = CoverChoice(book: book, cover: cover)
+                    PhotosPicker(selection: $photo, matching: .images) { choice }
                     .buttonStyle(.plain)
                 }
                 .listRowBackground(Color.clear)
@@ -78,5 +66,26 @@ struct EditBookView: View {
             problem = await library.change(book, to: details, cover: cover?.jpegData(compressionQuality: 0.85))
             if problem == nil { dismiss() }
         }
+    }
+}
+
+/// Made beforehand, because Apple's picker doesn't promise to draw it on the main thread.
+private struct CoverChoice: View {
+    let book: Book
+    let cover: UIImage?
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Group {
+                if let cover {
+                    Color.clear.aspectRatio(2 / 3, contentMode: .fit).overlay { Image(uiImage: cover).resizable().scaledToFill() }.clipShape(.rect(cornerRadius: Cover.radius, style: .continuous))
+                } else {
+                    Cover(book: book)
+                }
+            }
+            .frame(width: 120)
+            Text("Choose a cover").font(.app(15, .subheadline)).foregroundStyle(Color.quiet)
+        }
+        .frame(maxWidth: .infinity)
     }
 }
