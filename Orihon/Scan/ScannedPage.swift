@@ -56,25 +56,51 @@ nonisolated enum PageMaker {
         var emptyBefore = false, emptyAfter = false
         /// Words are cut off at the edge of the picture.
         var isCut = false
+        var places: [Place] = []
+    }
+    /// Where a page is in the picture, with some room around it. A page beside it may look in at the corners.
+    struct Place: Sendable {
+        var frame: CGRect
+        fileprivate var lean: Double, across: ClosedRange<CGFloat>
+
+        fileprivate func holds(_ word: SeenWord) -> Bool {
+            let middle = CGPoint(x: (word.start.x + word.end.x) / 2, y: (word.start.y + word.end.y - word.height) / 2)
+            return frame.contains(middle) && across.contains(turned(middle, -lean).x)
+        }
     }
 
     /// `tall` is the height of the picture in parts of its width.
     static func read(_ lines: [Line], tall: CGFloat) -> Opening {
         let lines = lines.filter { !$0.isEmpty }
-        let halves = apart(turned(lines))
+        // The lines are given back where they were in the picture.
+        let lean = lean(lines), found = apart(turned(lines, -lean)), halves = found.halves.map { turned($0, lean) }
         var opening = Opening()
         // Half a page beside a whole one is only the neighbour looking in.
         let whole = halves.filter { !isCut($0, tall: tall) }
         opening.isCut = whole.isEmpty && !lines.isEmpty
         opening.sheets = (whole.isEmpty ? [] : whole).map { half in
-            let rows = rows(turned(half))
+            let rows = rows(turned(half, -Self.lean(half)))
             return Sheet(page: page(rows), lines: half)
+        }
+        opening.places = halves.enumerated().filter { $1.count > 3 && !isCut($1, tall: tall) }.map { index, half in
+            let own = frame(half.flatMap { $0 }), room = median(half.map { median($0.map(\.height)) }) * 9
+            let left = max(0, own.minX - (index > 0 ? 0.01 : 0.12)), right = min(1, own.maxX + (index + 1 < halves.count ? 0.01 : 0.12)), top = max(0, own.minY - room), bottom = min(tall, own.maxY + room)
+            let across = found.middle.map { index == 0 ? -1...$0 : $0...2 } ?? -1...2
+            return Place(frame: CGRect(x: left, y: top, width: right - left, height: bottom - top), lean: lean, across: across)
         }
         if halves.count == 1, let only = whole.first {
             let frame = frame(only.flatMap { $0 })
             if frame.width < 0.5 { (opening.emptyBefore, opening.emptyAfter) = (frame.minX > 0.45, frame.maxX < 0.55) }
         }
         return opening
+    }
+
+    /// The page as it was read closer, unless that found less of it.
+    static func better(_ lines: [Line], _ closer: [Line], in place: Place) -> [Line] {
+        func letters(_ lines: [Line]) -> Int { lines.reduce(0) { $0 + $1.reduce(0) { $0 + $1.text.count } } }
+        let closer = closer.map { $0.filter(place.holds) }.filter { !$0.isEmpty }
+        guard letters(closer) >= letters(lines.map { $0.filter(place.holds) }) else { return lines }
+        return lines.map { $0.filter { !place.holds($0) } }.filter { !$0.isEmpty } + closer
     }
 
     /// Where the numbers may be that weren't found: below and above the lines of the pages. They are small, and seen better by themselves.
@@ -95,20 +121,26 @@ nonisolated enum PageMaker {
         return CGRect(x: left, y: top, width: right - left, height: bottom - top)
     }
 
-    /// Without the lean the page had in the picture.
-    private static func turned(_ lines: [Line]) -> [Line] {
+    /// How much the page leans in the picture.
+    private static func lean(_ lines: [Line]) -> Double {
         let angles = lines.compactMap { line -> Double? in
             guard let a = line.first?.start, let b = line.last?.end, b.x - a.x > 0.08 else { return nil }
             return atan2(b.y - a.y, b.x - a.x)
         }.sorted()
-        guard !angles.isEmpty else { return lines }
-        let angle = -angles[angles.count / 2], (s, c) = (sin(angle), cos(angle))
-        func turn(_ p: CGPoint) -> CGPoint { CGPoint(x: 0.5 + (p.x - 0.5) * c - (p.y - 0.5) * s, y: 0.5 + (p.x - 0.5) * s + (p.y - 0.5) * c) }
-        return lines.map { $0.map { word in
+        return angles.isEmpty ? 0 : angles[angles.count / 2]
+    }
+
+    private static func turned(_ lines: [Line], _ angle: Double) -> [Line] {
+        lines.map { $0.map { word in
             var word = word
-            (word.start, word.end) = (turn(word.start), turn(word.end))
+            (word.start, word.end) = (turned(word.start, angle), turned(word.end, angle))
             return word
         } }
+    }
+
+    private static func turned(_ point: CGPoint, _ angle: Double) -> CGPoint {
+        let (s, c, x, y) = (sin(angle), cos(angle), point.x - 0.5, point.y - 0.5)
+        return CGPoint(x: 0.5 + x * c - y * s, y: 0.5 + x * s + y * c)
     }
 
     private static func isCut(_ lines: [Line], tall: CGFloat) -> Bool {
@@ -120,7 +152,7 @@ nonisolated enum PageMaker {
     }
 
     /// The two pages of an open book, when there is a band down the middle that no word is in.
-    private static func apart(_ lines: [Line]) -> [[Line]] {
+    private static func apart(_ lines: [Line]) -> (halves: [[Line]], middle: CGFloat?) {
         let words = lines.flatMap { $0 }, step = 0.005
         var best: (from: Double, to: Double)?, from: Double?
         for x in stride(from: 0.28, through: 0.72, by: step) {
@@ -132,11 +164,11 @@ nonisolated enum PageMaker {
                 from = nil
             }
         }
-        guard let best else { return [lines] }
+        guard let best else { return ([lines], nil) }
         let middle = (best.from + best.to) / 2
         let left = lines.map { $0.filter { $0.start.x + $0.end.x < middle * 2 } }.filter { !$0.isEmpty }
         let right = lines.map { $0.filter { $0.start.x + $0.end.x >= middle * 2 } }.filter { !$0.isEmpty }
-        return left.count > 3 && right.count > 3 ? [left, right] : [lines]
+        return left.count > 3 && right.count > 3 ? ([left, right], middle) : ([lines], nil)
     }
 
     private struct Row { var frame: CGRect; var height: CGFloat; var text: String }

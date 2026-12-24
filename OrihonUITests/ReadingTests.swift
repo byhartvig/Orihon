@@ -972,6 +972,9 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         let book = app.buttons.matching(NSPredicate(format: "label CONTAINS 'on paper'")).firstMatch
         XCTAssert(book.waitForExistence(timeout: 20), "The scanned book is on the shelf")
         guard book.exists else { return press(app.buttons["Close"]) }
+        let right = (try JSONSerialization.jsonObject(with: await call("test/scanned")) as? [String: Double])?["right"] ?? 0
+        print("Read as it is printed: \(right)")
+        XCTAssertGreaterThan(right, 0.95, "The pages are read as they are printed")
         try await Task.sleep(for: .seconds(2))
         try await picture("16e-på-hylden")
         press(book)

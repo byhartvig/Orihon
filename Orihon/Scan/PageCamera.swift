@@ -150,15 +150,18 @@ nonisolated enum PageReader {
     }
 
     @concurrent static func read(_ frame: PageSight, wantsCover: Bool) async -> Seen {
-        let request = VNRecognizeTextRequest()
-        request.recognitionLevel = .accurate
-        request.usesLanguageCorrection = true
-        request.automaticallyDetectsLanguage = true
-        // Half of what is printed on a page would be too small otherwise.
-        request.minimumTextHeight = 0
-        let known = (try? request.supportedRecognitionLanguages()) ?? []
+        let request = VNRecognizeTextRequest(), known = (try? request.supportedRecognitionLanguages()) ?? []
         let mine = Locale.preferredLanguages.compactMap { language in known.first { $0.prefix(2) == language.prefix(2) } }
-        request.recognitionLanguages = (mine + ["en-US"]).reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
+        let languages = (mine + ["en-US"]).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+        func prepare(_ request: VNRecognizeTextRequest) {
+            request.recognitionLevel = .accurate
+            request.usesLanguageCorrection = true
+            request.automaticallyDetectsLanguage = true
+            // Half of what is printed on a page would be too small otherwise.
+            request.minimumTextHeight = 0
+            request.recognitionLanguages = languages
+        }
+        prepare(request)
         let shape = VNDetectDocumentSegmentationRequest()
         let handler = switch frame.picture {
         case .video(let buffer): VNImageRequestHandler(cvPixelBuffer: buffer, orientation: frame.orientation)
@@ -185,13 +188,23 @@ nonisolated enum PageReader {
             }
         }
         var lines = words(request), opening = PageMaker.read(lines, tall: tall)
+        func part(_ place: CGRect) -> CGRect { CGRect(x: place.minX, y: 1 - place.maxY / tall, width: place.width, height: place.height / tall).intersection(CGRect(x: 0, y: 0, width: 1, height: 1)) }
+        // Two pages in one picture are small, and Apple may leave out half a line. Each is read again by itself.
+        for place in opening.places {
+            let closer = VNRecognizeTextRequest()
+            prepare(closer)
+            closer.regionOfInterest = part(place.frame)
+            try? handler.perform([closer])
+            lines = PageMaker.better(lines, words(closer), in: place)
+        }
+        opening = PageMaker.read(lines, tall: tall)
         for margin in PageMaker.margins(opening, tall: tall) {
             let closer = VNRecognizeTextRequest()
             closer.recognitionLevel = .accurate
             closer.usesLanguageCorrection = false
             closer.minimumTextHeight = 0
             closer.recognitionLanguages = ["en-US"]
-            closer.regionOfInterest = CGRect(x: margin.minX, y: 1 - margin.maxY / tall, width: margin.width, height: margin.height / tall).intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
+            closer.regionOfInterest = part(margin)
             try? handler.perform([closer])
             // Lines of the page itself may look in.
             lines += words(closer).filter { $0.count == 1 && $0[0].text.count < 5 && Int($0[0].text) != nil }

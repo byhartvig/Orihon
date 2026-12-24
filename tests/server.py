@@ -2,7 +2,7 @@
 
 python3 tests/server.py [port]   (username "reader", password "correct horse")
 """
-import copy, datetime, io, json, os, pathlib, random, sys, time, urllib.parse, zipfile
+import copy, datetime, difflib, html, io, json, os, pathlib, random, re, sys, time, urllib.parse, zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qsl, unquote, urlsplit
 
@@ -91,6 +91,21 @@ def item(i, book):
     return {"id": book["id"], "addedAt": added, "updatedAt": added, "mediaType": "book", "media": {"metadata": metadata, "coverPath": cover, "ebookFormat": {"walden": "pdf", "rabbit": "cbz"}.get(book["id"], "epub"), "size": file.stat().st_size if file.exists() else 412_000}}
 
 
+def words(epub):
+    """All the words of a book, in order."""
+    with zipfile.ZipFile(io.BytesIO(epub)) as book:
+        pages = [name for name in book.namelist() if name.endswith("html") and "nav" not in name and "toc" not in name]
+        return re.findall(r"\w+", " ".join(html.unescape(re.sub(r"<[^>]+>", " ", re.sub(r"(?s)<head.*?</head>", "", book.read(page).decode()))) for page in pages).lower())
+
+def right(scanned):
+    """From 0 to 1: the scanned pages against the same chapter of the real book."""
+    book, read = words((HERE / "alice.epub").read_bytes()), words(scanned)
+    text = " ".join(book)
+    # The eight pages in the pictures. The poem isn't in them.
+    start, poem, after, end = [text.index(words) for words in ("the caterpillar and alice looked at each other", "you are old father william the young man said", "that is not said right", "how is that to be done i wonder")]
+    return round(difflib.SequenceMatcher(None, (text[start:poem] + text[after:end]).split(), read, autojunk=False).ratio(), 3)
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     down = False
@@ -143,12 +158,16 @@ class Handler(BaseHTTPRequestHandler):
             pictures = pathlib.Path(os.environ.get("PICTURES", "pictures"))
             pictures.mkdir(parents=True, exist_ok=True)
             (pictures / "scanned.epub").write_bytes(data)
+            uploads["right"] = right(data)
             return self.answer({})
         body = self.body()
         parts = path.strip("/").split("/")
         # What only the tests use: the state here and playing dead.
         if path == "/test/progress":
             return self.answer(progress)
+        # How much of the scanned pages was read as it is printed.
+        if path == "/test/scanned":
+            return self.answer({"right": uploads.get("right", 0)})
         if path == "/test/reading":
             return self.answer(list(sittings.values()))
         if path == "/test/forget":
