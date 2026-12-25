@@ -538,6 +538,8 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         for _ in 0..<3 where !more.exists || !more.isHittable { app.swipeUp() }
         XCTAssert(more.exists, "The others in the series are shown")
         try await picture("21-mere-i-serien")
+        // Nobody has opened it on this phone, so only the server can know.
+        XCTAssert(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '602' OR value CONTAINS '602'")).firstMatch.exists, "How many pages it has is told before it is opened")
         press(app.buttons["More"].firstMatch)
         try await Task.sleep(for: .seconds(1))
         try await picture("21a-bogens-menu")
