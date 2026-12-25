@@ -11,13 +11,17 @@ struct NoteView: View {
     /// The open book, and how to go to a place in it. Nil when the note is seen from the shelf.
     let page: ReaderPage?
     let go: (String) -> Void
+    /// Shows the line on its page. Nil in the book itself.
+    let peek: (() -> Void)?
+    /// Whether what is underlined may be looked up. Nil until the reader has said so.
+    @AppStorage("lookUp") private var mayLookUp: Bool?
     @State private var met: [ReaderPage.Met] = []
     @State private var note: String
     @State private var isTranslating = false
     @State private var isInDictionary = false
 
-    init(book: Book, line: Underline, page: ReaderPage? = nil, go: @escaping (String) -> Void = { _ in }, remove: @escaping () -> Void) {
-        (self.book, self.line, self.page, self.go, self.remove) = (book, line, page, go, remove)
+    init(book: Book, line: Underline, page: ReaderPage? = nil, go: @escaping (String) -> Void = { _ in }, peek: (() -> Void)? = nil, remove: @escaping () -> Void) {
+        (self.book, self.line, self.page, self.go, self.peek, self.remove) = (book, line, page, go, peek, remove)
         _note = State(initialValue: line.note)
     }
 
@@ -43,13 +47,15 @@ struct NoteView: View {
                 .buttonStyle(.plain)
             }
             TextField("Write a note", text: $note, axis: .vertical).font(.app(17)).lineLimit(1...8).padding(.top, 4)
+            if let peek { Button("Show in the book", action: peek).font(.app(15, .subheadline)).foregroundStyle(Color.quiet).buttonStyle(.plain).frame(minHeight: 44).padding(.vertical, -8) }
         }
         .animation(.easeOut(duration: 0.25), value: now.answer)
         .animation(.easeOut(duration: 0.25), value: library.lookUp(of: line, in: book))
         .task { if let page { met = await page.met(before: line) } }
         .translationPresentation(isPresented: $isTranslating, text: line.text)
         .sheet(isPresented: $isInDictionary) { DictionaryView(word: word) }
-        .onAppear { if now.answer == nil { library.lookUp(line, in: book) } }
+        .onAppear { if now.answer == nil, mayLookUp == true, library.canLookUp { library.lookUp(line, in: book) } }
+        .animation(.easeOut(duration: 0.25), value: mayLookUp)
         .onChange(of: note) { library.setNote(note.trimmingCharacters(in: .whitespacesAndNewlines), for: line, in: book) }
     }
 
@@ -66,7 +72,23 @@ struct NoteView: View {
                 } else {
                     Text(Self.text(answer)).font(.app(17)).lineSpacing(5).transition(.blurReplace)
                 }
+            } else if mayLookUp == nil, library.canLookUp { question.transition(.blurReplace) }
+        }
+    }
+
+    /// Asked once, before anything is sent.
+    private var question: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Look up what you underline?").font(.app(17)).fontWeight(.semibold)
+            Text(LookUpPrivacy.text).font(.app(16)).lineSpacing(3).foregroundStyle(Color.quiet)
+            HStack(spacing: 10) {
+                Button("Allow") {
+                    mayLookUp = true
+                    library.lookUp(line, in: book)
+                }
+                Button("Don’t allow") { mayLookUp = false }
             }
+            .buttonStyle(.glass).controlSize(.large).font(.app(16)).fontWeight(.medium)
         }
     }
 
@@ -98,7 +120,7 @@ struct NoteView: View {
             Button("Translate", systemImage: "translate") { isTranslating = true }
             // A dictionary knows words, not sentences.
             if word.split(separator: " ").count < 4 { Button("Dictionary", systemImage: "character.book.closed") { isInDictionary = true } }
-            if library.lookUp(of: line, in: book) != .asking { Button("Look up again", systemImage: "arrow.clockwise") { library.lookUp(line, in: book) } }
+            if library.canLookUp, library.lookUp(of: line, in: book) != .asking { Button(now.answer == nil ? "Look up" : "Look up again", systemImage: now.answer == nil ? "magnifyingglass" : "arrow.clockwise") { library.lookUp(line, in: book) } }
             Button("Remove the line", systemImage: "trash", role: .destructive, action: remove)
         } label: {
             Image(systemName: "ellipsis").font(.system(size: 16, weight: .medium)).foregroundStyle(Color.quiet).frame(width: 44, height: 44).contentShape(.rect)
@@ -120,12 +142,18 @@ struct NoteSheet: View {
     let line: Underline
     var page: ReaderPage?
     var go: (String) -> Void = { _ in }
+    /// Opens the book. With it, the line can be shown on its page first.
+    var read: ((Book) -> Void)?
     let remove: () -> Void
+    @Environment(Library.self) private var library
+    @Environment(\.dismiss) private var dismiss
     @State private var height: CGFloat = 260
+    @State private var peek: Peek?
+    @State private var goesOn = false
 
     var body: some View {
         ScrollView {
-            NoteView(book: book, line: line, page: page, go: go, remove: remove)
+            NoteView(book: book, line: line, page: page, go: go, peek: read != nil && Peek.isPossible(line, in: book) ? { peek = Peek(book: book, line: line) } : nil, remove: remove)
                 .padding(.horizontal, 26).padding(.top, 34).padding(.bottom, 20)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         }
@@ -133,6 +161,21 @@ struct NoteSheet: View {
         .scrollDismissesKeyboard(.interactively)
         .onPaper()
         .presentationDetents([.height(max(200, height)), .large])
+        .sheet(item: $peek, onDismiss: {
+            guard goesOn else { return }
+            goesOn = false
+            dismiss()
+            Task { [read, book] in
+                // The book can only come up when this sheet is gone.
+                try? await Task.sleep(for: .milliseconds(700))
+                read?(book)
+            }
+        }) { shown in
+            PeekView(peek: shown) { place in
+                library.goOn(from: place, in: book)
+                (goesOn, peek) = (true, nil)
+            }
+        }
     }
 }
 

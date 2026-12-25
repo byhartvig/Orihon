@@ -17,6 +17,8 @@ enum Testing {
     static let code = values["ORIHON_CODE"].flatMap { URL(string: $0) }
     /// What was underlined on a Kindle, as if the file had been chosen. The first of it is opened as a note in the book.
     static let clippings = values["ORIHON_CLIPPINGS"]
+    /// A file with somebody else's notes, as if it had been opened.
+    static let lent = values["ORIHON_LENT"].flatMap { Lent.read(Data($0.utf8)) }
     /// Who translates in the simulator, where Apple's own translator isn't.
     static let translations = values["ORIHON_TRANSLATIONS"].flatMap { URL(string: $0) }
     static func translated(_ texts: [String]) async throws -> [String] {

@@ -158,7 +158,7 @@ struct Theme: Identifiable {
         Theme(id: "calm", name: "Calm") { $0.set(.literata, .paper, 110, spacing: .airy, margins: .wide, edges: .loose) },
         Theme(id: "classic", name: "Classic") { $0.set(.palatino, .linen, 105, spacing: .normal, margins: .normal, edges: .straight) },
         Theme(id: "clean", name: "Clean") { $0.set(.grotesk, .fog, 100, spacing: .normal, margins: .normal, edges: .loose) },
-        Theme(id: "clear", name: "Clear") { $0.set(.atkinson, .white, 125, spacing: .airy, margins: .narrow, edges: .loose) },
+        Theme(id: "clear", name: "Clear") { $0.set(.atkinson, .white, 125, spacing: .airy, margins: .narrow, edges: .loose, isSpaced: true) },
         Theme(id: "evening", name: "Evening") { $0.set(.charter, .slate, 110, spacing: .normal, margins: .normal, edges: .straight) },
         Theme(id: "night", name: "Night") { $0.set(.newYork, .night, 110, spacing: .airy, margins: .normal, edges: .loose) },
     ]
@@ -174,8 +174,8 @@ struct Theme: Identifiable {
 }
 
 private extension PageLook {
-    mutating func set(_ typeface: Typeface, _ paper: Paper, _ size: Int, spacing: Spacing, margins: Margins, edges: Edges) {
-        (self.typeface, self.paper, self.size, isBold, isSpaced, self.spacing, self.margins, self.edges) = (typeface, paper, size, false, false, spacing, margins, edges)
+    mutating func set(_ typeface: Typeface, _ paper: Paper, _ size: Int, spacing: Spacing, margins: Margins, edges: Edges, isSpaced: Bool = false) {
+        (self.typeface, self.paper, self.size, isBold, self.isSpaced, self.spacing, self.margins, self.edges) = (typeface, paper, size, false, isSpaced, spacing, margins, edges)
     }
 }
 

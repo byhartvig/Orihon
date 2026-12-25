@@ -156,7 +156,7 @@ struct Pace {
     func left(from fraction: Double) -> Double? { kept.books[book]?.whole.map { of($0 * (1 - fraction)) } }
 
     /// Minutes as one says them.
-    static func text(_ minutes: Double) -> String {
+    nonisolated static func text(_ minutes: Double) -> String {
         Duration.seconds(max(1, minutes.rounded()) * 60).formatted(.units(allowed: [.hours, .minutes], width: .narrow).locale(.app))
     }
 

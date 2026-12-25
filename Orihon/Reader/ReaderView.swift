@@ -42,6 +42,9 @@ struct ReaderView: View {
     @State private var opened: Opened?
     @State private var isOpenBook = false
     @State private var footnote: ReaderPage.Footnote?
+    /// A passage somebody else has underlined.
+    private struct Borrowed: Identifiable { let id: String; let notes: [(from: String, line: Lent.Line)] }
+    @State private var borrowed: Borrowed?
     @State private var isAtEnd = false
     @State private var aloud = ReadAloud()
     /// The sentence that is read aloud, and when the place was last saved while the phone was locked.
@@ -56,6 +59,8 @@ struct ReaderView: View {
     @State private var sliding: Double?
     /// Whether the book has the whole screen of an iPhone Duo while it is read, also the side with the buttons.
     @AppStorage("focus") private var isFocused = false
+    /// The page doesn't turn with the phone.
+    @AppStorage("held") private var isHeld = false
     @State private var camera: CGRect?
     @State private var hasSide = false
     /// How high the settings are below the looks. Nil when there is room for them beside.
@@ -91,11 +96,12 @@ struct ReaderView: View {
             }
             .onChange(of: pageFrame(space, look), initial: true) { _, frame in
                 isOpenBook = frame.columns == 2
-                page.open(at: library.place(in: book), bookmarks: library.bookmarks(in: book).map(\.id), lines: placed, frame: frame, look: look, scheme: system)
+                page.open(at: library.place(in: book), isLongAgo: library.place(in: book)?.isLongAgo == true, bookmarks: library.bookmarks(in: book).map(\.id), lines: placed, frame: frame, look: look, scheme: system)
                 page.setFrame(frame)
             }
             .onChange(of: lookPlaces(space), initial: true) { _, places in (sheetHeight, hasSide) = (places.form == nil ? places.sheet : nil, space.hasSide) }
         }
+        .modifier(Held(isHeld: isHeld && !hasSide))
         .background { GeometryReader { screen in Color.clear.onChange(of: Space.camera(screen), initial: true) { camera = $1 } }.ignoresSafeArea() }
         // The keyboard is for the note. The page behind it stays as it is.
         .ignoresSafeArea(.keyboard)
@@ -144,6 +150,9 @@ struct ReaderView: View {
             clock.keep = { _ in }
         }
         .onAppear(perform: listen)
+        .onChange(of: lent) { page.setLent(lent) }
+        // What has been read is counted now, so the last page can tell of all of it.
+        .onChange(of: isAtEnd) { if isAtEnd { clock.stop() } else { clock.go() } }
         // Whatever lay over the page may have had the keys.
         .onChange(of: isAlone, initial: true) { _, isAlone in if isAlone { page.webView.becomeFirstResponder() } }
         // It rests while something lies over the page.
@@ -153,7 +162,8 @@ struct ReaderView: View {
         .accessibilityAction(.escape) { if mode == .reading { show(.controls) } else { close() } }
         .accessibilityAction(.magicTap) { if aloud.isOn { aloud.toggle() } else if page.canBeSearched { readAloud() } }
         .onChange(of: page.isOpen) {
-            page.settle(library.lines(in: book).filter { !$0.isPlaced })
+            page.settle(library.lines(in: book).filter { !$0.isPlaced } + library.lent(in: book).flatMap(\.unplaced))
+            page.setLent(lent)
         }
         .sheet(isPresented: $showsContents) {
             ContentsView(book: book, page: page, bookmarks: library.bookmarks(in: book), lines: library.lines(in: book)) { target, isFound in
@@ -171,6 +181,7 @@ struct ReaderView: View {
         .sheet(item: Binding { isOpenBook ? nil : opened } set: { if !isOpenBook { opened = $0 } }) { opened in
             NoteSheet(book: book, line: now(opened), page: page, go: showMet) { removeLines([opened.id]) }.modifier(LikePhone(system: system))
         }
+        .sheet(item: $borrowed) { LentNote(notes: $0.notes).modifier(LikePhone(system: system)) }
         .sheet(item: $footnote) { note in
             FootnoteSheet(text: note.text) {
                 footnote = nil
@@ -242,12 +253,13 @@ struct ReaderView: View {
         }
     }
 
-    private var looks: some View { LookForm(look: $look, isTranslated: otherLanguage == nil ? nil : $isTranslated, isHandsFree: $isHandsFree, tempo: $tempo, focus: hasSide ? $isFocused : nil, done: hideLooks) }
+    private var looks: some View { LookForm(look: $look, isTranslated: otherLanguage == nil ? nil : $isTranslated, isHandsFree: $isHandsFree, tempo: $tempo, focus: hasSide ? $isFocused : nil, isHeld: hasSide ? nil : $isHeld, done: hideLooks) }
 
+    private var lent: [String] { library.lent(in: book).flatMap(\.lines).compactMap(\.place) }
     private var placed: [String] { library.lines(in: book).filter(\.isPlaced).map(\.id) }
 
     /// Nothing lies over the page.
-    private var isAlone: Bool { page.isOpen && mode != .look && !showsContents && footnote == nil && opened == nil && picture == nil && !isAtEnd }
+    private var isAlone: Bool { page.isOpen && mode != .look && !showsContents && footnote == nil && borrowed == nil && opened == nil && picture == nil && !isAtEnd }
 
     private var print: Paper.Print { look.paper.print(system) }
     private var ink: Color { Color(hex: print.text) }
@@ -304,6 +316,7 @@ struct ReaderView: View {
     private func removeLines(_ ids: [String]) {
         library.removeLines(ids, in: book)
         page.setLines(placed)
+        page.setLent(lent)
         if let opened, ids.contains(opened.id) { closeNote() }
     }
 
@@ -407,18 +420,18 @@ struct ReaderView: View {
         if let position = page.position, page.isOpen, space.tableFold == nil {
             HStack(spacing: 0) {
                 if isSpread(space) {
-                    Text(position.chapter).lineLimit(1).padding(.horizontal, 40).frame(maxWidth: .infinity)
+                    Text(position.chapter).lineLimit(1).padding(.horizontal, 40).frame(maxWidth: .infinity).opacity(0.55)
                 }
-                Button {
+                if page.resumes != nil { skipButton.frame(maxWidth: .infinity) } else { Button {
                     let all = PageLook.Foot.allCases
                     look.foot = all[(all.firstIndex(of: look.foot)! + 1) % all.count]
                 } label: {
                     Text(verbatim: foot(position)).padding(.horizontal, 24).frame(minWidth: 120, minHeight: 36).contentShape(.rect)
                 }
-                .buttonStyle(.plain).accessibilityHint("Shows something else").frame(maxWidth: .infinity)
-                .accessibilityAdjustableAction { way in page.turn(way == .increment ? "next" : "previous") }
+                .buttonStyle(.plain).accessibilityHint("Shows something else").frame(maxWidth: .infinity).opacity(0.55)
+                .accessibilityAdjustableAction { way in page.turn(way == .increment ? "next" : "previous") } }
             }
-            .font(.app(12, .caption)).monospacedDigit().opacity(0.55)
+            .font(.app(12, .caption)).monospacedDigit()
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .padding(.leading, isSpread(space) ? 0 : safe(space).leading).padding(.trailing, isSpread(space) ? 0 : safe(space).trailing)
             .padding(.bottom, max(space.safe.bottom, 12) - 10)
@@ -458,7 +471,7 @@ struct ReaderView: View {
             HStack(spacing: 12) {
                 closeButton
                 Spacer()
-                if origin != nil { returnButton }
+                if page.resumes != nil { skipButton } else if origin != nil { returnButton }
                 tools
             }
             Spacer()
@@ -514,6 +527,16 @@ struct ReaderView: View {
         }
         .accessibilityLabel("Back to page \(origin?.page ?? 1)")
         .font(.app(15, .subheadline)).fontWeight(.medium).lineLimit(1).buttonStyle(.glass)
+    }
+
+    /// Past the scene that is read again, to where one had come.
+    private var skipButton: some View {
+        Button("Skip to page \(page.resumes?.page ?? 1)") {
+            guard let last = page.resumes else { return }
+            page.isBack()
+            page.go(to: last.location)
+        }
+        .font(.app(14, .subheadline)).fontWeight(.medium).monospacedDigit().lineLimit(1).buttonStyle(.glass)
     }
 
     private var shownPage: Int {
@@ -590,10 +613,17 @@ struct ReaderView: View {
         page.onJump = remember
         page.onUnderline = { library.add($0, in: book) }
         page.onLine = { place, onLeft in
-            guard let line = library.lines(in: book).first(where: { $0.id == place }) else { return }
+            guard let line = library.lines(in: book).first(where: { $0.id == place }) else {
+                let notes = library.lent(at: place, in: book)
+                if !notes.isEmpty { borrowed = Borrowed(id: place, notes: notes) }
+                return
+            }
             withAnimation(.easeOut(duration: 0.25)) { opened = Opened(line: line, onLeft: onLeft) }
         }
         page.onSettle = {
+            guard Lent.parts(of: $0) == nil else {
+                return library.settleLent($0, at: $1, in: book)
+            }
             library.settle($0, at: $1, chapter: $2, fraction: $3, in: book)
             page.setLines(placed)
             if Testing.clippings != nil, let place = placed.last { page.onLine(place, true) }
@@ -606,6 +636,11 @@ struct ReaderView: View {
             // Folding the phone moves the text around, but the reader is still at the same place.
             guard !position.byLayout else { return }
             clock.turned(to: position, byHand: !isHandsFree && !aloud.isPlaying)
+            // Until one is back where one was, that is still the place in the book.
+            if let last = page.resumes {
+                guard position.fraction + 0.5 / Double(position.pages) >= last.fraction else { return }
+                page.isBack()
+            }
             if position.fraction > 0.85 { library.fetchNext(after: book) }
             unsaved = position
             saving?.cancel()
@@ -637,7 +672,7 @@ struct ReaderView: View {
         } else {
             page.follow(nil)
         }
-        guard isAway, let last = spoken?.sentence, sentence == nil || heardAt < .now - 60 else { return }
+        guard isAway, let last = spoken?.sentence, sentence == nil || heardAt < .now - 60, last.fraction >= page.resumes?.fraction ?? 0 else { return }
         heardAt = .now
         library.save(Place(place: last.place, fraction: last.fraction, isFinished: library.place(in: book)?.isFinished == true, updatedAt: Date.now.timeIntervalSince1970 * 1000), in: book)
         if sentence == nil { clock.stop() }
@@ -650,7 +685,8 @@ struct ReaderView: View {
 
     private func remember() {
         // Several jumps in a row, with few pages turned between them, lead back to where the reading was.
-        if origin == nil || turnsLeft < 5 { origin = page.position }
+        if let last = page.resumes { origin = last } else if origin == nil || turnsLeft < 5 { origin = page.position }
+        page.isBack()
         turnsLeft = 5
         hasJumped = true
     }
@@ -709,7 +745,7 @@ private struct ContentsView: View {
 
     var body: some View {
         NavigationStack {
-            Group { if isSearching { found } else if showsNotes || chapters.isEmpty { MarkList(bookmarks: bookmarks, lines: lines, choose: { choose($0, false) }, remove: remove) } else { all } }
+            Group { if isSearching { FoundList(found: page.found, wanted: wanted) { choose($0, true) } } else if showsNotes || chapters.isEmpty { MarkList(bookmarks: bookmarks, lines: lines, choose: { choose($0, false) }, remove: remove) } else { all } }
                 .toolbar {
                     if hasMarks, !chapters.isEmpty, !isSearching {
                         ToolbarItem(placement: .principal) {
@@ -732,26 +768,6 @@ private struct ContentsView: View {
                 }
         }
         .presentationDetents([.medium, .large])
-    }
-
-    /// Where the words are, chapter by chapter.
-    private var found: some View {
-        List {
-            ForEach(page.found.chapters) { chapter in
-                Section {
-                    ForEach(chapter.places) { place in
-                        Button { choose(place.target, true) } label: { Text(place.text).font(.book(16)).lineSpacing(3).lineLimit(3).frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect) }
-                            .buttonStyle(.plain).listRowSeparator(.hidden).listRowBackground(Color.clear)
-                    }
-                } header: {
-                    Text(chapter.label.isEmpty ? String(localized: "Untitled") : chapter.label).font(.app(13, .footnote)).foregroundStyle(Color.quiet)
-                }
-            }
-        }
-        .listStyle(.plain).onPaper()
-        .overlay {
-            if page.found.chapters.isEmpty { if page.found.isDone, page.found.words == wanted { ContentUnavailableView.search(text: wanted) } else { ProgressView() } }
-        }
     }
 
     private var all: some View {

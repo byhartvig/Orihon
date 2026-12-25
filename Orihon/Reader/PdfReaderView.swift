@@ -12,6 +12,8 @@ struct PdfReaderView: View {
     /// Chosen by itself, since pictures in a pdf also change colour in the dark.
     @AppStorage("pdf-paper") private var choice = Paper.auto
     @AppStorage("pdf-trim") private var isTrimmed = false
+    @AppStorage("held") private var isHeld = false
+    @State private var hasSide = false
     let book: Book
     @State private var paper = PdfPaper()
     @State private var clock: ReadingClock
@@ -79,6 +81,7 @@ struct PdfReaderView: View {
             paper.draw(lines)
             if paper.count > 0 { library.setPages(paper.count, in: book) }
         }
+        .onChange(of: isAtEnd) { if isAtEnd { clock.stop() } else { clock.go() } }
         .onChange(of: choice) { paper.print(on: print) }
         .onChange(of: system) { paper.print(on: print) }
         .task { await library.tellText(of: book) { await PdfText.parts(of: Library.file(of: book)) } }
@@ -130,6 +133,7 @@ struct PdfReaderView: View {
                     Menu("Paper", systemImage: "circle.lefthalf.filled") {
                         Picker("Paper", selection: $choice) { ForEach(Paper.allCases, id: \.self) { Text($0.name) } }
                         Toggle("Trim margins", isOn: $isTrimmed)
+                        if !hasSide { Toggle("Lock rotation", isOn: $isHeld) }
                     }
                     if !paper.contents.isEmpty || hasMarks { Button("Contents", systemImage: "list.bullet") { showsContents = true } }
                     Button("Search the book", systemImage: "magnifyingglass") { paper.view.findInteraction.presentFindNavigator(showingReplace: false) }
@@ -140,6 +144,8 @@ struct PdfReaderView: View {
             .navigationBarTitleDisplayMode(.inline)
         }
         .onChange(of: space.isSpread, initial: true) { paper.isSpread = space.isSpread }
+        .onChange(of: space.hasSide, initial: true) { hasSide = space.hasSide }
+        .modifier(Held(isHeld: isHeld && !hasSide))
     }
 
     /// The last of the pages that lie open is read too.
@@ -362,7 +368,19 @@ final class PdfPaper {
         guard let sheet = view.document?.page(at: words.section) else { return }
         page = open(at: words.section + 1).first ?? 1
         go(to: page)
-        guard let letters = PdfText.letters(of: words, in: sheet.string ?? ""), let found = sheet.selection(for: letters) else { return }
+        if let letters = PdfText.letters(of: words, in: sheet.string ?? "") { mark(letters, on: sheet) }
+    }
+
+    /// The same with a place whose letters are known.
+    func show(_ place: PdfPlace) {
+        guard let sheet = view.document?.page(at: place.page - 1) else { return }
+        page = open(at: place.page).first ?? 1
+        go(to: page)
+        if let letters = place.letters { mark(letters, on: sheet) }
+    }
+
+    private func mark(_ letters: NSRange, on sheet: PDFPage) {
+        guard let found = sheet.selection(for: letters) else { return }
         found.color = UIColor.systemGray.withAlphaComponent(0.4)
         Task {
             // Laying the pages out takes the mark away.

@@ -35,6 +35,10 @@ final class Library {
         var keepsReading: Bool?
         /// The last year that was shown, for when there is no network.
         var year: ReadingYear?
+        /// What was written on the last page of a book.
+        var closings: [String: [Closing]]?
+        /// Notes others have lent the reader, by book.
+        var lent: [String: [Lent]]?
     }
 
     /// How it goes with something the server was asked to find out. Without an entry it wasn't asked, or has answered.
@@ -49,6 +53,12 @@ final class Library {
     var wanted: Book.ID?
     /// The book each window is reading.
     @ObservationIgnored var windows: [UUID: Book.ID] = [:]
+    /// Where the notes are kept as files too, and whether that folder is gone.
+    private(set) var noteFiles = NoteFiles.load()
+    var isFolderGone = false
+    @ObservationIgnored private var filing: Task<Void, Never>?
+    /// Notes that were just lent by somebody. Without a book when it isn't on the shelf.
+    var borrowed: (lent: Lent, book: Book?)?
     /// How many books are being added, and how many of them are there.
     private(set) var adding: (done: Int, of: Int)?
     var notAdded: [(name: String, why: LocalizedStringResource)] = []
@@ -100,7 +110,7 @@ final class Library {
         return ((saved?.books ?? []) + paper).sorted { $0.addedAt > $1.addedAt }
     }
     var unsentCount: Int { saved?.unsent.count ?? 0 }
-    var hasNotes: Bool { saved.map { $0.bookmarks.values.contains { !$0.isEmpty } || $0.lines?.values.contains { !$0.isEmpty } == true || $0.paper?.isEmpty == false } ?? false }
+    var hasNotes: Bool { saved.map { $0.bookmarks.values.contains { !$0.isEmpty } || $0.lines?.values.contains { !$0.isEmpty } == true || $0.closings?.values.contains { !$0.isEmpty } == true || $0.paper?.isEmpty == false } ?? false }
 
     func book(_ id: String?) -> Book? { books.first { $0.id == id } }
     func place(in book: Book) -> Place? { saved?.places[book.id] }
@@ -142,6 +152,8 @@ final class Library {
         saved = nil
         Keychain.clear()
         Pace.forget()
+        UserDefaults.standard.removeObject(forKey: "lookUp")
+        keepNotes(in: nil)
         SavedPage.forget()
         write()
         removeFiles()
@@ -204,6 +216,13 @@ final class Library {
         }
     }
 
+    /// The book is read on from a place that was only looked at.
+    func goOn(from place: Place, in book: Book) {
+        var place = place
+        place.updatedAt = Date.now.timeIntervalSince1970 * 1000
+        save(place, in: book)
+    }
+
     // MARK: What has been read
 
     var keepsReading: Bool { saved?.keepsReading == true }
@@ -249,6 +268,35 @@ final class Library {
         return found
     }
 
+    /// The last time the book was read, or the one that goes on. Nil when the server doesn't know.
+    func lastTime(with book: Book) async -> ReadTime? {
+        guard keepsReading else { return nil }
+        await sendSittings()
+        // That it is finished may only just have been said.
+        await send()
+        guard let times = try? await signedIn.times(of: book.id) else { return nil }
+        return times.last { $0.finishedAt != nil } ?? times.last
+    }
+
+    // MARK: The last page
+
+    func closings(in book: Book) -> [Closing] { saved?.closings?[book.id] ?? [] }
+
+    /// At the end of a book that was read long ago too, it is a new one.
+    func closing(in book: Book, atEnd: Bool) -> Closing? {
+        closings(in: book).last.flatMap { !atEnd || $0.at > (Date.now.timeIntervalSince1970 - 14 * 86400) * 1000 ? $0 : nil }
+    }
+
+    func setClosing(_ text: String, in book: Book, atEnd: Bool) {
+        guard saved != nil else { return }
+        var all = closings(in: book)
+        if closing(in: book, atEnd: atEnd) != nil { all[all.count - 1].text = text } else if !text.isEmpty { all.append(Closing(text: text, at: Date.now.timeIntervalSince1970 * 1000)) }
+        if text.isEmpty, all.last?.text == "" { all.removeLast() }
+        let every = (saved!.closings ?? [:]).merging([book.id: all]) { $1 }
+        saved!.closings = every
+        writeSoon()
+    }
+
     // MARK: Pages and bookmarks
 
     func setPages(_ pages: Int, in book: Book) {
@@ -276,11 +324,16 @@ final class Library {
     func setNote(_ note: String, for line: Underline, in book: Book) {
         guard let index = saved?.lines?[book.id]?.firstIndex(where: { $0.id == line.id }), saved?.lines?[book.id]?[index].note != note else { return }
         saved?.lines?[book.id]?[index].note = note
+        writeSoon()
+    }
+
+    private func writeSoon() {
         writing?.cancel()
         writing = Task {
             try? await Task.sleep(for: .milliseconds(400))
             if !Task.isCancelled { write() }
         }
+        fileNotes()
     }
 
     /// One from a Kindle was found in the book, unless the same words were underlined there already.
@@ -309,6 +362,80 @@ final class Library {
         change(&lines)
         let all = (saved!.lines ?? [:]).merging([book.id: lines]) { $1 }
         saved!.lines = all
+        write()
+        fileNotes()
+    }
+
+    // MARK: Notes as files
+
+    /// Nil stops it. What has been written stays where it is.
+    func keepNotes(in folder: URL?) {
+        filing?.cancel()
+        noteFiles = nil
+        if let folder {
+            do { noteFiles = try NoteFiles(folder: folder) } catch { isFolderGone = true }
+        }
+        NoteFiles.store(noteFiles)
+        fileNotes()
+    }
+
+    /// A moment after the last change, so not every letter is a new file.
+    private func fileNotes() {
+        guard noteFiles != nil else { return }
+        let before = filing
+        before?.cancel()
+        filing = Task {
+            await before?.value
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled, let files = noteFiles else { return }
+            let time = UIApplication.shared.beginBackgroundTask()
+            defer { UIApplication.shared.endBackgroundTask(time) }
+            let texts = notes.map { NoteFiles.Text(id: $0.book.id, title: $0.book.title, text: notesText(of: $0.book, $0.lines, closings(in: $0.book))) }
+            do {
+                let written = try await files.write(texts)
+                // Meanwhile another folder may have been chosen.
+                guard noteFiles?.bookmark == files.bookmark, written != files else { return }
+                noteFiles = written
+            } catch {
+                guard noteFiles?.bookmark == files.bookmark else { return }
+                (noteFiles, isFolderGone) = (nil, true)
+            }
+            NoteFiles.store(noteFiles)
+        }
+    }
+
+    // MARK: Lent notes
+
+    func lent(in book: Book) -> [Lent] { saved?.lent?[book.id] ?? [] }
+
+    /// Who has underlined what is at a place, and what they wrote.
+    func lent(at place: String, in book: Book) -> [(from: String, line: Lent.Line)] {
+        lent(in: book).flatMap { lent in lent.lines.filter { $0.place == place }.map { (from: lent.from, line: $0) } }
+    }
+
+    func borrow(_ lent: Lent) {
+        let book = Clipping(title: lent.title, author: lent.author, text: "", from: 0, to: 0).book(among: books)
+        if let book { setLent(self.lent(in: book).filter { $0.id != lent.id } + [lent], in: book) }
+        borrowed = (lent, book)
+    }
+
+    func giveBack(_ lent: Lent, in book: Book) { setLent(self.lent(in: book).filter { $0.id != lent.id }, in: book) }
+
+    /// One of them was found in the book.
+    func settleLent(_ id: String, at place: String, in book: Book) {
+        guard let (lent, line) = Lent.parts(of: id) else { return }
+        var all = self.lent(in: book)
+        guard let one = all.firstIndex(where: { $0.id == lent }), all[one].lines.indices.contains(line) else { return }
+        all[one].lines[line].place = place
+        // There may be hundreds, one after another.
+        saved?.lent?[book.id] = all
+        writeSoon()
+    }
+
+    private func setLent(_ lent: [Lent], in book: Book) {
+        guard saved != nil else { return }
+        let all = (saved!.lent ?? [:]).merging([book.id: lent]) { $1 }
+        saved!.lent = all
         write()
     }
 
@@ -416,12 +543,12 @@ final class Library {
                 do {
                     let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
                     if size > 1_000_000_000 { throw ServerError.status(413) }
-                    let isText = file.pathExtension.lowercased() == "txt" && size < 20_000_000
-                    let (data, clippings) = try await Task.detached {
+                    let isText = file.pathExtension.lowercased() == "txt" && size < 20_000_000, areNotes = file.pathExtension.lowercased() == Lent.ending
+                    let (data, clippings, lent) = try await Task.detached {
                         let data = try Data(contentsOf: file, options: .mappedIfSafe)
-                        return (data, isText ? Clipping.read(String(decoding: data, as: UTF8.self)) : [])
+                        return (data, isText ? Clipping.read(String(decoding: data, as: UTF8.self)) : [], areNotes ? Lent.read(data) : nil)
                     }.value
-                    if clippings.isEmpty { try await signedIn.add(data, named: file.lastPathComponent) } else { keep(clippings) }
+                    if let lent { borrow(lent) } else if areNotes { throw ServerError.status(422) } else if clippings.isEmpty { try await signedIn.add(data, named: file.lastPathComponent) } else { keep(clippings) }
                     // Another app's copy, made for us.
                     if file.path.contains("/Inbox/") { try? FileManager.default.removeItem(at: file) }
                 } catch {
@@ -536,6 +663,8 @@ final class Library {
             removeFile(of: book)
             saved?.books.removeAll { $0.id == book.id }
             saved?.lines?[book.id] = nil
+            saved?.closings?[book.id] = nil
+            saved?.lent?[book.id] = nil
             saved?.bookmarks[book.id] = nil
             saved?.places[book.id] = nil
             saved?.unsent.remove(book.id)
@@ -552,6 +681,9 @@ final class Library {
         guard words.count > 2, let found = try? await signedIn.search(words) else { return [] }
         return found.filter { book($0.id) != nil }
     }
+
+    /// The books that have exactly these words in a row. Nil when the server can't be asked.
+    func booksSaying(_ phrase: String) async -> [FoundBook]? { try? await signedIn.search("\"\(phrase)\"").filter { book($0.id) != nil } }
 
     /// Tells the server what is written in a book it can't open itself, once, so words can be found in it from the shelf.
     func tellText(of book: Book, _ texts: () async -> [BookText]?) async {
@@ -606,6 +738,9 @@ final class Library {
             }
         }
     }
+
+    /// Only Bogreol does it, and Bogreol is also what keeps the time that is read.
+    var canLookUp: Bool { keepsReading }
 
     private var signedIn: Server {
         get throws {

@@ -13,6 +13,9 @@ nonisolated enum Topic: Hashable, Identifiable, Sendable {
         }
     }
 
+    /// Authors stand by their last names.
+    var sortName: String { if case .author(let name) = self { Book.lastFirst(name) } else { name } }
+
     func has(_ book: Book) -> Bool {
         switch self {
         case .genre(let name): book.genres.contains(name)
@@ -72,7 +75,7 @@ struct ExploreView: View {
             used.insert(book.id)
             return Found(topic: topic, book: book, count: books.count)
         }
-        return found.sorted { ($1.count, $0.topic.name) < ($0.count, $1.topic.name) }
+        return found.sorted { ($1.count, $0.topic.sortName) < ($0.count, $1.topic.sortName) }
     }
 
     @ViewBuilder private func part<Content: View>(_ name: LocalizedStringResource, _ all: [Found], few: Int, @ViewBuilder _ content: ([Found]) -> Content) -> some View {

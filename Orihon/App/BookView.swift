@@ -14,6 +14,8 @@ struct BookView: View {
     @State private var isRemoving = false
     @State private var isDeleting = false
     @State private var isEditing = false
+    @State private var isLending = false
+    @State private var time: ReadTime?
     @State private var problem: LocalizedStringResource?
     @State private var opened: Underline?
     /// How far the page is pulled down past its top.
@@ -29,7 +31,7 @@ struct BookView: View {
         .toolbar { ToolbarItem(placement: .topBarTrailing) { menu } }
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $opened) { line in
-            NoteSheet(book: book, line: line) {
+            NoteSheet(book: book, line: line, read: read) {
                 opened = nil
                 library.removeLines([line.id], in: book)
             }
@@ -44,6 +46,8 @@ struct BookView: View {
         } message: { Text("It is deleted from the server and every device. This can’t be undone.") }
         .alert("The book wasn’t deleted", isPresented: Binding { problem != nil } set: { if !$0 { problem = nil } }) { Button("OK") {} } message: { if let problem { Text(problem) } }
         .sheet(isPresented: $isEditing) { EditBookView(book: book) }
+        .sheet(isPresented: $isLending) { LendView(book: book) }
+        .task(id: "\(book.id) \(library.place(in: book)?.isFinished == true)") { time = await library.lastTime(with: book) }
     }
 
     /// Where the title begins on a cover that fills the width, so the button below it can be seen too. Nil when the cover is shown
@@ -78,6 +82,7 @@ struct BookView: View {
                     }
                 }
                 facts
+                closing
                 row("More in the series", library.series(of: book), book.inSeries.map { .series($0.name) })
                 row(book.authors.count > 1 ? "More by the authors" : "More by \(book.author)", library.others(by: book), book.authors.count == 1 ? .author(book.authors[0]) : nil)
                 let lines = library.lines(in: book)
@@ -138,8 +143,20 @@ struct BookView: View {
         }
     }
 
+    /// What was written when the book was over, now and the times before.
+    @ViewBuilder private var closing: some View {
+        let all = library.closings(in: book)
+        if !all.isEmpty || library.place(in: book)?.isFinished == true, book.page == nil, !book.isPaper {
+            VStack(alignment: .leading, spacing: 14) {
+                ForEach(all.indices.dropLast(), id: \.self) { Text(verbatim: all[$0].text).font(.book(18)).lineSpacing(4).foregroundStyle(Color.quiet) }
+                ClosingLine(book: book, atEnd: false)
+            }
+        }
+    }
+
     private var facts: some View {
         VStack(spacing: 14) {
+            fact("Read", time?.finishedAt == nil ? nil : time?.told)
             fact("Pages", library.pages(in: book).map { $0.formatted(.number.locale(.app)) })
             fact("Time left", library.place(in: book).flatMap { $0.isStarted && !$0.isFinished ? Pace(book: book.id).left(from: $0.fraction) : nil }.map(Pace.text))
             fact("Series", book.series)
@@ -176,7 +193,10 @@ struct BookView: View {
                 if hasWindows, isBeside, book.isReadable { Button("Open in a new window", systemImage: "macwindow.badge.plus") { openWindow(value: book.id) } }
             }
             let lines = library.lines(in: book)
-            if !lines.isEmpty { ShareLink("Share notes", item: notesText(of: book, lines), subject: Text(book.title)) }
+            if !lines.isEmpty { ShareLink("Share notes", item: notesText(of: book, lines, library.closings(in: book)), subject: Text(book.title)) }
+            // Lines in a pdf are at letters on a page, which only its reader knows how to draw.
+            if !book.isPdf, !book.isPaper, !Lent.worthLending(lines).isEmpty { Button("Lend your notes", systemImage: "person.line.dotted.person") { isLending = true } }
+            ForEach(library.lent(in: book)) { lent in Button("Give back \(lent.from)’s notes", systemImage: "arrow.uturn.backward") { library.giveBack(lent, in: book) } }
             if let page = book.page.flatMap(URL.init) { Link(destination: page) { Label("Open on the web", systemImage: "safari") } }
             if library.onPhone.contains(book.id) {
                 Button("Remove from this phone", systemImage: "iphone.slash") { library.removeFile(of: book) }

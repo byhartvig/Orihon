@@ -10,12 +10,15 @@ struct EndView: View {
     @State private var height: CGFloat = 320
     @State private var isDeleting = false
     @State private var problem: LocalizedStringResource?
+    @State private var time: ReadTime?
 
     var body: some View {
         ScrollView {
             VStack(spacing: 8) {
                 Text("The end").font(.book(32, .title)).accessibilityAddTraits(.isHeader)
                 Text(book.title).font(.app(16)).foregroundStyle(Color.ink.opacity(0.75)).multilineTextAlignment(.center)
+                if let told = time?.told { Text(told).font(.app(14, .subheadline)).foregroundStyle(Color.quiet).monospacedDigit().multilineTextAlignment(.center).transition(.opacity) }
+                if book.page == nil { ClosingLine(book: book, atEnd: true).multilineTextAlignment(.center).padding(.top, 14) }
                 if let next {
                     HStack(spacing: 18) {
                         Cover(book: next).frame(width: 76)
@@ -41,6 +44,11 @@ struct EndView: View {
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         }
         .scrollBounceBehavior(.basedOnSize)
+        .scrollDismissesKeyboard(.interactively)
+        .task {
+            let found = await library.lastTime(with: book)
+            withAnimation(.easeOut(duration: 0.25)) { time = found }
+        }
         .background {
             if book.hasCover {
                 VStack(spacing: 0) {
@@ -64,5 +72,17 @@ struct EndView: View {
             guard problem == nil else { return }
             if let next { read(next) } else { close() }
         }
+    }
+}
+
+/// What the reader wants to remember the book by, written on its last page as one does in books on paper.
+struct ClosingLine: View {
+    @Environment(Library.self) private var library
+    let book: Book
+    let atEnd: Bool
+
+    var body: some View {
+        TextField("A line of your own", text: Binding { library.closing(in: book, atEnd: atEnd)?.text ?? "" } set: { library.setClosing($0, in: book, atEnd: atEnd) }, axis: .vertical)
+            .font(.book(18)).lineSpacing(4).lineLimit(1...5)
     }
 }

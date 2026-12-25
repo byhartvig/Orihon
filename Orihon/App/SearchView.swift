@@ -15,6 +15,9 @@ struct SearchView: View {
     /// The words that are looked at, and the book that is opened once they are put away.
     @State private var peek: Peek?
     @State private var goesOn: Book?
+    /// The camera looks for a page on paper, and what it found.
+    @State private var isPointing = false
+    @State private var pointed: Peek?
 
     private var wanted: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var books: [Book] {
@@ -42,6 +45,9 @@ struct SearchView: View {
         // Always there. By itself an iPhone Duo hides the field until the search has begun.
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search your books")
         .navigationBarTitleDisplayMode(.inline)
+        // Only Bogreol looks in the text of the books.
+        .toolbar { if library.keepsReading { ToolbarItem(placement: .topBarTrailing) { Button("Find a page on paper", systemImage: "text.viewfinder") { isPointing = true } } } }
+        .fullScreenCover(isPresented: $isPointing, onDismiss: { (peek, pointed) = (pointed, nil) }) { FindPageView { pointed = $0 } }
         .task(id: wanted) {
             guard wanted.count > 2 else { return inside = ("", []) }
             // Back from a book, the same words are still there.
@@ -58,9 +64,7 @@ struct SearchView: View {
             read(book)
         }) { shown in
             PeekView(peek: shown) { place in
-                var place = place
-                place.updatedAt = Date.now.timeIntervalSince1970 * 1000
-                library.save(place, in: shown.book)
+                library.goOn(from: place, in: shown.book)
                 (goesOn, peek) = (shown.book, nil)
             }
             .navigationTransition(.zoom(sourceID: shown.id, in: covers))
@@ -85,7 +89,17 @@ struct SearchView: View {
                                 }
                                 .buttonStyle(.plain).matchedTransitionSource(id: words.id, in: covers)
                             }
-                            if found.more > 0 { Text("\(found.more) more in this book").font(.app(14, .subheadline)).foregroundStyle(Color.quiet) }
+                            if found.more > 0, let first = found.places.first {
+                                let every = Peek(book: book, every: inside.words, first: first)
+                                Button { peek = every } label: {
+                                    HStack(spacing: 5) {
+                                        Text("\(found.more) more in this book")
+                                        Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).accessibilityHidden(true)
+                                    }
+                                    .font(.app(14, .subheadline)).foregroundStyle(Color.quiet).frame(minHeight: 32).contentShape(.rect)
+                                }
+                                .buttonStyle(.plain).disabled(!book.isReadable).matchedTransitionSource(id: every.id, in: covers)
+                            }
                         }
                     }
                 }

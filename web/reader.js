@@ -7,7 +7,7 @@ import { atLastSpread, openSpreads, readComicInfo } from "./comics.js";
 import { makeBook } from "./foliate/view.js";
 import { collapse } from "./foliate/epubcfi.js";
 import { Guide, noteBehind, pictureAt, sentencesOf } from "./along.js";
-import { findInBook, metBefore, placeOf, placesOf, showFound, textsOf } from "./find.js";
+import { findInBook, metBefore, placeOf, placesOf, sceneStart, showFound, storyEnd, storyLeft, textsOf } from "./find.js";
 import { isHere, letterAt, redraw, stroke, takeSelection, wordsOf } from "./marks.js";
 import { fitWidth, scalable, styles } from "./styles.js";
 
@@ -207,7 +207,7 @@ function moved({ detail: { reason } }) {
     page: Math.min((pages?.current ?? 0) + 1, pages?.total ?? 1),
     pages: pages?.total ?? 1,
     minutesInChapter: time?.section ?? 0,
-    minutesInBook: time?.total ?? 0,
+    minutesInBook: ending ? storyLeft(time?.total ?? 0, view.lastLocation, ending) : (time?.total ?? 0),
     atEnd: view.isFixedLayout ? atLast() : !!renderer.atEnd,
     // True when only the layout changed, as when the phone is folded: the reader is still at the same place. A chapter just
     // turned to is still finding its layout, and only the last place it tells of is the right one.
@@ -220,6 +220,10 @@ function moved({ detail: { reason } }) {
 
 /** The underlined places, and the one just made, which is drawn as if by hand. */
 let lines = [], fresh = null;
+/** Passages somebody else has underlined, whose notes the reader was lent. */
+let lent = [];
+/** Where the story ends, before the notes and the thanks. */
+let ending = null;
 
 const BLOCKS = "h1, h2, h3, h4, h5, h6, p, li, blockquote, dd, pre";
 
@@ -255,11 +259,18 @@ window.reader = {
   setLines(places) {
     const gone = lines.filter((place) => !places.includes(place)), added = places.filter((place) => !lines.includes(place));
     lines = [...places];
-    for (const value of gone) view.deleteAnnotation({ value });
+    for (const value of gone) if (lent.includes(value)) view.addAnnotation({ value }); else view.deleteAnnotation({ value });
     for (const value of added) view.addAnnotation({ value });
   },
-  /** `frame`: see `frame` below. `look`: see `styles`. */
-  async open({ format, frame, look, location: place, fraction, bookmarks: places, lines: underlined }) {
+  /** Lines in grey, under those that aren't underlined already. */
+  setLent(places) {
+    const wanted = places.filter((place) => !lines.includes(place)), gone = lent.filter((place) => !wanted.includes(place)), added = wanted.filter((place) => !lent.includes(place));
+    lent = wanted;
+    for (const value of gone) if (!lines.includes(value)) view.deleteAnnotation({ value });
+    for (const value of added) view.addAnnotation({ value });
+  },
+  /** `frame`: see `frame` below. `look`: see `styles`. `isLongAgo`: the book opens where the last scene begins. */
+  async open({ format, frame, look, location: place, fraction, bookmarks: places, lines: underlined, isLongAgo }) {
     try {
       bookmarks = places ?? [];
       lines = underlined ?? [];
@@ -288,12 +299,13 @@ window.reader = {
         reader.frame(room);
       });
       view.addEventListener("create-overlay", ({ detail: { index } }) => {
-        for (const value of lines) if (view.resolveNavigation(value)?.index === index) view.addAnnotation({ value });
+        for (const value of [...lines, ...lent]) if (view.resolveNavigation(value)?.index === index) view.addAnnotation({ value });
       });
       view.addEventListener("draw-annotation", ({ detail: { draw, annotation, range } }) => {
         let isFresh = annotation.value === fresh;
         draw(() => {
-          const drawn = stroke(range, getComputedStyle(document.documentElement).colorScheme === "dark" ? "#e5191d" : "#d8080c", isFresh);
+          const isDark = getComputedStyle(document.documentElement).colorScheme === "dark", isOwn = lines.includes(annotation.value);
+          const drawn = stroke(range, isOwn ? (isDark ? "#e5191d" : "#d8080c") : isDark ? "#8e8e93" : "#9a9a9f", isFresh);
           isFresh = false;
           return drawn;
         });
@@ -332,7 +344,18 @@ window.reader = {
         this.frame(frame);
         this.look(look);
       }
+      try {
+        if (!view.isFixedLayout) ending = storyEnd(view);
+      } catch (e) {
+        console.warn("Unknown end", e);
+      }
       await this.resume(place, fraction);
+      // The app keeps the place that was just told of, until the reader is back there.
+      const scene = isLongAgo && place && !view.isFixedLayout ? await sceneStart(view, place).catch(() => null) : null;
+      if (scene && !isHere(view, scene)) {
+        post("resumes");
+        await this.resume(scene, fraction);
+      }
       post("opened", { contents: contents(book.toc), fixed: view.isFixedLayout, language: languageOfBook(book) });
     } catch (e) {
       failed(e);
@@ -481,6 +504,17 @@ window.reader = {
     const target = await placeOf(view, words);
     if (target) await this.show(target);
     else await view.goTo(words.section);
+  },
+  /** A passage the reader has underlined. Answers whether it is in this book: one from a Kindle has only its words. */
+  async showLine({ place, text, at }) {
+    let target = place;
+    if (place.startsWith("words:")) {
+      target = null;
+      for await (const found of placesOf(view, [{ text, at }])) target ??= found.place;
+    }
+    if (!target) return false;
+    await this.show(target);
+    return true;
   },
   turn,
   go: (target) => !target.startsWith("words:") && view.goTo(target),

@@ -97,6 +97,18 @@ def words(epub):
         pages = [name for name in book.namelist() if name.endswith("html") and "nav" not in name and "toc" not in name]
         return re.findall(r"\w+", " ".join(html.unescape(re.sub(r"<[^>]+>", " ", re.sub(r"(?s)<head.*?</head>", "", book.read(page).decode()))) for page in pages).lower())
 
+def saying(phrase):
+    """Where words in a row are in Alice, as Bogreol tells of it. Only letters and numbers count."""
+    wanted, places = re.findall(r"\w+", phrase.lower()), []
+    with zipfile.ZipFile(HERE / "alice.epub") as book:
+        for section in range(12):
+            page = book.read(f"book/chapter-{section + 1}.xhtml").decode()
+            text = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", re.sub(r"(?s)<head.*?</head>", "", page))))
+            for found in re.finditer(r"\W+".join(wanted), text, re.I) if wanted else []:
+                places.append({"section": section, "label": "", "before": text[max(0, found.start() - 60):found.start()], "match": found[0], "after": text[found.end():][:120]})
+    return {"books": [{"id": "alice", "more": max(0, len(places) - 4), "places": places[:4]}] if places else [], "left": 0}
+
+
 def rightness(scanned):
     """From 0 to 1: the scanned pages against the same chapter of the real book."""
     book, read = words((HERE / "alice.epub").read_bytes()), words(scanned)
@@ -180,6 +192,10 @@ class Handler(BaseHTTPRequestHandler):
             collections.clear()
             collections.update(copy.deepcopy(START[2]))
             return self.answer({})
+        # Alice was put down three weeks ago, where a chapter begins.
+        if path == "/test/longago":
+            progress["alice"] |= {"ebookLocation": "epubcfi(/6/12!/4/2[chapter-6])", "ebookProgress": 0.41, "lastUpdate": NOW - 21 * DAY}
+            return self.answer({})
         # A comic, a book with a map and one with sound, which only their own test has on the shelf.
         if path == "/test/comic":
             BOOKS.append({**BOOKS[0], "id": "rabbit", "title": "The Rabbit and the Moon", "author": "Nobody"})
@@ -230,6 +246,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.answer(year(int(asked) if asked else None))
             sittings.update({s["id"]: s for s in body["sittings"]})
             return self.answer(b"OK", kind="text/plain")
+        # The times a book was read.
+        if parts[:3] == ["api", "bogreol", "reading"]:
+            return self.answer({"times": [{"beganAt": NOW - 16 * DAY, "finishedAt": NOW if progress.get(parts[3], {}).get("isFinished") else None, "days": 9, "seconds": 18_720}]})
         if parts[:2] == ["api", "collections"]:
             if len(parts) == 2 and self.command == "GET":
                 return self.answer({"collections": [collection(id) for id in collections]})
@@ -272,6 +291,10 @@ class Handler(BaseHTTPRequestHandler):
             if places:
                 return self.answer({"books": [{"id": "walden", "more": 0, "places": places}], "left": 0})
         if path == "/api/bogreol/search":
+            words = dict(parse_qsl(urlsplit(self.path).query)).get("q", "")
+            if words.startswith('"'):
+                print("   looked for:", words, file=sys.stderr, flush=True)
+                return self.answer(saying(words))
             return self.answer(FOUND if "rabbit" in self.path.lower() else {"books": [], "left": 0})
         if path.startswith("/api/items/") and self.command == "PATCH":
             book, new = next(b for b in BOOKS if b["id"] == parts[2]), body["metadata"]

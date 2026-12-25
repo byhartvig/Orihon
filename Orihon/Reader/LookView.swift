@@ -81,6 +81,8 @@ struct LookForm: View {
     @Binding var tempo: Int
     /// Nil on phones where the book has the whole screen already.
     let focus: Binding<Bool>?
+    /// Whether the page stays as it is when the phone is turned, as in bed. Nil on an iPhone Duo, whose screens have each their own way up.
+    let isHeld: Binding<Bool>?
     let done: () -> Void
     @State private var isAddingTypeface = false
     @State private var isNoTypeface = false
@@ -119,6 +121,9 @@ struct LookForm: View {
                 } footer: { Text("The pages turn by themselves, as fast as you read.") }
                 if let focus {
                     Section { Toggle("Focus", isOn: focus) } footer: { Text("The book fills the whole screen while you read.") }
+                }
+                if let isHeld {
+                    Section { Toggle("Lock rotation", isOn: isHeld) } footer: { Text("The page stays as it is when you lie down.") }
                 }
                 Section {
                     Picker("Lines", selection: $look.spacing) {
@@ -215,7 +220,7 @@ private struct PrintedText: UIViewRepresentable {
         for (index, paragraph) in text.enumerated() {
             // A hint of the guide, not the exact line.
             all.append(NSAttributedString(string: (index > 0 ? "\n" : "") + paragraph, attributes: [
-                .font: look.typeface.uiFont(size, isBold: look.isBold), .foregroundColor: UIColor(hex: color).withAlphaComponent(look.guide != .off && index > 0 ? 0.32 : 1), .paragraphStyle: index > 0 ? style : first, .kern: look.isSpaced ? size * 0.05 : 0,
+                .font: look.typeface.uiFont(size, isBold: look.isBold), .foregroundColor: UIColor(hex: color).withAlphaComponent(look.guide != .off && index > 0 ? 0.32 : 1), .paragraphStyle: index > 0 ? style : first, .kern: look.isSpaced ? size * 0.12 : 0,
             ]))
         }
         guard view.text != all else { return }

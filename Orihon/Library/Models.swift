@@ -33,6 +33,14 @@ nonisolated struct Book: Codable, Identifiable, Hashable, Sendable {
     /// The server separates them by commas.
     var authors: [String] { author.components(separatedBy: ", ").filter { !$0.isEmpty } }
 
+    /// By the last name first, as on a shelf in a library.
+    var sortedAuthor: String { authors.map(Self.lastFirst).joined(separator: ", ") }
+    /// The same as the server's `lastFirst`, so the shelf is in the same order on the web.
+    static func lastFirst(_ name: String) -> String {
+        let parts = name.split(separator: " ")
+        return parts.count > 1 ? "\(parts.last!), \(parts.dropLast().joined(separator: " "))" : name
+    }
+
     /// The server writes "Dune #2".
     var inSeries: (name: String, number: String)? {
         guard let series else { return nil }
@@ -82,8 +90,9 @@ nonisolated struct BookDetails: Equatable, Sendable {
 }
 
 /// The lines and notes of a book as text, to keep or send somewhere else. The same as Bogreol's web page makes.
-nonisolated func notesText(of book: Book, _ lines: [Underline]) -> String {
+nonisolated func notesText(of book: Book, _ lines: [Underline], _ closings: [Closing] = []) -> String {
     var chapter = "", text = "# \(book.title)\n\n\(book.author)\n"
+    for closing in closings where !closing.text.isEmpty { text += "\n\(closing.text)\n" }
     for line in lines {
         if !line.chapter.isEmpty, line.chapter != chapter {
             chapter = line.chapter
@@ -110,6 +119,28 @@ nonisolated struct Sitting: Codable, Hashable, Sendable {
     var startedAt: Double
     var seconds: Int
     var pages: Int
+}
+
+/// What the reader wrote when the book was over, one for each time it was read.
+nonisolated struct Closing: Codable, Equatable, Sendable {
+    var text: String
+    /// In milliseconds since 1970.
+    var at: Double
+}
+
+/// One time a book was read, as Bogreol tells of it. The one that goes on now isn't finished.
+nonisolated struct ReadTime: Codable, Equatable, Sendable {
+    var beganAt: Double?
+    var finishedAt: Double?
+    var days: Int
+    var seconds: Int
+
+    /// When and for how long. Nil when too little of it was here to tell of.
+    var told: String? {
+        guard let beganAt, seconds >= 600 else { return nil }
+        let from = Date(timeIntervalSince1970: beganAt / 1000), to = max(from + 1, finishedAt.map { Date(timeIntervalSince1970: $0 / 1000) } ?? .now)
+        return "\((from..<to).formatted(Date.IntervalFormatStyle(date: .long, time: .omitted, locale: .app))) · \(Pace.text(Double(seconds) / 60))"
+    }
 }
 
 /// What was read in a year, as Bogreol adds it up.
@@ -144,6 +175,8 @@ nonisolated struct Place: Codable, Hashable, Sendable {
     var updatedAt: Double
 
     var isStarted: Bool { !isFinished && fraction > 0 }
+    /// After two weeks one has forgotten what was going on.
+    var isLongAgo: Bool { isStarted && updatedAt < (Date.now.timeIntervalSince1970 - 14 * 86400) * 1000 }
 }
 
 /// A page the ribbon was pulled down on. It is known by its first words, since page numbers change with the size of the text.

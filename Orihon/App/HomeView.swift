@@ -34,14 +34,14 @@ struct HomeView: View {
             Tab("Books", systemImage: "books.vertical", value: Part.books) { Shelves(isSearching: false, read: read) }
             // Not every server keeps the time that was read.
             if library.keepsReading { Tab("Reading", systemImage: "calendar", value: Part.reading) { ReadingView(read: read) } }
-            Tab("Notes", systemImage: "text.quote", value: Part.notes) { NotesView() }
+            Tab("Notes", systemImage: "text.quote", value: Part.notes) { NotesView(read: read) }
             Tab(value: Part.search, role: .search) { Shelves(isSearching: true, read: read) }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
         .onChange(of: library.keepsReading) { if !library.keepsReading, part == .reading { part = .books } }
         .fullScreenCover(item: $reading) { book in if book.isPdf { PdfReaderView(book: book) { show(nil, of: $0) } } else { ReaderView(book: book) { show(nil, of: $0) } } }
         .sheet(item: $noted) { noted in
-            NoteSheet(book: noted.book, line: noted.line) {
+            NoteSheet(book: noted.book, line: noted.line, read: read) {
                 self.noted = nil
                 library.removeLines([noted.line.id], in: noted.book)
             }
@@ -55,6 +55,7 @@ struct HomeView: View {
             read(book)
         }
         .task { if let text = Testing.clippings { library.keep(Clipping.read(text)) } }
+        .task(id: library.books.isEmpty) { if let lent = Testing.lent, !library.books.isEmpty { library.borrow(lent) } }
         .onChange(of: library.wanted, initial: true) {
             // The window that has the book already is the one.
             guard let book = library.book(library.wanted), reading?.id == book.id || !library.windows.values.contains(book.id) else { return }

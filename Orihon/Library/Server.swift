@@ -144,6 +144,12 @@ actor Server {
         var folder: Folder { Folder(id: id, name: name, books: books.map(\.id)) }
     }
 
+    /// Each time the book has been read, the latest last.
+    func times(of book: String) async throws -> [ReadTime] {
+        struct Answer: Decodable { var times: [ReadTime] }
+        return try await decode(Answer.self, from: request("api/bogreol/reading/\(book)")).times
+    }
+
     func folders() async throws -> [Folder] {
         struct All: Decodable { var collections: [Kept] }
         return try await decode(All.self, from: request("api/collections")).collections.map(\.folder)

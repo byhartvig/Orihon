@@ -19,7 +19,7 @@ export const styles = (faces, { size, font, bold, spaced, line, align, text, dar
   body, body * { color: inherit !important; background-color: transparent !important; }
   ${font ? `html, body, body *:not(pre, code, pre *, code *) { font-family: ${font} !important; }` : ""}
   ${bold ? `${PARAGRAPHS} { font-weight: 600 !important; }` : ""}
-  ${spaced ? `body, body *:not(pre, code, pre *, code *) { letter-spacing: 0.05em !important; word-spacing: 0.14em !important; }` : ""}
+  ${spaced ? `body, body *:not(pre, code, pre *, code *) { letter-spacing: 0.12em !important; word-spacing: 0.16em !important; }` : ""}
   ${line ? `${PARAGRAPHS} { line-height: ${line} !important; }` : ""}
   ${align ? `${PARAGRAPHS} { text-align: ${align}${align === "start" ? "; hyphens: manual !important; -webkit-hyphens: manual" : "; hyphens: auto !important; -webkit-hyphens: auto"} !important; }` : ""}
   pre { white-space: pre-wrap !important; overflow-wrap: anywhere; }

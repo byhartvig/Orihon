@@ -17,6 +17,7 @@ struct ShelfView: View {
     @State private var sorted = Sorted()
     @State private var isSigningIn = false
     @State private var isLeaving = false
+    @State private var showsPrivacy = false
     @State private var isScanning = false
     @State private var isMakingFolder = false
     @State private var isChoosingFiles = false
@@ -78,11 +79,12 @@ struct ShelfView: View {
             }
         } message: { Text("It becomes a small book. In Safari, use the share button.") }
         .sheet(item: $opened) { opened in
-            NoteSheet(book: opened.book, line: opened.line) {
+            NoteSheet(book: opened.book, line: opened.line, read: read) {
                 self.opened = nil
                 library.removeLines([opened.line.id], in: opened.book)
             }
         }
+        .sheet(isPresented: $showsPrivacy) { PrivacyView() }
         .sheet(isPresented: $isMakingFolder) { FolderForm(folder: nil) }
         .alert("The collection wasn’t changed", isPresented: Binding { library.folderProblem != nil } set: { if !$0 { library.folderProblem = nil } }) {
             Button("OK") {}
@@ -144,6 +146,7 @@ struct ShelfView: View {
             }
             Section(library.address?.host() ?? "") {
                 if library.needsLogin { Button("Sign in again", systemImage: "person.crop.circle.badge.exclamationmark") { isSigningIn = true } }
+                Button("Privacy", systemImage: "hand.raised") { showsPrivacy = true }
                 Button("Sign out", systemImage: "rectangle.portrait.and.arrow.right") { isLeaving = true }
             }
         }
@@ -205,7 +208,11 @@ private final class Sorted {
             // Those in a series first, then the rest.
             func name(_ book: Book) -> String { book.inSeries.map { "0 \($0.name) \($0.number)" } ?? "1 \(book.title)" }
             return found.sorted { name($0).localizedStandardCompare(name($1)) == .orderedAscending }
-        case .author: return found.sorted { "\($0.author) \($0.title)".localizedStandardCompare("\($1.author) \($1.title)") == .orderedAscending }
+        case .author:
+            // Those nobody is known to have written come last.
+            func name(_ book: Book) -> String { book.author.isEmpty ? "1 \(book.title)" : "0 \(book.sortedAuthor) \(book.title)" }
+            let names = Dictionary(found.map { ($0.id, name($0)) }) { $1 }
+            return found.sorted { names[$0.id]!.localizedStandardCompare(names[$1.id]!) == .orderedAscending }
         }
     }
 }

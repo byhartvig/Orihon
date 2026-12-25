@@ -7,7 +7,7 @@ struct AddBooks: ViewModifier {
     @Binding var isChoosing: Bool
 
     /// What Bogreol can read. The system only knows some of them. Texts are made into books there.
-    static let kinds: [UTType] = ["epub", "pdf", "mobi", "azw3", "fb2", "cbz", "txt", "md"].compactMap { UTType(filenameExtension: $0) }
+    static let kinds: [UTType] = ["epub", "pdf", "mobi", "azw3", "fb2", "cbz", "txt", "md"].compactMap { UTType(filenameExtension: $0) } + [.lentNotes]
 
     func body(content: Content) -> some View {
         content
@@ -18,6 +18,11 @@ struct AddBooks: ViewModifier {
                 Button("OK") {}
             } message: {
                 Text(verbatim: library.notAdded.map { "\($0.name): \(String(localized: $0.why))" }.joined(separator: "\n"))
+            }
+            .alert(Text("Notes from \(library.borrowed?.lent.from ?? "")"), isPresented: Binding { library.borrowed != nil } set: { if !$0 { library.borrowed = nil } }, presenting: library.borrowed) { _ in
+                Button("OK") {}
+            } message: { lent, book in
+                if book == nil { Text("“\(lent.title)” isn’t on your shelf. Add the book, and open the file again.") } else if book?.isPdf == true { Text("Your “\(lent.title)” is a pdf, where they can’t be shown.") } else { Text("They are in “\(lent.title)”, in grey.") }
             }
             .alert("Notes from your Kindle", isPresented: Binding { library.fromKindle != nil } set: { if !$0 { library.fromKindle = nil } }, presenting: library.fromKindle) { _ in
                 Button("OK") {}

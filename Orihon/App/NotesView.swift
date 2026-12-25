@@ -3,9 +3,11 @@ import SwiftUI
 /// Everything the reader has underlined, book by book. Those underlined in last come first.
 struct NotesView: View {
     @Environment(Library.self) private var library
+    let read: (Book) -> Void
     @State private var words = ""
     @State private var opened: Noted?
     @State private var onlyWords = false
+    @State private var isChoosing = false
 
     private struct Noted: Identifiable { let book: Book; let line: Underline; var id: String { "\(book.id) \(line.id)" } }
 
@@ -41,7 +43,17 @@ struct NotesView: View {
             }
             .searchable(text: $words, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search your notes")
             .toolbar {
-                if !all.isEmpty { ToolbarItem(placement: .topBarTrailing) { ShareLink("Share notes", item: all.map { notesText(of: $0.book, $0.lines) }.joined(separator: "\n\n")) } }
+                if !all.isEmpty {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Menu("More", systemImage: "ellipsis") {
+                            ShareLink("Share notes", item: all.map { notesText(of: $0.book, $0.lines, library.closings(in: $0.book)) }.joined(separator: "\n\n"))
+                            Section(library.noteFiles.map { String(localized: "Also files in \($0.name)") } ?? "") {
+                                Button(library.noteFiles == nil ? "Keep as files" : "Another folder", systemImage: "folder") { isChoosing = true }
+                                if library.noteFiles != nil { Button("Stop keeping files", systemImage: "xmark") { library.keepNotes(in: nil) } }
+                            }
+                        }
+                    }
+                }
             }
             .toolbar {
                 if hasBoth {
@@ -56,8 +68,10 @@ struct NotesView: View {
             }
             .navigationTitle("Your notes").navigationBarTitleDisplayMode(.inline)
         }
+        .fileImporter(isPresented: $isChoosing, allowedContentTypes: [.folder]) { if case .success(let folder) = $0 { library.keepNotes(in: folder) } }
+        .alert("The folder for your notes is gone", isPresented: Bindable(library).isFolderGone) { Button("OK") {} } message: { Text("Your notes are still in Orihon. Choose another folder to go on.") }
         .sheet(item: $opened) { noted in
-            NoteSheet(book: noted.book, line: noted.line) {
+            NoteSheet(book: noted.book, line: noted.line, read: read) {
                 opened = nil
                 library.removeLines([noted.line.id], in: noted.book)
             }

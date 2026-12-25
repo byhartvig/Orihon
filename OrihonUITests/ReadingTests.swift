@@ -416,6 +416,91 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         _ = try await URLSession.shared.upload(for: request, from: Data("AUDIT \(name)\n\(said.joined(separator: "\n"))".utf8))
     }
 
+    /// From a note to its page, back to a book after three weeks, somebody else's notes, and a page on paper found on the shelf.
+    @MainActor func testPlaces() async throws {
+        app.launchEnvironment["ORIHON_CLIPPINGS"] = "Alice's Adventures in Wonderland (Carroll, Lewis)\r\n- Your Highlight on page 71 | Location 1060 | Added on Monday, 6 March 2023 10:11:12\r\n\r\nWhat do you mean by that?” said the Caterpillar sternly\r\n==========\r\n"
+        defer { (app.launchEnvironment["ORIHON_CLIPPINGS"], app.launchEnvironment["ORIHON_LENT"]) = (nil, nil) }
+        try await launchFresh()
+        _ = try await call("test/longago")
+        try await signIn()
+        let was = try await place("alice")
+        press(app.alerts.buttons["OK"])
+
+        // The note shows its page, and the place in the book stays where it was.
+        tab("Notes")
+        press(app.buttons.matching(NSPredicate(format: "label CONTAINS 'What do you mean'")).firstMatch)
+        XCTAssert(app.buttons["Don’t allow"].waitForExistence(timeout: 10), "It asks before it looks anything up")
+        try await Task.sleep(for: .seconds(1))
+        try await picture("33-spørg")
+        press(app.buttons["Don’t allow"])
+        let shows = app.buttons["Show in the book"].firstMatch
+        press(shows)
+        let read = app.buttons["Read from here"].firstMatch
+        XCTAssert(read.waitForExistence(timeout: 60), "The page of the note is shown")
+        for _ in 0..<60 where !read.isHittable || !read.isEnabled { try await Task.sleep(for: .seconds(1)) }
+        try await picture("33a-notens-side")
+        XCTAssertFalse(app.alerts.firstMatch.exists, "The passage is found by its words")
+        closePeek()
+        try await Task.sleep(for: .seconds(2))
+        let after = try await place("alice")
+        XCTAssertEqual(after, was, "A look at a note doesn't move the place")
+        app.terminate()
+        app.launchEnvironment["ORIHON_CLIPPINGS"] = nil
+
+        // Somebody lends their notes. The book opens where the last scene begins, and they are grey in it.
+        app.launchEnvironment["ORIHON_LENT"] = #"{"id": "eva", "title": "Alice’s Adventures in Wonderland", "author": "Lewis Carroll", "from": "Eva", "lines": [{"text": "This was not an encouraging opening for a conversation.", "note": "This is where I began to laugh", "chapter": "", "fraction": 0.35}]}"#
+        app.launch()
+        XCTAssert(app.alerts.firstMatch.waitForExistence(timeout: 15), "It is told whose notes they are")
+        try await picture("34-lånte-noter")
+        press(app.alerts.buttons["OK"])
+        try await goOn()
+        let book = app.webViews.firstMatch, skip = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Skip to page'")).firstMatch
+        XCTAssert(skip.waitForExistence(timeout: 60), "The last scene is read again")
+        try await Task.sleep(for: .seconds(5))
+        try await picture("34a-velkommen-tilbage")
+        let line = book.staticTexts.matching(NSPredicate(format: "label CONTAINS 'encouraging opening'")).firstMatch
+        XCTAssert(line.waitForExistence(timeout: 20), "The scene begins the chapter before")
+        line.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 10)).tap()
+        let laugh = app.staticTexts["This is where I began to laugh"].firstMatch
+        XCTAssert(laugh.waitForExistence(timeout: 10), "What they wrote is shown")
+        try await Task.sleep(for: .seconds(1))
+        try await picture("34b-lånt-note")
+        for _ in 0..<3 where laugh.exists {
+            let from = laugh.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 420)), withVelocity: .fast, thenHoldForDuration: 0)
+            try await Task.sleep(for: .seconds(2))
+        }
+        app.swipeLeft()
+        try await Task.sleep(for: .seconds(3))
+        let meanwhile = try await place("alice")
+        XCTAssertEqual(meanwhile, was, "The place is kept while the scene is read again")
+        press(skip)
+        XCTAssert(skip.waitForNonExistence(timeout: 10))
+        try await Task.sleep(for: .seconds(3))
+        try await picture("34c-sprunget-over")
+        app.swipeLeft()
+        let next = try await newPlace("alice", not: was)
+        XCTAssertNotEqual(next, was, "From there it is read as always")
+        try await controls("Close the book")
+        press(app.buttons["Close the book"])
+        try await Task.sleep(for: .seconds(2))
+
+        // A page on paper under the camera.
+        tab("Search")
+        press(app.buttons["Find a page on paper"])
+        XCTAssert(app.descendants(matching: .any).matching(NSPredicate(format: "label IN {'Hold the phone over a page', 'Looking in your books'}")).firstMatch.waitForExistence(timeout: 20))
+        try await picture("35-peg-på-siden")
+        XCTAssert(read.waitForExistence(timeout: 90), "The page is found on the shelf")
+        for _ in 0..<60 where !read.isHittable || !read.isEnabled { try await Task.sleep(for: .seconds(1)) }
+        try await picture("35a-side-fundet")
+        if canFold {
+            try await pose(.open)
+            try await picture("35b-side-fundet-åben")
+            try await pose(.closed)
+        }
+        closePeek()
+    }
+
     /// What was added to the shelf and the reader later: words in all the books, a pdf, corrections, reading aloud and one line at a time.
     @MainActor func testMore() async throws {
         try await launchFresh()
@@ -561,6 +646,17 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         XCTAssertEqual(after, before, "A look at the words doesn't move the place")
         closePeek()
         try await Task.sleep(for: .seconds(2))
+        // All the places in the book, to choose from.
+        press(app.buttons.matching(NSPredicate(format: "label BEGINSWITH '13 more'")).firstMatch)
+        let every = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'rabbit-hole' AND label CONTAINS[c] 'hedge'")).firstMatch
+        XCTAssert(every.waitForExistence(timeout: 60), "Every place is in the list")
+        try await Task.sleep(for: .seconds(1))
+        try await picture("23e-alle-steder")
+        press(every)
+        for _ in 0..<60 where !goOn.isHittable || !goOn.isEnabled { try await Task.sleep(for: .seconds(1)) }
+        try await picture("23f-valgt-sted")
+        closePeek()
+        try await Task.sleep(for: .seconds(2))
         press(found)
         for _ in 0..<60 where !goOn.exists || !goOn.isHittable || !goOn.isEnabled { try await Task.sleep(for: .seconds(1)) }
         press(goOn)
@@ -600,7 +696,14 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         }
         XCTAssert(end.exists, "There is an end after the last page")
         try await Task.sleep(for: .seconds(1))
+        XCTAssert(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '5h 12m'")).firstMatch.waitForExistence(timeout: 10), "The last page tells of the time with the book")
         try await picture("25-slut")
+        let own = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == 'A line of your own'")).firstMatch
+        for _ in 0..<3 where !own.isHittable { app.swipeUp() }
+        press(own)
+        own.typeText("Curiouser to the very end")
+        try await Task.sleep(for: .seconds(1))
+        try await picture("25a-egen-linje")
     }
 
     @MainActor func testReading() async throws {
@@ -729,6 +832,10 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         try await Task.sleep(for: .seconds(2))
         try await picture("10d-streg")
         from.withOffset(CGVector(dx: 60, dy: 30)).tap()
+        // Nothing is sent before the reader has said yes.
+        XCTAssert(app.buttons["Allow"].waitForExistence(timeout: 10), "It asks before it looks anything up")
+        try await picture("10i-spørg-først")
+        press(app.buttons["Allow"])
         let answer = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'handwritten'")).firstMatch
         XCTAssert(answer.waitForExistence(timeout: 10), "The passage is looked up")
         try await picture("10e-opslag")

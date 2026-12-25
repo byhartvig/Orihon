@@ -43,7 +43,17 @@ final class ReaderPage: NSObject {
 
     /// Where the words searched for are. It fills up while the search goes through the book.
     struct Found: Equatable {
-        struct Place: Identifiable, Equatable { let id: Int; let target: String; let text: AttributedString }
+        struct Place: Identifiable, Equatable {
+            let id: Int
+            let target: String
+            let text: AttributedString
+
+            init(id: Int, target: String, before: String, match: String, after: String) {
+                var strong = AttributedString(match)
+                strong.swiftUI.font = .book(16).bold()
+                (self.id, self.target, text) = (id, target, AttributedString(before) + strong + AttributedString(after))
+            }
+        }
         struct Chapter: Identifiable, Equatable { let id: Int; let label: String; var places: [Place] }
         var words = ""
         var chapters: [Chapter] = []
@@ -69,6 +79,10 @@ final class ReaderPage: NSObject {
     private(set) var leaf: Leaf?
     /// What the book itself says it is in.
     private(set) var language = ""
+    /// The place one had come to, while the last scene before it is read again.
+    private(set) var resumes: Position?
+    /// The last scene is behind, or passed over.
+    func isBack() { resumes = nil }
 
     @ObservationIgnored var onMove: (Position) -> Void = { _ in }
     @ObservationIgnored var onMiddle: () -> Void = {}
@@ -105,6 +119,8 @@ final class ReaderPage: NSObject {
     @ObservationIgnored private var start: Place?
     @ObservationIgnored private var bookmarks: [String] = []
     @ObservationIgnored private var lines: [String] = []
+    @ObservationIgnored private var lent: [String] = []
+    @ObservationIgnored private var isLongAgo = false
     @ObservationIgnored private var isReady = false
     @ObservationIgnored private var translating: AsyncStream<Untranslated>.Continuation?
 
@@ -156,8 +172,10 @@ final class ReaderPage: NSObject {
 
     // MARK: What the app asks for
 
-    func open(at place: Place?, bookmarks: [String], lines: [String], frame: PageFrame, look: PageLook, scheme: ColorScheme) {
+    /// `isLongAgo`: the book is opened where the last scene before the place begins, so one remembers what was going on.
+    func open(at place: Place?, isLongAgo: Bool = false, bookmarks: [String], lines: [String], frame: PageFrame, look: PageLook, scheme: ColorScheme) {
         guard start == nil else { return }
+        self.isLongAgo = isLongAgo
         start = place ?? Place(place: nil, fraction: 0, isFinished: false, updatedAt: 0)
         self.frame = frame
         self.bookmarks = bookmarks
@@ -201,8 +219,15 @@ final class ReaderPage: NSObject {
         if isOpen { run("reader.setLines(value)", lines) }
     }
 
+    /// Passages somebody else has underlined.
+    func setLent(_ lines: [String]) {
+        lent = lines
+        if isOpen { run("reader.setLent(value)", lines) }
+    }
+
     /// Looks for passages that only have their words.
-    func settle(_ lines: [Underline]) { if isOpen, !lines.isEmpty { run("reader.settle(value)", lines.map { ["id": $0.id, "text": $0.text, "at": $0.counted] as [String: Any] }) } }
+    func settle(_ lines: [Underline]) { if isOpen, !lines.isEmpty { run("reader.settle(value)", lines.map(Self.values)) } }
+    private static func values(of line: Underline) -> [String: Any] { ["id": line.id, "place": line.place, "text": line.text, "at": line.counted] }
 
     func wake() {
         Testing.note("wake, open: \(isOpen)")
@@ -279,11 +304,25 @@ final class ReaderPage: NSObject {
     /// Goes to a place that was found, and marks the words for a moment.
     func show(_ target: String) { run("reader.show(value)", target) }
 
+    /// Comes back when the page is there.
+    func arrive(at target: String) async {
+        await withCheckedContinuation { done in
+            webView.callAsyncJavaScript("await reader.show(value)", arguments: ["value": target], in: nil, in: .page) { _ in done.resume() }
+        }
+    }
+
     /// The same with words that were searched for in all the books. Comes back when their page is there.
     func show(_ found: FoundBook.Place) async {
         let words: [String: Any] = ["section": found.section, "before": found.before, "match": found.match, "after": found.after]
         await withCheckedContinuation { done in
             webView.callAsyncJavaScript("await reader.showWords(value)", arguments: ["value": words], in: nil, in: .page) { _ in done.resume() }
+        }
+    }
+
+    /// The same with a passage that is underlined. False when it isn't in this book.
+    func show(_ line: Underline) async -> Bool {
+        await withCheckedContinuation { answer in
+            webView.callAsyncJavaScript("return await reader.showLine(value)", arguments: ["value": Self.values(of: line)], in: nil, in: .page) { answer.resume(returning: (try? $0.get()) as? Bool ?? false) }
         }
     }
 
@@ -373,7 +412,10 @@ final class ReaderPage: NSObject {
             guard let start, let frame else { return }
             isReady = true
             problem = nil
-            run("reader.open(value)", ["format": book.pathExtension, "frame": Self.values(of: frame), "look": look, "location": start.place ?? "", "fraction": start.fraction, "bookmarks": bookmarks, "lines": lines])
+            run("reader.open(value)", ["format": book.pathExtension, "frame": Self.values(of: frame), "look": look, "location": start.place ?? "", "fraction": start.fraction, "bookmarks": bookmarks, "lines": lines, "isLongAgo": isLongAgo])
+            isLongAgo = false
+        // Told while the book is still hidden, at the place it was left at.
+        case "resumes": resumes = position
         case "opened":
             struct Opened: Decodable { var contents: [Chapter]; var fixed: Bool; var language: String }
             guard let opened = value(Opened.self) else { return }
@@ -384,6 +426,7 @@ final class ReaderPage: NSObject {
             webView.scrollView.isScrollEnabled = isFixed
             webView.scrollView.bounces = false
             isOpen = true
+            if !lent.isEmpty { setLent(lent) }
         case "moved":
             guard let position = value(Position.self) else { return }
             self.position = position
@@ -413,10 +456,8 @@ final class ReaderPage: NSObject {
             var all = found
             for place in batch.places {
                 if all.chapters.last?.label != place.label { all.chapters.append(.init(id: all.chapters.count, label: place.label, places: [])) }
-                var match = AttributedString(place.match)
-                match.swiftUI.font = .book(16).bold()
                 let last = all.chapters.count - 1
-                all.chapters[last].places.append(.init(id: last * 1000 + all.chapters[last].places.count, target: place.target, text: AttributedString(place.before) + match + AttributedString(place.after)))
+                all.chapters[last].places.append(.init(id: last * 1000 + all.chapters[last].places.count, target: place.target, before: place.before, match: place.match, after: place.after))
             }
             all.isDone = batch.done
             found = all

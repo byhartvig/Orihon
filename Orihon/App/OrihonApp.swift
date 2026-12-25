@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct OrihonApp: App {
+    @UIApplicationDelegateAdaptor private var turned: Turned
     @State private var library = Library.shared
     @Environment(\.scenePhase) private var phase
 

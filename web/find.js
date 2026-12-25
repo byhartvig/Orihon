@@ -220,6 +220,93 @@ function lettersIn(doc, from, to, passage) {
   return null;
 }
 
+const TITLES = "h1, h2, h3, h4, h5, h6";
+/** How many letters are read again at least, how far back a scene is looked for, and how much it is when there is none. */
+const LEAST = 400, FARTHEST = 9000, USUAL = 2500;
+
+/**
+ * Where the scene before a place begins, for one who has been away from the book for long, or null. A new scene begins after a line,
+ * three stars or an empty paragraph, and at a heading. Where the book has none of these, it is a page or two back.
+ */
+export async function sceneStart(view, place) {
+  const { sections } = view.book;
+  let { index, anchor } = view.resolveNavigation(place) ?? {};
+  if (!(index >= 0) || !sections[index].createDocument) return null;
+  let doc = await sections[index].createDocument(), here = anchor(doc), found = lastScene(doc, here);
+  // Just begun on a chapter, it is the end of the one before that is forgotten.
+  if (found.length < LEAST) {
+    const before = sections.findLastIndex((s, i) => i < index && s.linear !== "no" && s.createDocument);
+    if (before < 0) return null;
+    const last = await sections[before].createDocument(), end = lastScene(last, null);
+    // A title page is nothing to go back to.
+    if (end.length >= LEAST) [index, doc, found] = [before, last, end];
+  }
+  if (!found.block) return null;
+  const range = doc.createRange(), first = doc.createTreeWalker(found.block, NodeFilter.SHOW_TEXT, (node) => (/\S/.test(node.data) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP)).nextNode();
+  if (!first) return null;
+  range.setStart(first, first.data.search(/\S/));
+  range.collapse(true);
+  return view.getCFI(index, range);
+}
+
+/** The paragraph the last scene before `here` begins with, and how many letters there are from it. Without `here` it is the last in the chapter. */
+function lastScene(doc, here) {
+  const point = here && !here.startContainer ? doc.createRange() : here;
+  // A place may be an element rather than a range.
+  if (point !== here) point.setStartBefore(here);
+  const blocks = [...(doc.body?.querySelectorAll(`hr, ${TITLES}, p, li, blockquote, dd, pre, div`) ?? [])].filter((el) => !el.querySelector(`hr, ${TITLES}, p, li, blockquote, dd, pre, div`));
+  const isBefore = (el) => !point || point.comparePoint(el, 0) < 0;
+  const isEmpty = (el) => el.localName !== "hr" && !/\S/.test(el.textContent) && !el.querySelector("img, svg, image, video, audio");
+  // Some books have an empty paragraph after each of the others. There it means nothing.
+  const isAiry = blocks.filter(isEmpty).length > blocks.length / 8;
+  const isBreak = (el) => el.localName === "hr" || isEmpty(el) || (/\S/.test(el.textContent) && !/[\p{L}\p{N}]/u.test(el.textContent));
+  let length = 0, block = null, usual = null;
+  for (const el of blocks.filter(isBefore).reverse()) {
+    if (isEmpty(el) && isAiry) continue;
+    if (isBreak(el)) {
+      if (length >= LEAST) return { block, length };
+      continue;
+    }
+    if (point && el.contains(point.startContainer)) {
+      const own = doc.createRange();
+      own.setStart(el, 0);
+      own.setEnd(point.startContainer, point.startOffset);
+      length += tidy(own.toString()).length;
+    } else length += tidy(el.textContent).length;
+    block = el;
+    if (length >= LEAST && el.matches(TITLES)) return { block, length };
+    if (length >= USUAL) usual ??= { block, length };
+    if (length >= FARTHEST) return usual;
+  }
+  // The chapter is all one scene, and begins here.
+  return { block, length };
+}
+
+const AFTER = /^\W*(acknowledge?ments?|about (the|this) \w+|also (by|available)\b.*|(other )?(books|works|titles) by\b.*|by the same author|(foot|end)?notes|references|(selected )?bibliography|sources|further reading|index|glossary|colophon|(un)?copyright|credits|permissions|imprint|(discussion|reading group) (questions|guide)|(an? )?(excerpt|extract|preview|sample)\b.*|newsletter|noter|(litteratur|kilde|navne|stikords)\w*|om forfatteren|tak(ker)?|kolofon|af samme forfatter|danksagung|anmerkungen|über den autor|über die autorin|impressum|remerciements|du même auteur|agradecimientos)\W*$/iu;
+const AFTER_KINDS = ["backmatter", "acknowledgments", "endnotes", "footnotes", "rearnotes", "bibliography", "index", "glossary", "colophon"];
+
+/** Where the story ends: the first part of the book after it, and how far into the book that is, from 0 to 1. Notes, thanks and the like aren't something one has left to read. */
+export function storyEnd(view) {
+  const { sections, toc, landmarks } = view.book, shares = view.getSectionFractions();
+  const sectionOf = (href) => {
+    try {
+      return view.resolveNavigation(href)?.index ?? -1;
+    } catch {
+      return -1;
+    }
+  };
+  const flat = (items) => (items ?? []).flatMap((i) => [i, ...flat(i.subitems)]);
+  const chapters = flat(toc).filter((i) => i.href && i.label).map((i) => ({ at: sectionOf(i.href), isAfter: AFTER.test(i.label.trim()) })).filter((c) => c.at >= 0);
+  // Only what is at the very end, and has pages of its own.
+  const story = chapters.findLastIndex((c) => !c.isAfter), last = chapters[story]?.at ?? -1, after = chapters.slice(story + 1).map((c) => c.at);
+  if (!after.length) after.push(...flat(landmarks).filter((l) => [l.type].flat().some((t) => AFTER_KINDS.includes(t))).map((l) => sectionOf(l.href)).filter((at) => at > last));
+  const first = Math.min(...after.filter((at) => at > last), sections.length), fraction = shares[first] ?? 1;
+  return fraction > 0.5 ? { section: first, fraction } : { section: sections.length, fraction: 1 };
+}
+
+/** What is left of the story, when `minutes` are left of everything in the book. After it, what is left is all there is. */
+export const storyLeft = (minutes, { section, fraction }, end) => ((section?.current ?? 0) < end.section && fraction < 1 ? Math.max(0, (minutes * (end.fraction - fraction)) / (1 - fraction)) : minutes);
+
 /** Marks the words one went to, and lets the mark fade when the eye has found them. */
 export function showFound(view, target) {
   const content = view.isFixedLayout ? null : view.renderer.getContents()[0], { index, anchor } = view.resolveNavigation(target) ?? {};
