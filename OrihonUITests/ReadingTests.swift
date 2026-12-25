@@ -1049,14 +1049,16 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         title.typeText(" on paper")
         press(app.buttons["Add"])
         let book = app.buttons.matching(NSPredicate(format: "label CONTAINS 'on paper'")).firstMatch
-        XCTAssert(book.waitForExistence(timeout: 20), "The scanned book is on the shelf")
+        // The shelf only makes the covers that are near, and the newest may be below the screen.
+        if !book.waitForExistence(timeout: 10) { try await bringUp(book) }
+        XCTAssert(book.exists, "The scanned book is on the shelf")
         guard book.exists else { return press(app.buttons["Close"]) }
         let right = (try JSONSerialization.jsonObject(with: await call("test/scanned")) as? [String: Double])?["right"] ?? 0
         print("Read as it is printed: \(right)")
         XCTAssertGreaterThan(right, 0.95, "The pages are read as they are printed")
         try await Task.sleep(for: .seconds(2))
         try await picture("16e-på-hylden")
-        press(book)
+        try await pressBook(book)
         try await Task.sleep(for: .seconds(2))
         press(app.buttons.matching(NSPredicate(format: "label IN {'Read', 'Start reading'}")).firstMatch)
         XCTAssert(app.webViews.firstMatch.waitForExistence(timeout: 60), "The scanned book opens")
@@ -1081,7 +1083,10 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
     @MainActor private func tab(_ name: String) {
         let names = name == "Search" ? ["Search", "Søg"] : [name]
         let named = NSPredicate(format: "label IN %@", names), inBar = app.tabBars.buttons.matching(named).firstMatch
-        press(inBar.waitForExistence(timeout: 5) ? inBar : app.buttons.matching(named).firstMatch)
+        let other = app.buttons.matching(named).firstMatch
+        // On a page that was rolled the bar is small, and shows only some of its buttons.
+        for _ in 0..<4 where !inBar.waitForExistence(timeout: 3) && !other.exists { app.swipeDown() }
+        press(inBar.exists ? inBar : other)
     }
 
     /// What the books have in common: a genre, and from a book in it everything by its author.
