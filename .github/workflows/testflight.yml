@@ -4,7 +4,7 @@ on:
   workflow_call:
   push:
     branches: [claude/relaxed-volta-t4k39r]
-    paths: [.github/workflows/testflight.yml, tests/testflight.sh]
+    paths: [.github/workflows/testflight.yml, tests/testflight.sh, tests/apple.py]
 permissions:
   contents: read
 concurrency:

@@ -3,7 +3,7 @@ on:
   push:
     branches: [main, "claude/**"]
     # What only sends the app doesn't change it.
-    paths-ignore: ["**.md", ".github/workflows/**", "tests/testflight.sh"]
+    paths-ignore: ["**.md", ".github/workflows/**", "tests/testflight.sh", "tests/apple.py"]
   workflow_dispatch:
 permissions:
   contents: read

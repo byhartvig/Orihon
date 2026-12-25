@@ -10,6 +10,15 @@ show() { grep -E "error:|\*\* " | sed -E 's/[Tt]eam "[^"]*"/the team/g' | sort -
 (umask 077 && printf '%s\n' "$APP_STORE_KEY" > "$work/key.p8")
 openssl pkey -in "$work/key.p8" -noout 2>/dev/null || { echo "::error::APP_STORE_KEY isn't the whole key. It begins with -----BEGIN PRIVATE KEY----- and ends with -----END PRIVATE KEY-----"; exit 1; }
 
+# Copied on a phone, a value easily gets a space or a line with it.
+clean() { printf '%s' "$1" | tr -d '[:space:]'; }
+APP_STORE_KEY_ID=$(clean "$APP_STORE_KEY_ID") APP_STORE_ISSUER_ID=$(clean "$APP_STORE_ISSUER_ID" | tr A-F a-f) APPLE_TEAM_ID=$(clean "$APPLE_TEAM_ID")
+export APP_STORE_KEY_ID APP_STORE_ISSUER_ID
+team=$(python3 tests/apple.py "$work/key.p8")
+echo "::add-mask::$team"
+[ "$team" = "$APPLE_TEAM_ID" ] || echo "::warning::APPLE_TEAM_ID isn't the team the key belongs to. The key's own team is used"
+APPLE_TEAM_ID=$team
+
 # Apple signs it when it is sent. Signed here, every new Mac would ask Apple for another certificate, and there is a limit to those.
 xcodebuild archive -project Orihon.xcodeproj -scheme Orihon -destination "generic/platform=iOS" -archivePath "$work/Orihon.xcarchive" -derivedDataPath "$work/build" CODE_SIGNING_ALLOWED=NO DEVELOPMENT_TEAM="$APPLE_TEAM_ID" 2>&1 | show
 app="$work/Orihon.xcarchive/Products/Applications/Orihon.app"
