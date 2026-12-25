@@ -200,15 +200,7 @@ private struct PdfPeek: View {
                 let file = Library.file(of: peek.book)
                 var hits = await PdfText.places(of: text, in: file)
                 if hits.isEmpty { hits = await PdfText.places(of: first.match, in: file) }
-                guard !Task.isCancelled else { return }
-                var found = ReaderPage.Found(words: text, isDone: true)
-                for hit in hits {
-                    let label = String(localized: "Page \(hit.place.page)")
-                    if found.chapters.last?.label != label { found.chapters.append(.init(id: found.chapters.count, label: label, places: [])) }
-                    let last = found.chapters.count - 1
-                    found.chapters[last].places.append(.init(id: last * 1000 + found.chapters[last].places.count, target: hit.place.text, before: hit.before, match: hit.match, after: hit.after))
-                }
-                places = found
+                if !Task.isCancelled { places = ReaderPage.Found(text, hits) }
             }
             .onChange(of: chosen) {
                 guard let place = chosen.flatMap({ PdfPlace($0) }) else { return }
@@ -216,6 +208,19 @@ private struct PdfPeek: View {
                 withAnimation(.easeOut(duration: 0.25)) { isReady = true }
             }
             .onDisappear { paper.letGo() }
+    }
+}
+
+extension ReaderPage.Found {
+    /// In a pdf, page by page.
+    init(_ words: String, _ hits: [PdfText.Hit]) {
+        self.init(words: words, isDone: true)
+        for hit in hits {
+            let label = String(localized: "Page \(hit.place.page)")
+            if chapters.last?.label != label { chapters.append(.init(id: chapters.count, label: label, places: [])) }
+            let last = chapters.count - 1
+            chapters[last].places.append(.init(id: last * 1000 + chapters[last].places.count, target: hit.place.text, before: hit.before, match: hit.match, after: hit.after))
+        }
     }
 }
 

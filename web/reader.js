@@ -184,7 +184,18 @@ function settle() {
   }
 }
 
+/** foliate leaves an empty selection where VoiceOver is to go on. Without VoiceOver it is only a cursor nobody sees, which blinks and keeps the phone awake. */
+let isSpoken = false;
+function dropCursor() {
+  if (isSpoken || view.isFixedLayout) return;
+  for (const { doc } of renderer.getContents()) {
+    const selection = doc.getSelection();
+    if (selection?.rangeCount && selection.isCollapsed) selection.removeAllRanges();
+  }
+}
+
 function moved({ detail: { reason } }) {
+  if (reason === "navigation" || reason === "selection") setTimeout(dropCursor);
   if (isSettling) return;
   if (!view.isFixedLayout && !renderer.scrolled) {
     // Touched, but not turned.
@@ -204,8 +215,9 @@ function moved({ detail: { reason } }) {
     chapterId: String(tocItem?.id ?? ""),
     // The first words on the page, to know a bookmark by.
     text: wordsOf(range, 400).slice(0, 140),
-    page: Math.min((pages?.current ?? 0) + 1, pages?.total ?? 1),
-    pages: pages?.total ?? 1,
+    // In a book of pictures each is a page. The others are counted by how much is written in them.
+    page: view.isFixedLayout ? (section?.current ?? 0) + 1 : Math.min((pages?.current ?? 0) + 1, pages?.total ?? 1),
+    pages: (view.isFixedLayout ? section?.total : pages?.total) ?? 1,
     minutesInChapter: time?.section ?? 0,
     minutesInBook: ending ? storyLeft(time?.total ?? 0, view.lastLocation, ending) : (time?.total ?? 0),
     atEnd: view.isFixedLayout ? atLast() : !!renderer.atEnd,
@@ -270,7 +282,8 @@ window.reader = {
     for (const value of added) view.addAnnotation({ value });
   },
   /** `frame`: see `frame` below. `look`: see `styles`. `isLongAgo`: the book opens where the last scene begins. */
-  async open({ format, frame, look, location: place, fraction, bookmarks: places, lines: underlined, isLongAgo }) {
+  async open({ format, frame, look, location: place, fraction, bookmarks: places, lines: underlined, isLongAgo, voiceOver }) {
+    isSpoken = !!voiceOver;
     try {
       bookmarks = places ?? [];
       lines = underlined ?? [];

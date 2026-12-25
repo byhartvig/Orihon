@@ -17,6 +17,10 @@ nonisolated struct Book: Codable, Identifiable, Hashable, Sendable {
     var addedAt: Double
     var updatedAt: Double
     var hasCover: Bool
+    /// Nil from other servers, which don't tell when it was changed.
+    var coverAt: Double?
+    /// Counted by Bogreol, so it is known before the book has been opened.
+    var pages: Int?
     /// What Bogreol has found out. Other servers don't have it.
     var firstPublished: String?
     var originalTitle: String?
@@ -173,6 +177,8 @@ nonisolated struct Place: Codable, Hashable, Sendable {
     var isFinished: Bool
     /// Milliseconds since 1970, as the server counts.
     var updatedAt: Double
+    /// It was finished before, and is being read once more. Without this the server takes the end for a mistake.
+    var again: Bool?
 
     var isStarted: Bool { !isFinished && fraction > 0 }
     /// After two weeks one has forgotten what was going on.
@@ -254,6 +260,9 @@ nonisolated struct Item: Decodable, Sendable {
         }
         var metadata: Metadata
         var coverPath: String?
+        /// Only from Bogreol.
+        var coverAt: Double?
+        var pages: Int?
         var ebookFormat: String?
         var size: Int64?
     }
@@ -273,7 +282,7 @@ nonisolated struct Item: Decodable, Sendable {
         return Book(
             id: id, title: text(m.title) ?? "–", subtitle: text(m.subtitle), author: m.authorName ?? "", series: text(m.seriesName),
             publisher: text(m.publisher), year: text(m.publishedYear), language: text(m.language), about: text(m.description).map(plainText),
-            genres: m.genres ?? [], format: format.lowercased(), size: media.size ?? 0, addedAt: addedAt, updatedAt: updatedAt, hasCover: media.coverPath != nil,
+            genres: m.genres ?? [], format: format.lowercased(), size: media.size ?? 0, addedAt: addedAt, updatedAt: updatedAt, hasCover: media.coverPath != nil, coverAt: media.coverAt, pages: media.pages,
             firstPublished: text(m.firstPublished), originalTitle: text(m.originalTitle), isLookedUp: m.lookedUpAt != nil, page: text(m.page)
         )
     }

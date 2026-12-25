@@ -2,8 +2,6 @@ import SwiftUI
 
 struct BookView: View {
     @Environment(Library.self) private var library
-    @Environment(\.supportsMultipleWindows) private var hasWindows
-    @Environment(\.openWindow) private var openWindow
     @Environment(\.isBeside) private var isBeside
     let book: Book
     let open: (Book.ID) -> Void
@@ -11,17 +9,14 @@ struct BookView: View {
     /// To the other books of the author, or in the series.
     let explore: (Topic) -> Void
     @State private var isWhole = false
-    @State private var isRemoving = false
-    @State private var isDeleting = false
-    @State private var isEditing = false
-    @State private var isLending = false
+    @State private var ask: BookAsk?
     @State private var time: ReadTime?
-    @State private var problem: LocalizedStringResource?
     @State private var opened: Underline?
     /// How far the page is pulled down past its top.
     @State private var pulled: CGFloat = 0
     /// How tall the cover is for its width, once it has come.
     @State private var shape: CGFloat?
+    @Environment(\.undoManager) private var undo
 
     var body: some View {
         GeometryReader { proxy in
@@ -33,20 +28,10 @@ struct BookView: View {
         .sheet(item: $opened) { line in
             NoteSheet(book: book, line: line, read: read) {
                 opened = nil
-                library.removeLines([line.id], in: book)
+                library.removeLines([line.id], in: book, undo: undo)
             }
         }
-        .alert("Remove the book?", isPresented: $isRemoving) {
-            Button("Remove", role: .destructive) { library.removePaperBook(book) }
-            Button("Cancel", role: .cancel) {}
-        } message: { Text("What you have underlined in it is deleted too.") }
-        .alert("Delete “\(book.title)”?", isPresented: $isDeleting) {
-            Button("Delete", role: .destructive) { Task { problem = await library.delete(book) } }
-            Button("Cancel", role: .cancel) {}
-        } message: { Text("It is deleted from the server and every device. This can’t be undone.") }
-        .alert("The book wasn’t deleted", isPresented: Binding { problem != nil } set: { if !$0 { problem = nil } }) { Button("OK") {} } message: { if let problem { Text(problem) } }
-        .sheet(isPresented: $isEditing) { EditBookView(book: book) }
-        .sheet(isPresented: $isLending) { LendView(book: book) }
+        .modifier(BookAsks(ask: $ask))
         .task(id: "\(book.id) \(library.place(in: book)?.isFinished == true)") { time = await library.lastTime(with: book) }
     }
 
@@ -66,19 +51,17 @@ struct BookView: View {
                     if title == nil { Cover(book: book).frame(width: 176).ribbon(isStarted).shadow(color: .black.opacity(0.16), radius: 18, y: 12) }
                     Text(book.title).font(.book(29, .title)).lineLimit(4).minimumScaleFactor(0.7).padding(.top, title != nil ? 0 : isStarted ? 48 : 30)
                     if let subtitle = book.subtitle { Text(subtitle).font(.book(17)).foregroundStyle(quiet).lineLimit(3).padding(.top, 4) }
-                    author.font(.app(16)).foregroundStyle(quiet).buttonStyle(.plain).padding(.top, 6)
-                    if book.isReadable { ReadButton(book: book) { read(book) }.padding(.top, 22) }
-                    if library.downloads[book.id] == .failed {
-                        Text("The book couldn’t be fetched").font(.app(15, .subheadline)).fontWeight(.medium).padding(.top, 12)
-                    } else if let state = library.state(of: book) {
+                    author.font(.app(16)).foregroundStyle(quiet).buttonStyle(.plain).frame(minHeight: 44)
+                    if book.isReadable { ReadButton(book: book) { read(book) }.padding(.top, 10) }
+                    if library.downloads[book.id] != .failed, let state = library.state(of: book) {
                         Text(state).font(.app(15, .subheadline)).foregroundStyle(quiet).monospacedDigit().padding(.top, 12)
                     }
                 }
                 .multilineTextAlignment(.center).frame(maxWidth: .infinity)
                 if let about = book.about {
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 0) {
                         Text(about).font(.book(16)).lineSpacing(4).lineLimit(isWhole ? nil : 7)
-                        if about.count > 330 { Button(isWhole ? "Show less" : "Show all") { withAnimation { isWhole.toggle() } }.fontWeight(.medium) }
+                        if about.count > 330 { Button(isWhole ? "Show less" : "Show all") { withAnimation { isWhole.toggle() } }.fontWeight(.medium).frame(minHeight: 44) }
                     }
                 }
                 facts
@@ -87,7 +70,7 @@ struct BookView: View {
                 row(book.authors.count > 1 ? "More by the authors" : "More by \(book.author)", library.others(by: book), book.authors.count == 1 ? .author(book.authors[0]) : nil)
                 let lines = library.lines(in: book)
                 if !lines.isEmpty { VStack(alignment: .leading, spacing: 26) { ForEach(lines) { line in
-                    Button { opened = line } label: { LineRow(line: line).contentShape(.rect) }.buttonStyle(.plain)
+                    Button { opened = line } label: { LineRow(line: line).contentShape(.rect) }.buttonStyle(.plain).modifier(LineMenu(book: book, line: line))
                 } }.padding(.top, 8) }
             }
             .padding(.horizontal, 28).padding(.top, title ?? 8).padding(.bottom, 32)
@@ -113,7 +96,7 @@ struct BookView: View {
     @ViewBuilder private var author: some View {
         let name = HStack(spacing: 5) {
             Text(book.author)
-            Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).accessibilityHidden(true)
+            Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).accessibilityHidden(true)
         }.contentShape(.rect)
         if book.authors.count == 1 { Button { explore(.author(book.authors[0])) } label: { name } } else if book.authors.isEmpty { Text(book.author) } else {
             Menu { ForEach(book.authors, id: \.self) { one in Button(one) { explore(.author(one)) } } } label: { name }
@@ -122,13 +105,13 @@ struct BookView: View {
 
     @ViewBuilder private func row(_ heading: LocalizedStringKey, _ others: [Book], _ topic: Topic?) -> some View {
         if !others.isEmpty {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 7) {
                 Button { if let topic { explore(topic) } } label: {
                     HStack(spacing: 5) {
                         Text(heading)
-                        if topic != nil { Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.quiet).accessibilityHidden(true) }
+                        if topic != nil { Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Color.quiet).accessibilityHidden(true) }
                     }
-                    .frame(minHeight: 30).contentShape(.rect)
+                    .frame(minHeight: 44).contentShape(.rect)
                 }
                 .buttonStyle(.plain).allowsHitTesting(topic != nil).font(.app(16, .headline)).fontWeight(.semibold).accessibilityAddTraits(.isHeader)
                 ScrollView(.horizontal) {
@@ -182,29 +165,7 @@ struct BookView: View {
     }
 
     private var menu: some View {
-        Menu("More", systemImage: "ellipsis") {
-            if book.isPaper {
-                Button("Remove the book", systemImage: "trash", role: .destructive) { isRemoving = true }
-            } else {
-                let isFinished = library.place(in: book)?.isFinished == true
-                Button(isFinished ? "Mark as unread" : "Mark as finished", systemImage: isFinished ? "book.closed" : "checkmark") { library.setFinished(!isFinished, book) }
-                Button("Edit details", systemImage: "pencil") { isEditing = true }
-                // Two books at once, such as one and its translation.
-                if hasWindows, isBeside, book.isReadable { Button("Open in a new window", systemImage: "macwindow.badge.plus") { openWindow(value: book.id) } }
-            }
-            let lines = library.lines(in: book)
-            if !lines.isEmpty { ShareLink("Share notes", item: notesText(of: book, lines, library.closings(in: book)), subject: Text(book.title)) }
-            // Lines in a pdf are at letters on a page, which only its reader knows how to draw.
-            if !book.isPdf, !book.isPaper, !Lent.worthLending(lines).isEmpty { Button("Lend your notes", systemImage: "person.line.dotted.person") { isLending = true } }
-            ForEach(library.lent(in: book)) { lent in Button("Give back \(lent.from)’s notes", systemImage: "arrow.uturn.backward") { library.giveBack(lent, in: book) } }
-            if let page = book.page.flatMap(URL.init) { Link(destination: page) { Label("Open on the web", systemImage: "safari") } }
-            if library.onPhone.contains(book.id) {
-                Button("Remove from this phone", systemImage: "iphone.slash") { library.removeFile(of: book) }
-            } else if book.isReadable {
-                Button("Keep on this phone", systemImage: "arrow.down.to.line") { Task { await library.fetch(book) } }
-            }
-            if !book.isPaper { Section { Button("Delete", systemImage: "trash", role: .destructive) { isDeleting = true } } }
-        }
+        Menu("More", systemImage: "ellipsis") { BookMenu(library: library, book: book) { ask = $0 } }
     }
 }
 

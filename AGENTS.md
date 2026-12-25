@@ -66,3 +66,11 @@
 - A name's note shows where it was met before (`metBefore`). Never show anything that comes later in the book.
 - When every test has passed on a push, `tests/testflight.sh` sends the app to TestFlight. It needs the secrets `APP_STORE_KEY`, `APP_STORE_KEY_ID`, `APP_STORE_ISSUER_ID` and `APPLE_TEAM_ID` on GitHub, and does nothing without the first. Its log is public: show nothing in it but errors.
 - `ExploreView` is what the search shows until one writes: genres, series and authors, each a `Topic` with a `TopicPage`. A new way to come to one goes through `explore` in `Shelves`. Pages about more than one book are built with `GlowPage`.
+- What one can do with a book is in `BookMenu`, both on its page and when a cover is held down, and what has to be asked about first is in `BookAsks`. iOS draws the menu of a cover outside the page, so it is given the library.
+- How far one has come is written in a small file of its own, `places.json` (`writeLatest`), since a page is turned often and the whole library is long. The rest follows when the app is left.
+- `Library.left` is where a book was when it is read on from somewhere else. The reader takes it, and shows the way back at the foot of the page.
+- `Place.again` tells Bogreol that a finished book is read once more, so the time before still counts.
+- A line that was removed can be brought back by shaking the phone (`removeLines(_:in:undo:)`). Anything that takes notes away for good asks first.
+- Bogreol tells how many pages a book has before it is opened (`Book.pages`). What the reader itself has counted (`setPages`) goes before it.
+- The shelf gets covers of 480 pixels (`small=1`), the page of a book the whole one. `coverAt` is when the cover was changed.
+- What is said beside something is set with `Aside`.

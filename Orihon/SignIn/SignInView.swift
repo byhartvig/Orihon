@@ -19,6 +19,8 @@ struct SignInView: View {
     @State private var from = UnitPoint.center
     /// Set when the login has run out and only the password is needed.
     var again = false
+    /// To another library, when there are notes on the phone.
+    @State private var other: Server.SignedIn?
     var done: () -> Void = {}
 
     var body: some View {
@@ -50,6 +52,7 @@ struct SignInView: View {
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
         }
         .statusBarHidden(isScanning)
+        .modifier(OtherLibrary(login: $other, done: done))
         .onSubmit {
             switch focus {
             case .address: focus = .username
@@ -87,14 +90,25 @@ struct SignInView: View {
     private func form(_ space: Space) -> some View {
         Form {
             Section {
-                field("Server address", text: $address, .address)
-                    .textContentType(.URL).keyboardType(.URL)
-                field("Username", text: $username, .username)
-                    .textContentType(.username)
+                if again {
+                    // The notes on the phone belong to this library.
+                    LabeledContent("Server address", value: library.address?.host() ?? address)
+                    LabeledContent("Username", value: username)
+                } else {
+                    field("Server address", text: $address, .address)
+                        .textContentType(.URL).keyboardType(.URL)
+                    field("Username", text: $username, .username)
+                        .textContentType(.username)
+                }
                 SecureField("Password", text: $password)
                     .textContentType(.password).focused($focus, equals: .password).submitLabel(.go)
             } footer: {
-                if let problem { Text(problem).font(.app(15, .subheadline)).fontWeight(.medium).foregroundStyle(Color.ink).padding(.top, 4).transition(.blurReplace) }
+                Group {
+                    if let problem { Text(problem).font(.app(15, .subheadline)).fontWeight(.medium).foregroundStyle(Color.ink).transition(.blurReplace) } else if !again {
+                        Text("Orihon reads the books on your own Bogreol or Audiobookshelf.").modifier(Aside())
+                    }
+                }
+                .padding(.top, 4)
             }
             .listRowBackground(Color.field)
             Section {
@@ -147,7 +161,9 @@ struct SignInView: View {
         Task {
             defer { isWorking = false }
             do {
-                try await library.signIn(address: url, username: username, password: password)
+                let login = try await Server.signIn(address: url, username: username, password: password)
+                if library.losesNotes(login) { return other = login }
+                await library.enter(login)
                 done()
             } catch ServerError.wrongLogin {
                 problem = "Wrong username or password"
@@ -162,10 +178,30 @@ struct SignInView: View {
     }
 }
 
+/// Asks before the notes on the phone are deleted, which they are when one goes to another library.
+struct OtherLibrary: ViewModifier {
+    @Environment(Library.self) private var library
+    @Binding var login: Server.SignedIn?
+    var done: () -> Void = {}
+
+    func body(content: Content) -> some View {
+        content.alert("Go to another library?", isPresented: Binding { login != nil } set: { if !$0 { login = nil } }, presenting: login) { login in
+            Button("Delete and go on", role: .destructive) {
+                Task {
+                    await library.enter(login)
+                    done()
+                }
+            }
+            Button("Cancel", role: .cancel) { Task { await login.server.signOut() } }
+        } message: { _ in Text("Your notes are only on this phone and are deleted.") }
+    }
+}
+
 /// The iPhone's own camera can read the code too. Then the app asks first, for the link may come from anywhere.
 struct SignInByLink: ViewModifier {
     @Environment(Library.self) private var library
     @State private var link: SignInLink?
+    @State private var other: Server.SignedIn?
     @State private var problem: LocalizedStringResource?
 
     func body(content: Content) -> some View {
@@ -179,12 +215,16 @@ struct SignInByLink: ViewModifier {
                 Button("Sign in") { signIn(link) }
                 Button("Cancel", role: .cancel) {}
             }
+            .modifier(OtherLibrary(login: $other))
             .alert("You aren’t signed in", isPresented: Binding { problem != nil } set: { if !$0 { problem = nil } }) { Button("OK") {} } message: { if let problem { Text(problem) } }
     }
 
     private func signIn(_ link: SignInLink) {
         Task {
-            do { await library.enter(try await Server.signIn(link)) } catch ServerError.wrongLogin { problem = "The code has expired. Make a new one" } catch { problem = "The server can’t be reached" }
+            do {
+                let login = try await Server.signIn(link)
+                if library.losesNotes(login) { other = login } else { await library.enter(login) }
+            } catch ServerError.wrongLogin { problem = "The code has expired. Make a new one" } catch { problem = "The server can’t be reached" }
         }
     }
 }

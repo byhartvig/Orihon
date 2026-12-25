@@ -8,6 +8,7 @@ struct NotesView: View {
     @State private var opened: Noted?
     @State private var onlyWords = false
     @State private var isChoosing = false
+    @Environment(\.undoManager) private var undo
 
     private struct Noted: Identifiable { let book: Book; let line: Underline; var id: String { "\(book.id) \(line.id)" } }
 
@@ -24,9 +25,9 @@ struct NotesView: View {
                 ForEach(shown, id: \.book.id) { book, lines in
                     Section {
                         ForEach(lines) { line in
-                            Button { opened = Noted(book: book, line: line) } label: { LineRow(line: line).contentShape(.rect) }.buttonStyle(.plain)
+                            Button { opened = Noted(book: book, line: line) } label: { LineRow(line: line).contentShape(.rect) }.buttonStyle(.plain).modifier(LineMenu(book: book, line: line))
                         }
-                        .onDelete { library.removeLines($0.map { lines[$0].id }, in: book) }
+                        .onDelete { library.removeLines($0.map { lines[$0].id }, in: book, undo: undo) }
                     } header: {
                         HStack(spacing: 14) {
                             Cover(book: book).frame(width: 32)
@@ -39,7 +40,7 @@ struct NotesView: View {
             }
             .listStyle(.plain).frame(maxWidth: 720).frame(maxWidth: .infinity).background(Color.page)
             .overlay {
-                if all.isEmpty { Text("Nothing underlined yet").foregroundStyle(Color.quiet) } else if shown.isEmpty { ContentUnavailableView.search(text: wanted) }
+                if all.isEmpty { ContentUnavailableView { Label("Nothing underlined yet", systemImage: "text.quote") } description: { Text("Hold a word in a book and draw over the text to underline it") } } else if shown.isEmpty { ContentUnavailableView.search(text: wanted) }
             }
             .searchable(text: $words, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search your notes")
             .toolbar {
@@ -69,11 +70,10 @@ struct NotesView: View {
             .navigationTitle("Your notes").navigationBarTitleDisplayMode(.inline)
         }
         .fileImporter(isPresented: $isChoosing, allowedContentTypes: [.folder]) { if case .success(let folder) = $0 { library.keepNotes(in: folder) } }
-        .alert("The folder for your notes is gone", isPresented: Bindable(library).isFolderGone) { Button("OK") {} } message: { Text("Your notes are still in Orihon. Choose another folder to go on.") }
         .sheet(item: $opened) { noted in
             NoteSheet(book: noted.book, line: noted.line, read: read) {
                 opened = nil
-                library.removeLines([noted.line.id], in: noted.book)
+                library.removeLines([noted.line.id], in: noted.book, undo: undo)
             }
         }
     }

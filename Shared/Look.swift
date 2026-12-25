@@ -63,6 +63,11 @@ struct StrongButton: PrimitiveButtonStyle {
     }
 }
 
+/// What is said below or beside something, in the same small and quiet letters everywhere.
+struct Aside: ViewModifier {
+    func body(content: Content) -> some View { content.font(.app(13, .footnote)).foregroundStyle(Color.quiet) }
+}
+
 /// A cover gives a little under the finger.
 struct CoverButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {

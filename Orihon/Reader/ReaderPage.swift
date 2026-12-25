@@ -412,7 +412,7 @@ final class ReaderPage: NSObject {
             guard let start, let frame else { return }
             isReady = true
             problem = nil
-            run("reader.open(value)", ["format": book.pathExtension, "frame": Self.values(of: frame), "look": look, "location": start.place ?? "", "fraction": start.fraction, "bookmarks": bookmarks, "lines": lines, "isLongAgo": isLongAgo])
+            run("reader.open(value)", ["format": book.pathExtension, "frame": Self.values(of: frame), "look": look, "location": start.place ?? "", "fraction": start.fraction, "bookmarks": bookmarks, "lines": lines, "isLongAgo": isLongAgo, "voiceOver": UIAccessibility.isVoiceOverRunning])
             isLongAgo = false
         // Told while the book is still hidden, at the place it was left at.
         case "resumes": resumes = position
@@ -483,7 +483,8 @@ final class ReaderPage: NSObject {
         case "untranslated": if let words = value(Untranslated.self) { translating?.yield(words) }
         case "picture":
             guard let data = (body["data"] as? String).flatMap({ Data(base64Encoded: $0) }), let kind = (body["kind"] as? String).flatMap({ UTType(mimeType: $0) }), kind.conforms(to: .image) else { return }
-            let name = (body["name"] as? String ?? "").replacing("/", with: "-"), folder = URL.temporaryDirectory.appending(path: "Picture")
+            // The name is the book's own. Without the dots in front it can't lead out of the folder.
+            let name = String((body["name"] as? String ?? "").replacing(/[\/:\p{Cc}]/, with: "-").drop { $0 == "." || $0 == " " }.prefix(80)), folder = URL.temporaryDirectory.appending(path: "Picture")
             // Only the one that is looked at is kept.
             try? FileManager.default.removeItem(at: folder)
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

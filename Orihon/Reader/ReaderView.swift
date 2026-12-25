@@ -6,7 +6,10 @@ struct ReaderView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var phase
     @Environment(\.colorScheme) private var system
+    @Environment(\.undoManager) private var undo
     @AppStorage("look") private var look = PageLook()
+    /// The first book ever opens with its controls out, so one knows that they are there.
+    @AppStorage("hasRead") private var hasRead = false
 
     let book: Book
     /// Words that were found in it, to begin at. Nil when they are shown.
@@ -151,6 +154,11 @@ struct ReaderView: View {
         }
         .onAppear(perform: listen)
         .onChange(of: lent) { page.setLent(lent) }
+        // One that was removed may have been brought back.
+        .onChange(of: placed) {
+            page.setLines(placed)
+            page.setLent(lent)
+        }
         // What has been read is counted now, so the last page can tell of all of it.
         .onChange(of: isAtEnd) { if isAtEnd { clock.stop() } else { clock.go() } }
         // Whatever lay over the page may have had the keys.
@@ -164,6 +172,7 @@ struct ReaderView: View {
         .onChange(of: page.isOpen) {
             page.settle(library.lines(in: book).filter { !$0.isPlaced } + library.lent(in: book).flatMap(\.unplaced))
             page.setLent(lent)
+            if page.isOpen { arrive() }
         }
         .sheet(isPresented: $showsContents) {
             ContentsView(book: book, page: page, bookmarks: library.bookmarks(in: book), lines: library.lines(in: book)) { target, isFound in
@@ -244,7 +253,6 @@ struct ReaderView: View {
     @ToolbarContentBuilder private func buttons(_ space: Space) -> some ToolbarContent {
         if mode == .controls, space.tableFold == nil {
             ToolbarItem(placement: .cancellationAction) { Button("Close the book", systemImage: "xmark", action: close) }
-            if origin != nil { ToolbarItem(placement: .principal) { returnButton } }
             ToolbarItemGroup(placement: .topBarTrailing) {
                 if hasContents { Button("Contents", systemImage: "list.bullet") { showsContents = true } }
                 if !page.isFixed { Button("Appearance", systemImage: "textformat.size", action: showLooks) }
@@ -271,12 +279,13 @@ struct ReaderView: View {
             ReaderWebView(page: page)
                 .opacity(page.isOpen ? 1 : 0)
                 .animation(.easeOut(duration: 0.2), value: page.isOpen)
-            feet(space)
             if let leaf = page.leaf { LeafView(leaf: leaf, print: print, isSpread: isSpread(space)).frame(width: space.size.width, height: space.size.height).allowsHitTesting(false) }
             if mode == .controls, space.tableFold == nil {
                 Color.clear.contentShape(.rect).onTapGesture { show(.reading) }
                     .accessibilityElement().accessibilityLabel("Continue").accessibilityAddTraits(.isButton).accessibilityAction { show(.reading) }
             }
+            // Under the controls a press puts them away, except on the way back.
+            feet(space).allowsHitTesting(mode == .reading || page.resumes != nil || origin != nil)
             if page.isOpen { ribbon(space) } else { waiting.frame(maxWidth: .infinity, maxHeight: .infinity) }
         }
     }
@@ -314,7 +323,7 @@ struct ReaderView: View {
     private func closeNote() { withAnimation(.easeOut(duration: 0.25)) { opened = nil } }
 
     private func removeLines(_ ids: [String]) {
-        library.removeLines(ids, in: book)
+        library.removeLines(ids, in: book, undo: undo)
         page.setLines(placed)
         page.setLent(lent)
         if let opened, ids.contains(opened.id) { closeNote() }
@@ -422,11 +431,11 @@ struct ReaderView: View {
                 if isSpread(space) {
                     Text(position.chapter).lineLimit(1).padding(.horizontal, 40).frame(maxWidth: .infinity).opacity(0.55)
                 }
-                if page.resumes != nil { skipButton.frame(maxWidth: .infinity) } else { Button {
+                if page.resumes != nil { skipButton.frame(maxWidth: .infinity) } else if origin != nil { backButton.frame(maxWidth: .infinity) } else { Button {
                     let all = PageLook.Foot.allCases
                     look.foot = all[(all.firstIndex(of: look.foot)! + 1) % all.count]
                 } label: {
-                    Text(verbatim: foot(position)).padding(.horizontal, 24).frame(minWidth: 120, minHeight: 36).contentShape(.rect)
+                    Text(verbatim: foot(position)).padding(.horizontal, 24).frame(minWidth: 120, minHeight: 44).contentShape(.rect)
                 }
                 .buttonStyle(.plain).accessibilityHint("Shows something else").frame(maxWidth: .infinity).opacity(0.55)
                 .accessibilityAdjustableAction { way in page.turn(way == .increment ? "next" : "previous") } }
@@ -434,7 +443,7 @@ struct ReaderView: View {
             .font(.app(12, .caption)).monospacedDigit()
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .padding(.leading, isSpread(space) ? 0 : safe(space).leading).padding(.trailing, isSpread(space) ? 0 : safe(space).trailing)
-            .padding(.bottom, max(space.safe.bottom, 12) - 10)
+            .padding(.bottom, max(space.safe.bottom, 12) - 14)
             .frame(width: space.size.width, height: space.size.height, alignment: .bottom)
         }
     }
@@ -471,7 +480,7 @@ struct ReaderView: View {
             HStack(spacing: 12) {
                 closeButton
                 Spacer()
-                if page.resumes != nil { skipButton } else if origin != nil { returnButton }
+                if page.resumes != nil { skipButton } else if origin != nil { backButton }
                 tools
             }
             Spacer()
@@ -513,20 +522,14 @@ struct ReaderView: View {
         }
     }
 
-    private var returnButton: some View {
-        // There is little room between the other buttons.
-        Button {
+    /// To where one was before looking something up. Gone again when one reads on from the new place.
+    private var backButton: some View {
+        Button("Back to page \(origin?.page ?? 1)") {
             guard let origin else { return }
             self.origin = nil
             page.go(to: origin.location)
-        } label: {
-            HStack(spacing: 5) {
-                Image(systemName: "arrow.uturn.backward").imageScale(.small)
-                Text(verbatim: "\(origin?.page ?? 1)").monospacedDigit()
-            }
         }
-        .accessibilityLabel("Back to page \(origin?.page ?? 1)")
-        .font(.app(15, .subheadline)).fontWeight(.medium).lineLimit(1).buttonStyle(.glass)
+        .font(.app(14, .subheadline)).fontWeight(.medium).monospacedDigit().lineLimit(1).buttonStyle(.glass)
     }
 
     /// Past the scene that is read again, to where one had come.
@@ -589,6 +592,18 @@ struct ReaderView: View {
     }
 
     // MARK: Reading
+
+    /// The book is open.
+    private func arrive() {
+        if !hasRead {
+            hasRead = true
+            show(.controls)
+        }
+        // It was opened somewhere else than it was left, and there is a way back.
+        guard let old = library.left.removeValue(forKey: book.id), let place = old.place, let now = page.position else { return }
+        origin = ReaderPage.Position(location: place, fraction: old.fraction, chapter: "", chapterId: "", text: "", page: min(now.pages, Int(old.fraction * Double(now.pages)) + 1), pages: now.pages, minutesInChapter: 0, minutesInBook: 0, atEnd: false, byLayout: false)
+        turnsLeft = 5
+    }
 
     private func listen() {
         clock.keep = { library.keep($0) }
@@ -674,7 +689,8 @@ struct ReaderView: View {
         }
         guard isAway, let last = spoken?.sentence, sentence == nil || heardAt < .now - 60, last.fraction >= page.resumes?.fraction ?? 0 else { return }
         heardAt = .now
-        library.save(Place(place: last.place, fraction: last.fraction, isFinished: library.place(in: book)?.isFinished == true, updatedAt: Date.now.timeIntervalSince1970 * 1000), in: book)
+        let old = library.place(in: book)
+        library.save(Place(place: last.place, fraction: last.fraction, isFinished: old?.isFinished == true, updatedAt: Date.now.timeIntervalSince1970 * 1000, again: old?.again), in: book)
         if sentence == nil { clock.stop() }
     }
 
@@ -699,7 +715,7 @@ struct ReaderView: View {
         guard old?.place != position.location else { return }
         // A book finished earlier stays finished when it is opened again.
         let isFinished = old?.isFinished == true || position.atEnd && !hasJumped
-        library.save(Place(place: position.location, fraction: position.fraction, isFinished: isFinished, updatedAt: Date.now.timeIntervalSince1970 * 1000), in: book)
+        library.save(Place(place: position.location, fraction: position.fraction, isFinished: isFinished, updatedAt: Date.now.timeIntervalSince1970 * 1000, again: isFinished ? nil : old?.again), in: book)
     }
 }
 
@@ -710,7 +726,7 @@ struct LikePhone: ViewModifier {
 }
 
 /// Apple's own field, where the book has words to find.
-private struct SearchField: ViewModifier {
+struct SearchField: ViewModifier {
     @Binding var words: String
     let isShown: Bool
 
@@ -741,13 +757,11 @@ private struct ContentsView: View {
         return flat(chapters, 0).enumerated().map { Entry(id: $0, chapter: $1.0, depth: $1.1) }
     }
 
-    private var hasMarks: Bool { !bookmarks.isEmpty || !lines.isEmpty }
-
     var body: some View {
         NavigationStack {
             Group { if isSearching { FoundList(found: page.found, wanted: wanted) { choose($0, true) } } else if showsNotes || chapters.isEmpty { MarkList(bookmarks: bookmarks, lines: lines, choose: { choose($0, false) }, remove: remove) } else { all } }
                 .toolbar {
-                    if hasMarks, !chapters.isEmpty, !isSearching {
+                    if !chapters.isEmpty, !isSearching {
                         ToolbarItem(placement: .principal) {
                             Picker("Show", selection: $showsNotes) {
                                 Text("Chapters").tag(false)
@@ -758,7 +772,6 @@ private struct ContentsView: View {
                     }
                 }
                 .toolbar { if showsNotes || chapters.isEmpty, !lines.isEmpty, !isSearching { ToolbarItem(placement: .topBarTrailing) { ShareLink(item: notesText(of: book, lines), subject: Text(book.title)) } } }
-                .onChange(of: hasMarks) { if !hasMarks { showsNotes = false } }
                 .navigationTitle("Contents").navigationBarTitleDisplayMode(.inline)
                 .modifier(SearchField(words: $words, isShown: page.canBeSearched))
                 .task(id: wanted) {

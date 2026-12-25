@@ -13,7 +13,8 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         // A run takes long, so it goes on after a failure and tells as much as it can.
         continueAfterFailure = true
         app.launchEnvironment = ["ORIHON_SITTING": "240", "ORIHON_PAGES": "http://localhost:8377/test/pages", "ORIHON_CODE": "http://localhost:8377/test/code", "ORIHON_NOTES": "http://localhost:8377/test/note"]
-        app.launchArguments = ["-AppleLanguages", "(da)", "-AppleLocale", "da_DK"]
+        // Not a new reader, whose first book would open with its controls out.
+        app.launchArguments = ["-AppleLanguages", "(da)", "-AppleLocale", "da_DK", "-hasRead", "YES"]
         _ = try await call("test/up")
         canFold = Fold.angle != nil
         if canFold { try await pose(.closed) }
@@ -513,7 +514,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         press(app.buttons["Series"])
         try await Task.sleep(for: .seconds(2))
         try await picture("20a-serier")
-        press(app.buttons["Add a book"])
+        press(app.buttons["Add to the shelf"])
         try await Task.sleep(for: .seconds(1))
         try await picture("20b-læg-ind")
         // A page on the web becomes a small book.
@@ -1125,7 +1126,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
     /// A book on paper is held under the camera and its pages turned. Two of them are turned too soon, and shown afterwards.
     @MainActor private func scanBook() async throws {
         func says(_ words: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", words)).firstMatch }
-        press(app.buttons["Add a book"])
+        press(app.buttons["Add to the shelf"])
         press(app.buttons["Scan a book"])
         XCTAssert(says("Show the front of the book").waitForExistence(timeout: 20))
         try await picture("16-scan-forside")
@@ -1268,7 +1269,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         try await picture("02b-samling")
         goBack()
         try await Task.sleep(for: .seconds(1))
-        press(app.buttons["Sort and more"])
+        press(app.buttons["Add to the shelf"])
         press(app.buttons["New collection"])
         let name = app.textFields["Name"].firstMatch
         XCTAssert(name.waitForExistence(timeout: 5))

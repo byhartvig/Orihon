@@ -13,6 +13,7 @@ struct PrivacyView: View {
                     LabeledContent("Notes, lines and bookmarks", value: phone)
                     LabeledContent("How fast you read", value: phone)
                     LabeledContent("Books and your place in them", value: server)
+                    LabeledContent("Web pages you save", value: server)
                     if library.keepsReading { LabeledContent("When you read", value: server) }
                 } footer: { Text("No ads, and nothing follows you.") }
                 if library.canLookUp {

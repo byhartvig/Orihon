@@ -30,6 +30,7 @@ struct EndView: View {
                     }
                     .accessibilityElement(children: .combine).padding(.top, 26)
                     ReadButton(book: next) { read(next) }.padding(.top, 26)
+                    Button("Close the book", action: close).buttonStyle(.plain).font(.app(16)).foregroundStyle(Color.quiet).frame(minHeight: 44).padding(.top, 4)
                 } else {
                     Button("Close the book", action: close).buttonStyle(StrongButton()).padding(.top, 26)
                 }

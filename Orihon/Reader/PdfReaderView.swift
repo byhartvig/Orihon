@@ -26,6 +26,14 @@ struct PdfReaderView: View {
     /// How much is left of the ten minutes with the book, from 1 to 0.
     @State private var left = 0.0
     @State private var showsMarks = false
+    /// What is searched for, and where it is.
+    @State private var words = ""
+    @State private var found = ReaderPage.Found()
+    /// The page one was on before looking something up, and how many may be turned before that is forgotten.
+    @State private var origin: Int?
+    @State private var turnsLeft = 0
+    @AppStorage("hasRead") private var hasRead = false
+    @Environment(\.undoManager) private var undo
     @State private var isAtEnd = false
     /// The underlined passage that is looked at.
     @State private var opened: Underline?
@@ -69,7 +77,7 @@ struct PdfReaderView: View {
                 if library.place(in: book)?.isFinished != true { library.setFinished(true, book) }
                 isAtEnd = true
             }
-            paper.onTap = { withAnimation(.smooth(duration: 0.3)) { showsControls.toggle() } }
+            paper.onTap = { way in if way != 0, !showsControls { paper.turn(way) } else { withAnimation(.smooth(duration: 0.3)) { showsControls.toggle() } } }
             paper.onUnderline = { line in
                 library.add(line, in: book)
                 paper.draw(lines)
@@ -80,9 +88,13 @@ struct PdfReaderView: View {
             paper.open(Library.file(of: book), at: place?.place.flatMap(Int.init), or: place?.fraction ?? 0)
             paper.draw(lines)
             if paper.count > 0 { library.setPages(paper.count, in: book) }
+            if let old = library.left.removeValue(forKey: book.id)?.place.flatMap(Int.init) { (origin, turnsLeft) = (old, 5) }
+            if !hasRead { (hasRead, showsControls) = (true, true) }
         }
         .onChange(of: isAtEnd) { if isAtEnd { clock.stop() } else { clock.go() } }
         .onChange(of: choice) { paper.print(on: print) }
+        // One that was removed may have been brought back.
+        .onChange(of: lines.map(\.id)) { paper.draw(lines) }
         .onChange(of: system) { paper.print(on: print) }
         .task { await library.tellText(of: book) { await PdfText.parts(of: Library.file(of: book)) } }
         .task(id: isTrimmed) { await paper.trim(isTrimmed, book) }
@@ -97,7 +109,11 @@ struct PdfReaderView: View {
             guard old > 0, page > 0 else { return }
             clock.turned(to: fraction, pages: paper.count)
             if fraction > 0.85 { library.fetchNext(after: book) }
-            if abs(page - old) > 2 { hasJumped = true } else if !paper.isAtEnd { hasJumped = false }
+            if abs(page - old) > 2 { hasJumped = true } else {
+                if !paper.isAtEnd { hasJumped = false }
+                turnsLeft -= 1
+                if turnsLeft < 0 { origin = nil }
+            }
             saving?.cancel()
             saving = Task {
                 try? await Task.sleep(for: .seconds(1))
@@ -125,7 +141,7 @@ struct PdfReaderView: View {
                 PdfPages(paper: paper).ignoresSafeArea(edges: showsControls ? [] : .bottom)
                 if paper.count > 0 { GeometryReader { _ in ribbon(space) }.ignoresSafeArea() }
                 if paper.isMissing { ContentUnavailableView("The book couldn’t be opened", systemImage: "doc") }
-                if showsControls, paper.count > 0 { ring.padding(16).transition(.scale(scale: 0.6).combined(with: .opacity)) }
+                if paper.count > 0 { GeometryReader { _ in below(space) }.ignoresSafeArea() }
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close the book", systemImage: "xmark") { dismiss() } }
@@ -135,8 +151,7 @@ struct PdfReaderView: View {
                         Toggle("Trim margins", isOn: $isTrimmed)
                         if !hasSide { Toggle("Lock rotation", isOn: $isHeld) }
                     }
-                    if !paper.contents.isEmpty || hasMarks { Button("Contents", systemImage: "list.bullet") { showsContents = true } }
-                    Button("Search the book", systemImage: "magnifyingglass") { paper.view.findInteraction.presentFindNavigator(showingReplace: false) }
+                    Button("Contents", systemImage: "list.bullet") { showsContents = true }
                 }
             }
             .toolbarVisibility(showsControls || paper.isMissing ? .visible : .hidden, for: .navigationBar)
@@ -153,7 +168,6 @@ struct PdfReaderView: View {
     private var print: Paper.Print { choice.print(system) }
     private var bookmarks: [Bookmark] { library.bookmarks(in: book) }
     private var lines: [Underline] { library.lines(in: book) }
-    private var hasMarks: Bool { !bookmarks.isEmpty || !lines.isEmpty }
     private var marked: [String] { paper.shown.map(String.init).filter { number in bookmarks.contains { $0.id == number } } }
 
     /// Between two pages as in a printed book, and otherwise at the right.
@@ -168,24 +182,52 @@ struct PdfReaderView: View {
         .frame(width: space.size.width, height: space.size.height)
     }
 
-    private var ring: some View {
+    /// The ring, where it is in other books, and the way back.
+    @ViewBuilder private func below(_ space: Space) -> some View {
+        let inCorner = space.hasSide && !space.isSpread, full = space.size
+        let x = inCorner ? full.width - 48 : space.bookFold == nil ? full.width / 2 : full.width * 0.75, y = full.height - (inCorner ? 48 : max(space.safe.bottom, 16) + 34)
+        if showsControls { ring(inCorner ? .bottomTrailing : .center).position(x: x, y: y).transition(.scale(scale: 0.6, anchor: UnitPoint(x: x / full.width, y: y / full.height)).combined(with: .opacity)) }
+        if let origin {
+            Button("Back to page \(origin)") {
+                self.origin = nil
+                hasJumped = true
+                paper.go(to: origin)
+            }
+            .font(.app(14, .subheadline)).fontWeight(.medium).monospacedDigit().lineLimit(1).buttonStyle(.glass)
+            .position(x: inCorner ? (full.width - space.safe.trailing) / 2 : x, y: showsControls && !inCorner ? y - 64 : full.height - max(space.safe.bottom, 12) - 18)
+        }
+    }
+
+    private func remember() {
+        if origin == nil || turnsLeft < 5 { origin = paper.page }
+        turnsLeft = 5
+        hasJumped = true
+    }
+
+    private func ring(_ anchor: UnitPoint) -> some View {
         let shown = sliding.map { min(paper.count, max(1, Int(($0 * Double(paper.count)).rounded()))) } ?? paper.page
-        return Dial(fraction: sliding ?? fraction, page: shown, pages: paper.count, anchor: .bottomTrailing) { withAnimation { showsControls = false } } turn: { sliding = $0 } release: {
+        return Dial(fraction: sliding ?? fraction, page: shown, pages: paper.count, anchor: anchor) { withAnimation { showsControls = false } } turn: { sliding = $0 } release: {
             // VoiceOver turns and lets go at once, before `shown` is worked out again.
             guard let to = sliding else { return }
-            hasJumped = true
+            remember()
             paper.go(to: Int((to * Double(paper.count)).rounded()))
             sliding = nil
         }
     }
 
     private var contents: some View {
-        NavigationStack {
+        let wanted = words.trimmingCharacters(in: .whitespacesAndNewlines), isSearching = wanted.count > 1
+        return NavigationStack {
             Group {
-                if showsMarks || paper.contents.isEmpty { MarkList(bookmarks: bookmarks, lines: lines, choose: { open(PdfPlace($0)?.page ?? 1) }, remove: remove) } else { headings }
+                if isSearching { FoundList(found: found, wanted: wanted) { target in
+                    guard let place = PdfPlace(target) else { return }
+                    showsContents = false
+                    remember()
+                    paper.show(place)
+                } } else if showsMarks || paper.contents.isEmpty { MarkList(bookmarks: bookmarks, lines: lines, choose: { open(PdfPlace($0)?.page ?? 1) }, remove: remove) } else { headings }
             }
                 .toolbar {
-                    if hasMarks, !paper.contents.isEmpty {
+                    if !paper.contents.isEmpty, !isSearching {
                         ToolbarItem(placement: .principal) {
                             Picker("Show", selection: $showsMarks) {
                                 Text("Chapters").tag(false)
@@ -195,23 +237,31 @@ struct PdfReaderView: View {
                         }
                     }
                 }
-                .toolbar { if showsMarks || paper.contents.isEmpty, !lines.isEmpty { ToolbarItem(placement: .topBarTrailing) { ShareLink(item: notesText(of: book, lines), subject: Text(book.title)) } } }
-                .onChange(of: hasMarks) { if !hasMarks { showsMarks = false } }
+                .toolbar { if showsMarks || paper.contents.isEmpty, !lines.isEmpty, !isSearching { ToolbarItem(placement: .topBarTrailing) { ShareLink(item: notesText(of: book, lines), subject: Text(book.title)) } } }
                 .navigationTitle("Contents").navigationBarTitleDisplayMode(.inline)
+                .modifier(SearchField(words: $words, isShown: true))
+                .task(id: wanted) {
+                    guard isSearching, found.words != wanted else { return }
+                    // Not at every letter.
+                    try? await Task.sleep(for: .milliseconds(300))
+                    if Task.isCancelled { return }
+                    let hits = await PdfText.places(of: wanted, in: Library.file(of: book))
+                    if !Task.isCancelled { found = ReaderPage.Found(wanted, hits) }
+                }
         }
         .presentationDetents([.medium, .large])
     }
 
     private func remove(_ ids: [String]) {
         library.removeBookmarks(ids, in: book)
-        library.removeLines(ids, in: book)
+        library.removeLines(ids, in: book, undo: undo)
         if let opened, ids.contains(opened.id) { self.opened = nil }
         paper.draw(lines)
     }
 
     private func open(_ page: Int) {
         showsContents = false
-        hasJumped = true
+        remember()
         paper.go(to: page)
     }
 
@@ -237,7 +287,7 @@ struct PdfReaderView: View {
         let place = "\(paper.page)", old = library.place(in: book)
         guard paper.page > 0, old?.place != place else { return }
         let isFinished = old?.isFinished == true || paper.isAtEnd && !hasJumped
-        library.save(Place(place: place, fraction: fraction, isFinished: isFinished, updatedAt: Date.now.timeIntervalSince1970 * 1000), in: book)
+        library.save(Place(place: place, fraction: fraction, isFinished: isFinished, updatedAt: Date.now.timeIntervalSince1970 * 1000, again: isFinished ? nil : old?.again), in: book)
     }
 }
 
@@ -270,7 +320,8 @@ final class PdfPaper {
         let words = view.document?.page(at: page - 1)?.string?.split(whereSeparator: \.isWhitespace).joined(separator: " ") ?? ""
         return Bookmark(location: "\(page)", fraction: Double(page) / Double(max(1, count)), chapter: String(localized: "Page \(page)"), text: String(words.prefix(140)))
     }
-    @ObservationIgnored var onTap: () -> Void = {}
+    /// Pressed at the left side, -1, at the right, 1, or in the middle, 0.
+    @ObservationIgnored var onTap: (Int) -> Void = { _ in }
     /// Words were chosen, and now have a line under them.
     @ObservationIgnored var onUnderline: (Underline) -> Void = { _ in }
     /// A line was tapped.
@@ -281,7 +332,7 @@ final class PdfPaper {
     @ObservationIgnored var onEnd: () -> Void = {}
 
     /// What it calls holds on to it. Without this a pdf that is closed would stay in the memory.
-    func letGo() { (onTap, onUnderline, onLine, onEnd) = ({}, { _ in }, { _ in }, {}) }
+    func letGo() { (onTap, onUnderline, onLine, onEnd) = ({ _ in }, { _ in }, { _ in }, {}) }
 
     /// The last heading at or before this page.
     var chapter: Int? { contents.last { $0.page <= page }?.id }
@@ -295,7 +346,7 @@ final class PdfPaper {
         view.onKey = { [weak self] key in
             guard let self else { return }
             switch key {
-            case .controls: onTap()
+            case .controls: onTap(0)
             case .right, .next: turn(1)
             case .left, .previous: turn(-1)
             }
@@ -604,7 +655,13 @@ struct PdfPages: UIViewRepresentable {
         private var wasAtEnd = false
         init(paper: PdfPaper) { self.paper = paper }
         @objc func tapped(_ tap: UITapGestureRecognizer) {
-            if let line = paper.line(at: tap.location(in: paper.view)) { paper.onLine(line) } else { paper.onTap() }
+            let view = paper.view, at = tap.location(in: view)
+            if let line = paper.line(at: at) { return paper.onLine(line) }
+            // PDFKit goes to where a link leads by itself.
+            if let sheet = view.page(for: at, nearest: false), sheet.annotation(at: view.convert(at, to: sheet))?.type == "Link" { return }
+            // Enlarged, the sides are no longer the sides of the page.
+            let isWhole = view.scaleFactor <= view.scaleFactorForSizeToFit * 1.05
+            paper.onTap(!isWhole ? 0 : at.x < view.bounds.width * 0.25 ? -1 : at.x > view.bounds.width * 0.75 ? 1 : 0)
         }
         @objc func chosen() { if paper.view.currentSelection != nil { paper.hasChosen = true } }
         @objc func turned() { paper.turned() }

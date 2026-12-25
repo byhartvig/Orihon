@@ -32,11 +32,12 @@ struct EditBookView: View {
                     row("Series", $details.series)
                     row("Number", $details.number).keyboardType(.decimalPad)
                 } footer: {
-                    if let problem { Text(problem) } else { Text("Separate several authors with commas") }
+                    if let problem { Text(problem).modifier(Aside()) } else { Text("Separate several authors with commas").modifier(Aside()) }
                 }
                 Section("Description") { TextField("Description", text: $details.about, axis: .vertical).lineLimit(3...12) }
             }
             .scrollDismissesKeyboard(.interactively)
+            .onPaper(.surface)
             .navigationTitle("Edit details").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { dismiss() } }

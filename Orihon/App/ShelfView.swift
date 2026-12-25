@@ -29,6 +29,8 @@ struct ShelfView: View {
     /// How tall the cover of the book being read is for its width, and whether it can't be had.
     @State private var shape: CGFloat?
     @State private var isBare = false
+    @State private var ask: BookAsk?
+    @Environment(\.undoManager) private var undo
 
     var body: some View {
         let books = books
@@ -38,9 +40,7 @@ struct ShelfView: View {
         }
         .overlay {
             if books.isEmpty, library.current == nil, which == .all {
-                if library.isRefreshing {
-                    ProgressView()
-                } else {
+                if let adding = library.adding { status(adding) } else if library.isRefreshing { ProgressView() } else {
                     ContentUnavailableView {
                         Label(library.isOffline ? "The server can’t be reached" : "No books yet", systemImage: library.isOffline ? "wifi.slash" : "books.vertical")
                     } description: {
@@ -59,10 +59,11 @@ struct ShelfView: View {
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Menu("Add a book", systemImage: "plus") {
+                Menu("Add to the shelf", systemImage: "plus") {
                     Button("Choose files", systemImage: "folder") { isChoosingFiles = true }
                     Button("Save a web page", systemImage: "link") { isSaving = true }
                     Button("Scan a book", systemImage: "text.viewfinder") { isScanning = true }
+                    Section { Button("New collection", systemImage: "folder.badge.plus") { isMakingFolder = true } }
                 }
             }
             ToolbarItem(placement: .topBarTrailing) { menu }
@@ -70,6 +71,9 @@ struct ShelfView: View {
         .navigationBarTitleDisplayMode(.inline)
         .fullScreenCover(isPresented: $isScanning) { ScanBookView() }
         .modifier(AddBooks(isChoosing: $isChoosingFiles))
+        .modifier(BookAsks(ask: $ask))
+        // Whatever comes is unread, and could be hidden.
+        .onChange(of: library.adding == nil) { if library.adding != nil, which != .all { which = .all } }
         .alert("Save a web page", isPresented: $isSaving) {
             TextField("Link", text: $link).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
             Button("Cancel", role: .cancel) { link = "" }
@@ -81,7 +85,7 @@ struct ShelfView: View {
         .sheet(item: $opened) { opened in
             NoteSheet(book: opened.book, line: opened.line, read: read) {
                 self.opened = nil
-                library.removeLines([opened.line.id], in: opened.book)
+                library.removeLines([opened.line.id], in: opened.book, undo: undo)
             }
         }
         .sheet(isPresented: $showsPrivacy) { PrivacyView() }
@@ -114,12 +118,20 @@ struct ShelfView: View {
                 if title == nil, let line { remembered(line.book, line.line).padding(.bottom, 40) }
                 if let current = library.current {
                     if let title { CurrentFront(book: current, title: title, open: { open(current.id) }, read: { read(current) }).padding(.bottom, 44) } else {
-                        CurrentBook(book: current, covers: covers, open: { open(current.id) }, read: { read(current) }).padding(.bottom, 60)
+                        CurrentBook(book: current, covers: covers, open: { open(current.id) }, read: { read(current) }, ask: { ask = $0 }).padding(.bottom, 60)
                     }
                 }
+                state.frame(maxWidth: .infinity, alignment: title == nil ? .leading : .center).padding(.top, library.current == nil ? -8 : -30)
                 if title != nil, let line { remembered(line.book, line.line).padding(.bottom, 40) }
                 if !library.folders.isEmpty { FolderRow(covers: covers) { openFolder($0.id) }.padding(.bottom, 44) }
-                heading.padding(.bottom, 8)
+                Text(which == .all ? order.name : which.name).font(.app(18, .headline)).fontWeight(.semibold).contentTransition(.opacity).frame(minHeight: 44).accessibilityAddTraits(.isHeader).padding(.bottom, 8)
+                if books.isEmpty, which != .all {
+                    VStack(spacing: 14) {
+                        Text("Nothing here").foregroundStyle(Color.quiet)
+                        Button("Show all books") { withAnimation(.smooth) { which = .all } }.fontWeight(.medium).frame(minHeight: 44)
+                    }
+                    .frame(maxWidth: .infinity).padding(.vertical, 48)
+                }
                 BookGrid(books: books, shown: shown, covers: covers) { open($0) }
             }
             .padding(.horizontal, 24).padding(.top, title == nil ? 20 : 0).padding(.bottom, 24)
@@ -138,12 +150,9 @@ struct ShelfView: View {
 
     /// What the books are sorted by, and the way to everything else there is to choose here.
     private var menu: some View {
-        Menu("Sort and more", systemImage: "line.3.horizontal.decrease") {
+        Menu("Sort and more", systemImage: "ellipsis") {
             Picker("Sort by", selection: $order.animation(.smooth)) { ForEach(Order.allCases, id: \.self) { Text($0.name) } }
             Picker("Show", systemImage: "books.vertical", selection: $which.animation(.smooth)) { ForEach(Shown.allCases, id: \.self) { Text($0.name) } }.pickerStyle(.menu)
-            Section {
-                Button("New collection", systemImage: "folder.badge.plus") { isMakingFolder = true }
-            }
             Section(library.address?.host() ?? "") {
                 if library.needsLogin { Button("Sign in again", systemImage: "person.crop.circle.badge.exclamationmark") { isSigningIn = true } }
                 Button("Privacy", systemImage: "hand.raised") { showsPrivacy = true }
@@ -152,16 +161,19 @@ struct ShelfView: View {
         }
     }
 
-    private var heading: some View {
-        HStack {
-            Text(which == .all ? order.name : which.name).font(.app(18, .headline)).fontWeight(.semibold).contentTransition(.opacity).frame(minHeight: 44).accessibilityAddTraits(.isHeader)
-            Spacer()
-            if let adding = library.adding {
-                HStack(spacing: 8) {
-                    ProgressView().controlSize(.small)
-                    Text(adding.of == 1 ? "Adding" : "Adding \(min(adding.of, adding.done + 1)) of \(adding.of)").font(.app(15, .subheadline)).foregroundStyle(Color.quiet).monospacedDigit()
-                }
-            } else if library.isOffline || library.needsLogin {
+    private func status(_ adding: (done: Int, of: Int)) -> some View {
+        HStack(spacing: 8) {
+            ProgressView().controlSize(.small)
+            Text(adding.of == 1 ? "Adding" : "Adding \(min(adding.of, adding.done + 1)) of \(adding.of)").font(.app(15, .subheadline)).foregroundStyle(Color.quiet).monospacedDigit()
+        }
+        .frame(minHeight: 44)
+    }
+
+    /// How it goes with the server, where it is seen. On an empty shelf the middle of it tells.
+    @ViewBuilder private var state: some View {
+        let isEmpty = library.books.isEmpty
+        Group {
+            if let adding = library.adding { if !isEmpty { status(adding) } } else if library.needsLogin || library.isOffline && !isEmpty {
                 Button(library.needsLogin ? "Sign in again" : "Offline", systemImage: library.needsLogin ? "person.crop.circle.badge.exclamationmark" : "wifi.slash") {
                     if library.needsLogin { isSigningIn = true } else { Task { await library.refresh() } }
                 }
@@ -286,13 +298,14 @@ private struct CurrentBook: View {
     let covers: Namespace.ID
     let open: () -> Void
     let read: () -> Void
+    let ask: (BookAsk) -> Void
 
     var body: some View {
         // The largest letters need the whole width.
         let isLarge = typeSize.isAccessibilitySize
         let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 34)) : AnyLayout(HStackLayout(alignment: .top, spacing: 22))
         layout {
-            Button(action: open) { Cover(book: book).matchedTransitionSource(id: Step.book(book.id, from: nil), in: covers).frame(width: 132).ribbon(true) }.buttonStyle(CoverButton()).accessibilityLabel(book.title)
+            Button(action: open) { Cover(book: book).matchedTransitionSource(id: Step.book(book.id, from: nil), in: covers).frame(width: 132).ribbon(true) }.buttonStyle(CoverButton()).accessibilityLabel(book.title).contextMenu { BookMenu(library: library, book: book, ask: ask) }
             VStack(alignment: .leading, spacing: 6) {
                 Text(book.title).font(.book(25, .title2)).lineLimit(isLarge ? nil : 3).minimumScaleFactor(isLarge ? 1 : 0.8)
                 Text(book.author).font(.app(15, .subheadline)).foregroundStyle(Color.quiet).lineLimit(isLarge ? nil : 1)
@@ -314,13 +327,19 @@ struct ReadButton: View {
     var body: some View {
         let place = library.place(in: book)
         let isFetching = library.downloads[book.id] == .fetching
-        Button(action: read) {
-            ZStack {
-                Text(place?.isFinished == true ? "Read again" : place?.isStarted == true ? "Continue" : "Read").opacity(isFetching ? 0 : 1)
-                if isFetching { ProgressView().tint(.ink) }
+        VStack(spacing: 10) {
+            Button {
+                if place?.isFinished == true { library.readAgain(book) }
+                read()
+            } label: {
+                ZStack {
+                    Text(place?.isFinished == true ? "Read again" : place?.isStarted == true ? "Continue" : "Read").opacity(isFetching ? 0 : 1)
+                    if isFetching { ProgressView().tint(.ink) }
+                }
             }
+            .buttonStyle(StrongButton())
+            .disabled(isFetching)
+            if library.downloads[book.id] == .failed { Text(library.isOffline ? "Not on this phone" : "The book couldn’t be fetched").font(.app(15, .subheadline)).fontWeight(.medium) }
         }
-        .buttonStyle(StrongButton())
-        .disabled(isFetching)
     }
 }

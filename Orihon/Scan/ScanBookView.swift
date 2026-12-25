@@ -23,22 +23,22 @@ struct ScanBookView: View {
     @State private var shine = 0.0
 
     var body: some View {
-        ZStack {
-            Color.black.ignoresSafeArea()
-            sights
-            VStack(spacing: 0) {
-                HStack(spacing: 12) {
-                    RoundButton("Close", "xmark") { dismiss() }
-                    Spacer()
-                    if sight == .open {
-                        RoundButton(isLit ? "Turn off the light" : "Turn on the light", isLit ? "flashlight.on.fill" : "flashlight.off.fill") { isLit.toggle() }
-                        RoundButton(isSpeaking ? "Turn off the voice" : "Turn on the voice", isSpeaking ? "speaker.wave.2" : "speaker.slash") { isSpeaking.toggle() }
+        NavigationStack {
+            ZStack {
+                Color.black.ignoresSafeArea()
+                sights
+                if sight == .open { below.padding(16).frame(maxHeight: .infinity, alignment: .bottom) }
+            }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { dismiss() } }
+                if sight == .open {
+                    ToolbarItemGroup(placement: .topBarTrailing) {
+                        Button(isLit ? "Turn off the light" : "Turn on the light", systemImage: isLit ? "flashlight.on.fill" : "flashlight.off.fill") { isLit.toggle() }
+                        Button(isSpeaking ? "Turn off the voice" : "Turn on the voice", systemImage: isSpeaking ? "speaker.wave.2" : "speaker.slash") { isSpeaking.toggle() }
                     }
                 }
-                Spacer()
-                if sight == .open { below }
             }
-            .padding(16)
+            .toolbarBackgroundVisibility(.hidden, for: .navigationBar).toolbarColorScheme(.dark, for: .navigationBar).navigationBarTitleDisplayMode(.inline)
         }
         .foregroundStyle(.white).tint(.white)
         .environment(\.colorScheme, .dark)
@@ -247,7 +247,7 @@ private struct ScanDone: View {
                         }
                     }
                 } footer: {
-                    if let problem { Text(problem).foregroundStyle(Color.ink) } else { Text("Only scan books you own, and only for yourself.") }
+                    if let problem { Text(problem).modifier(Aside()) } else { Text("Only scan books you own, and only for yourself.").modifier(Aside()) }
                 }
                 Section { Button("Delete the scan", role: .destructive) { isDeleting = true } }
             }
@@ -255,7 +255,7 @@ private struct ScanDone: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { Button("Go on scanning", systemImage: "xmark") { dismiss() } }
                 ToolbarItem(placement: .topBarTrailing) {
-                    if isAdding { ProgressView() } else { Button("Add", action: add).fontWeight(.semibold).disabled(desk.title.trimmingCharacters(in: .whitespaces).isEmpty) }
+                    if isAdding { ProgressView() } else { Button("Add", systemImage: "checkmark", action: add).disabled(desk.title.trimmingCharacters(in: .whitespaces).isEmpty) }
                 }
             }
             .navigationTitle("Scanned book").navigationBarTitleDisplayMode(.inline)

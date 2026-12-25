@@ -23,6 +23,8 @@ struct ScanView: View {
     @State private var problem: LocalizedStringResource?
     /// Codes that didn't work. They aren't tried again as long as they are held up.
     @State private var tried: Set<String> = []
+    /// To another library, when there are notes on the phone.
+    @State private var other: Server.SignedIn?
 
     var body: some View {
         ZStack {
@@ -38,6 +40,8 @@ struct ScanView: View {
         .foregroundStyle(.white).tint(.white)
         .environment(\.colorScheme, .dark)
         .modifier(Felt(isAsking: step == .asking, isDone: step == .done, isWrong: problem != nil))
+        .modifier(OtherLibrary(login: $other, done: done))
+        .onChange(of: other == nil) { if other == nil, step == .asking { step = .looking } }
         .task { await look() }
         .onDisappear { camera.stop() }
     }
@@ -160,6 +164,10 @@ struct ScanView: View {
             async let pause: Void? = try? Task.sleep(for: .milliseconds(500))
             let login = try await Server.signIn(link)
             _ = await pause
+            if library.losesNotes(login) {
+                tried.insert(text)
+                return other = login
+            }
             step = .done
             try? await Task.sleep(for: .milliseconds(1100))
             camera.stop()

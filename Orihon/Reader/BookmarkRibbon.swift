@@ -239,6 +239,11 @@ final class RibbonView: UIView {
             right.append(CGPoint(x: line[j].x - across.dx, y: line[j].y - across.dy))
             leaning.append(way.z / max(1e-6, hypot(flat, way.z)))
         }
+        // Without its outline iOS would have to find the shadow from the picture each time anything behind it moves.
+        let outline = CGMutablePath()
+        outline.addLines(between: left.dropFirst(2) + right.dropFirst(2).reversed())
+        outline.closeSubpath()
+        layer.shadowPath = outline
         let picture = Self.picture, size = picture.size, slice = Cloth.spacing / width * size.width
         for j in stride(from: last - 1, through: 0, by: -1) {
             let a = left[j + 1], b = right[j + 1], c = left[j], d = right[j]

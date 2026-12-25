@@ -31,7 +31,10 @@ struct OrihonApp: App {
                     await library.refresh()
                     library.save()
                 }
-            } else { library.tellWidgets() }
+            } else {
+                library.leave()
+                library.tellWidgets()
+            }
         }
     }
 

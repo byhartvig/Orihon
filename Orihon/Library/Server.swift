@@ -17,6 +17,8 @@ actor Server {
     let address: URL
     private var tokens: Tokens
     private var refreshing: Task<Tokens, Error>?
+    /// The last answers that have a name, so the server needn't send the same once more. Only Bogreol names them.
+    private var known: [String: (tag: String, value: any Sendable)] = [:]
 
     private static let session: URLSession = {
         let configuration = URLSessionConfiguration.default
@@ -85,26 +87,44 @@ actor Server {
         return try await decode(User.self, from: request("api/me")).mediaProgress
     }
 
-    func books() async throws -> [Book] {
+    /// `isNew` is false when nothing has changed since last.
+    func books() async throws -> (books: [Book], isNew: Bool) {
         struct Libraries: Decodable {
             struct Library: Decodable { var id: String; var mediaType: String }
             var libraries: [Library]
         }
         struct Items: Decodable { var results: [Item] }
-        var books: [Book] = []
+        var books: [Book] = [], isNew = false
         for library in try await decode(Libraries.self, from: request("api/libraries")).libraries where library.mediaType == "book" {
-            let items = try await decode(Items.self, from: request("api/libraries/\(library.id)/items", query: [URLQueryItem(name: "limit", value: "0"), URLQueryItem(name: "minified", value: "1")]))
-            books += items.results.compactMap(\.book)
+            let found = try await unlessKnown(request("api/libraries/\(library.id)/items", query: [URLQueryItem(name: "limit", value: "0"), URLQueryItem(name: "minified", value: "1")])) { try JSONDecoder().decode(Items.self, from: $0).results.compactMap(\.book) }
+            books += found.value
+            if found.isNew { isNew = true }
         }
-        return books
+        return (books, isNew)
     }
 
     func save(_ place: Place, of book: String) async throws {
-        struct Body: Encodable { var ebookLocation: String?; var ebookProgress: Double; var isFinished: Bool; var lastUpdate: Double }
+        struct Body: Encodable {
+            var ebookLocation: String?
+            var ebookProgress: Double
+            var isFinished: Bool
+            var lastUpdate: Double
+            var again: Bool?
+            enum Keys: CodingKey { case ebookLocation, ebookProgress, isFinished, lastUpdate, again }
+            func encode(to encoder: Encoder) throws {
+                var all = encoder.container(keyedBy: Keys.self)
+                // Said also when there is none. Left out, the server would keep the old one.
+                try all.encode(ebookLocation, forKey: .ebookLocation)
+                try all.encode(ebookProgress, forKey: .ebookProgress)
+                try all.encode(isFinished, forKey: .isFinished)
+                try all.encode(lastUpdate, forKey: .lastUpdate)
+                try all.encodeIfPresent(again, forKey: .again)
+            }
+        }
         var request = request("api/me/progress/\(book)")
         request.httpMethod = "PATCH"
         request.setValue("application/json", forHTTPHeaderField: "content-type")
-        request.httpBody = try JSONEncoder().encode(Body(ebookLocation: place.place, ebookProgress: place.fraction, isFinished: place.isFinished, lastUpdate: place.updatedAt))
+        request.httpBody = try JSONEncoder().encode(Body(ebookLocation: place.place, ebookProgress: place.fraction, isFinished: place.isFinished, lastUpdate: place.updatedAt, again: place.again))
         _ = try await data(for: request)
     }
 
@@ -152,7 +172,8 @@ actor Server {
 
     func folders() async throws -> [Folder] {
         struct All: Decodable { var collections: [Kept] }
-        return try await decode(All.self, from: request("api/collections")).collections.map(\.folder)
+        // The books in them are known already.
+        return try await unlessKnown(request("api/collections", query: [URLQueryItem(name: "ids", value: "1")])) { try JSONDecoder().decode(All.self, from: $0).collections.map(\.folder) }.value
     }
 
     func makeFolder(_ name: String, books: [String]) async throws -> Folder {
@@ -306,8 +327,9 @@ actor Server {
         }
     }
 
-    func cover(of book: String) async throws -> Data {
-        try await data(for: request("api/items/\(book)/cover", query: [URLQueryItem(name: "width", value: "600")]))
+    /// Small it is large enough for the shelf. Only Bogreol makes them; another server sends the whole cover.
+    func cover(of book: String, small: Bool) async throws -> Data {
+        try await data(for: request("api/items/\(book)/cover", query: small ? [URLQueryItem(name: "small", value: "1")] : []))
     }
 
     /// The file is the caller's to move or delete.
@@ -339,6 +361,19 @@ actor Server {
         try JSONDecoder().decode(type, from: await data(for: request))
     }
 
+    private func unlessKnown<T: Sendable>(_ request: URLRequest, _ read: @Sendable (Data) throws -> T) async throws -> (value: T, isNew: Bool) {
+        let name = request.url?.absoluteString ?? "", before = known[name]
+        var request = request
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        if let before { request.setValue(before.tag, forHTTPHeaderField: "if-none-match") }
+        let (data, response) = try await authorized(for: request) { try await Self.session.data(for: $0) }
+        let answer = response as? HTTPURLResponse
+        if answer?.statusCode == 304, let value = before?.value as? T { return (value, false) }
+        let value = try read(data)
+        if let tag = answer?.value(forHTTPHeaderField: "etag") { known[name] = (tag, value) } else { known[name] = nil }
+        return (value, true)
+    }
+
     private func data(for request: URLRequest) async throws -> Data {
         try await authorized(for: request) { try await Self.session.data(for: $0) }.0
     }
@@ -356,7 +391,7 @@ actor Server {
                 continue
             }
             if status == 401 { throw ServerError.signedOut }
-            guard (200..<300).contains(status) else { throw ServerError.status(status) }
+            guard (200..<300).contains(status) || status == 304 else { throw ServerError.status(status) }
             return answer
         }
         throw ServerError.signedOut

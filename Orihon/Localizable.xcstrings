@@ -317,7 +317,23 @@
     "Find a page on paper" : {},
     "Hold the phone over a page" : {},
     "Looking in your books" : {},
-    "This page isn’t in your books" : {}
+    "This page isn’t in your books" : {},
+    "Reading guide" : {},
+    "Line spacing" : {},
+    "Text edge" : {},
+    "Remove the line and your note?" : {},
+    "No notes yet" : {},
+    "Pull the ribbon to keep a page. Pull it all the way to read for ten minutes." : {},
+    "Remove Line" : {},
+    "Orihon reads the books on your own Bogreol or Audiobookshelf." : {},
+    "Go to another library?" : {},
+    "Delete and go on" : {},
+    "Web pages you save" : {},
+    "Add to the shelf" : {},
+    "Nothing here" : {},
+    "Show all books" : {},
+    "Hold a word in a book and draw over the text to underline it" : {},
+    "Your notes in it are deleted too." : {}
   },
   "version" : "1.0"
 }

@@ -20,22 +20,23 @@ struct FindPageView: View {
     @State private var isFound = false
 
     var body: some View {
-        ZStack {
-            Color.black.ignoresSafeArea()
-            sights
-            VStack(spacing: 0) {
-                HStack {
-                    RoundButton("Close", "xmark") { dismiss() }
-                    Spacer()
-                    if sight == .open { RoundButton(isLit ? "Turn off the light" : "Turn on the light", isLit ? "flashlight.on.fill" : "flashlight.off.fill") { isLit.toggle() } }
-                }
-                Spacer()
+        NavigationStack {
+            ZStack {
+                Color.black.ignoresSafeArea()
+                sights
                 if sight == .open {
                     Text(words).font(.app(18, .headline)).fontWeight(.semibold).id(words.key).transition(.blurReplace)
                         .multilineTextAlignment(.center).padding(.horizontal, 24).frame(minHeight: 60).glassEffect(.regular, in: .capsule)
+                        .padding(16).frame(maxHeight: .infinity, alignment: .bottom)
                 }
             }
-            .padding(16)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { dismiss() } }
+                if sight == .open {
+                    ToolbarItem(placement: .topBarTrailing) { Button(isLit ? "Turn off the light" : "Turn on the light", systemImage: isLit ? "flashlight.on.fill" : "flashlight.off.fill") { isLit.toggle() } }
+                }
+            }
+            .toolbarBackgroundVisibility(.hidden, for: .navigationBar).toolbarColorScheme(.dark, for: .navigationBar).navigationBarTitleDisplayMode(.inline)
         }
         .foregroundStyle(.white).tint(.white)
         .environment(\.colorScheme, .dark)

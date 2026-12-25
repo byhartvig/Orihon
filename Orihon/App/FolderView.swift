@@ -12,14 +12,15 @@ struct FolderIcon: View {
         ZStack(alignment: .bottom) {
             FolderBack().fill(LinearGradient(colors: [Color(light: 0xE9E9E9, dark: 0x303030), Color(light: 0xD6D6D6, dark: 0x1F1F1F)], startPoint: .top, endPoint: .bottom))
                 .frame(width: width, height: 118)
-            // The first lies in front, a little askew like the others.
-            ForEach(Array(books.prefix(3).enumerated().reversed()), id: \.element.id) { place, book in
+            // The first lies in front, a little askew like the others. Drawn as one picture, so the glass and the shadows aren't worked out for each while the row is rolled.
+            ZStack(alignment: .bottom) { ForEach(Array(books.prefix(3).enumerated().reversed()), id: \.element.id) { place, book in
                 Cover(book: book)
                     .frame(width: 72)
                     .shadow(color: .black.opacity(0.2), radius: 3, y: 1)
                     .rotationEffect(.degrees([-3, 5, -8][place] * (isOpen ? 1.6 : 1)), anchor: .bottom)
                     .offset(x: [-4, 34, -38][place], y: [-20, -26, -24][place] - (isOpen ? 14 : 0))
-            }
+            } }
+            .frame(width: width + 24, height: 172, alignment: .bottom).drawingGroup().padding(.horizontal, -12)
             Color.clear
                 .frame(width: width, height: 88)
                 .glassEffect(.clear, in: .rect(cornerRadius: 20, style: .continuous))
@@ -59,7 +60,7 @@ struct FolderRow: View {
 
     var body: some View {
         ScrollView(.horizontal) {
-            HStack(alignment: .top, spacing: 22) {
+            LazyHStack(alignment: .top, spacing: 22) {
                 ForEach(library.folders) { folder in
                     Button { open(folder) } label: {
                         VStack(alignment: .leading, spacing: 10) {
@@ -133,8 +134,7 @@ struct BookGrid: View {
     /// What page the covers are on, when it isn't the shelf.
     var from: String?
     let open: (Book.ID) -> Void
-    private struct New: Identifiable { let id: Book.ID }
-    @State private var new: New?
+    @State private var ask: BookAsk?
 
     var body: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 96, maximum: 150), spacing: 18)], spacing: 18) {
@@ -143,25 +143,14 @@ struct BookGrid: View {
                     Cover(book: book).modifier(Ring(isChosen: book.id == shown, radius: Cover.radius)).matchedTransitionSource(id: Step.book(book.id, from: folder?.id ?? from), in: covers).contentShape(.rect)
                 }
                 .buttonStyle(CoverButton())
-                .contextMenu { if !book.isPaper { menu(book) } }
+                .contextMenu { BookMenu(library: library, book: book, folder: folder) { ask = $0 } }
                 // iOS draws what is dragged outside the page, where the library isn't known.
                 .draggable(book.isPaper ? "" : book.id) { Cover(book: book).frame(width: 84).environment(library) }
                 .scrollTransition { cover, phase in cover.scaleEffect(phase.isIdentity ? 1 : 0.94) }
                 .accessibilityLabel("\(book.title), \(book.author)").accessibilityAddTraits(book.id == shown ? .isSelected : [])
             }
         }
-        .sheet(item: $new) { FolderForm(folder: nil, chosen: [$0.id]) }
-    }
-
-    @ViewBuilder private func menu(_ book: Book) -> some View {
-        if let folder {
-            Button("Take out of \(folder.name)", systemImage: "folder.badge.minus") { library.take([book.id], outOf: folder) }
-        }
-        let others = library.folders.filter { $0.id != folder?.id && !$0.books.contains(book.id) }
-        Menu("Add to collection", systemImage: "folder.badge.plus") {
-            ForEach(others) { other in Button(other.name) { library.put([book.id], in: other) } }
-            Button("New collection", systemImage: "plus") { new = New(id: book.id) }
-        }
+        .modifier(BookAsks(ask: $ask))
     }
 }
 

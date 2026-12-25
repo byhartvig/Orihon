@@ -22,7 +22,7 @@ struct Cover: View {
             .clipShape(.rect(cornerRadius: Self.radius, style: .continuous))
             .overlay { RoundedRectangle(cornerRadius: Self.radius, style: .continuous).strokeBorder(Color.ink.opacity(0.08), lineWidth: 0.5) }
             // Tried again when the server is there again.
-            .task(id: "\(book.id) \(book.updatedAt) \(image == nil && library.isOffline)") { image = await Covers.shared.image(of: book, from: library) }
+            .task(id: "\(book.id) \(book.coverAt ?? book.updatedAt) \(image == nil && library.isOffline)") { image = await Covers.shared.image(of: book, from: library) }
             .accessibilityHidden(true)
     }
 
@@ -71,10 +71,12 @@ final class Covers {
         let key = "\(Self.name(book)) \(size)"
         if let task = coming[key] { return await task.value }
         let task = Task { () -> UIImage? in
-            let file = Library.coversFolder.appending(path: Self.name(book))
-            if let image = await Self.read(file, size) { return image }
-            guard let data = await library.cover(of: book) else { return nil }
-            return await Self.keep(data, in: file, size)
+            // The shelf has a small copy of its own, which comes many times faster.
+            let whole = Library.coversFolder.appending(path: Self.name(book)), small = Library.coversFolder.appending(path: "small-\(Self.name(book))")
+            if size == .shelf, let image = await Self.read(small, size) { return image }
+            if let image = await Self.read(whole, size) { return image }
+            guard let data = await library.cover(of: book, small: size == .shelf) else { return nil }
+            return await Self.keep(data, in: size == .shelf ? small : whole, size)
         }
         coming[key] = task
         let image = await task.value
@@ -83,7 +85,7 @@ final class Covers {
         return image
     }
 
-    private static func name(_ book: Book) -> String { "\(book.id.replacing("/", with: "_"))-\(Int(book.updatedAt)).img" }
+    private static func name(_ book: Book) -> String { "\(book.id.replacing("/", with: "_"))-\(book.coverAt.map { "c\(Int($0))" } ?? "\(Int(book.updatedAt))").img" }
 
     @concurrent private static func read(_ file: URL, _ size: Size) async -> UIImage? { (try? Data(contentsOf: file)).flatMap { small($0, size) } }
 

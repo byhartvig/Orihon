@@ -77,6 +77,14 @@ final class Library {
     @ObservationIgnored private var writing: Task<Void, Never>?
     @ObservationIgnored private var writer: Task<Void, Never>?
     @ObservationIgnored private var isStale = false
+    /// Something has changed that can wait until the app is left.
+    @ObservationIgnored private var isUnwritten = false
+    @ObservationIgnored private var latest: [String: Place] = [:]
+    @ObservationIgnored private var placing: Task<Void, Never>?
+    /// How many times in a row the server couldn't be reached.
+    @ObservationIgnored private var misses = 0
+    /// Where a book was, when it is read on from somewhere else.
+    @ObservationIgnored var left: [Book.ID: Place] = [:]
     @ObservationIgnored private var sending: Task<Void, Never>?
     @ObservationIgnored private var telling: Task<Void, Never>?
     @ObservationIgnored private var told: Glance?
@@ -85,6 +93,8 @@ final class Library {
 
     private nonisolated static let folder = URL.applicationSupportDirectory.appending(path: "Orihon")
     private nonisolated static let file = folder.appending(path: "library.json")
+    /// The places since everything was last written. A page is turned often, and the whole library is long.
+    private nonisolated static let latestFile = folder.appending(path: "places.json")
     private static let booksFolder = folder.appending(path: "Books")
     static let coversFolder = URL.cachesDirectory.appending(path: "Covers")
 
@@ -96,8 +106,16 @@ final class Library {
         }
         for folder in [Self.booksFolder, Self.coversFolder] { try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
         OpenCurrentBook.open = { [weak self] in self?.wanted = self?.current?.id }
+        // The keychain outlives an app that is deleted. A login without a library is from the last time it was here.
+        if !FileManager.default.fileExists(atPath: Self.file.path) { Keychain.clear() }
         guard let data = try? Data(contentsOf: Self.file), let saved = try? JSONDecoder().decode(Saved.self, from: data) else { return }
         self.saved = saved
+        if let data = try? Data(contentsOf: Self.latestFile), let latest = try? JSONDecoder().decode([String: Place].self, from: data) {
+            for (id, place) in latest where place.updatedAt > saved.places[id]?.updatedAt ?? 0 {
+                self.saved!.places[id] = place
+                self.saved!.unsent.insert(id)
+            }
+        }
         if let tokens = Keychain.load() { server = Server(address: saved.address, tokens: tokens) } else { needsLogin = true }
         lookForFiles()
     }
@@ -114,7 +132,7 @@ final class Library {
 
     func book(_ id: String?) -> Book? { books.first { $0.id == id } }
     func place(in book: Book) -> Place? { saved?.places[book.id] }
-    func pages(in book: Book) -> Int? { saved?.pages[book.id] }
+    func pages(in book: Book) -> Int? { saved?.pages[book.id] ?? book.pages }
     func bookmarks(in book: Book) -> [Bookmark] { saved?.bookmarks[book.id] ?? [] }
     func lines(in book: Book) -> [Underline] { saved?.lines?[book.id] ?? [] }
 
@@ -126,19 +144,18 @@ final class Library {
 
     // MARK: Login
 
-    func signIn(address: URL, username: String, password: String) async throws {
-        await enter(try await Server.signIn(address: address, username: username, password: password))
-    }
+    /// Whether going in with this login would take the notes on the phone away.
+    func losesNotes(_ login: Server.SignedIn) -> Bool { hasNotes && isAnother(login) }
+    private func isAnother(_ login: Server.SignedIn) -> Bool { saved.map { $0.address != login.server.address || $0.username != login.username } ?? true }
 
     /// Goes in with a login the server has given.
     func enter(_ login: Server.SignedIn) async {
-        let address = login.server.address
-        Keychain.save(login.tokens)
         // Signing in again to the same library keeps what was read in the meantime.
-        if saved?.address != address || saved?.username != login.username {
+        if isAnother(login) {
             removeFiles()
-            saved = Saved(address: address, username: login.username)
+            saved = Saved(address: login.server.address, username: login.username)
         }
+        Keychain.save(login.tokens)
         server = login.server
         needsLogin = false
         write()
@@ -183,16 +200,25 @@ final class Library {
                 // Read further on another device since? Then that is where the book is.
                 if let theirs = places[id], theirs.updatedAt > mine.updatedAt { saved!.unsent.remove(id) } else { places[id] = mine }
             }
-            saved!.places = places
+            var isChanged = saved!.places != places
+            if isChanged { saved!.places = places }
             await send()
             await sendSittings()
-            let books = try await server.books()
+            // Not every server lets everyone see the collections.
+            async let kept = try? server.folders()
+            let (books, isNew) = try await server.books(), folders = await kept
             guard saved != nil else { return }
-            saved!.books = books.sorted { $0.addedAt > $1.addedAt }
-            // Not every server lets everyone see them.
-            if let folders = try? await server.folders(), saved != nil { saved!.folders = folders }
-            isOffline = false
-            write()
+            if isNew || saved!.books.count != books.count {
+                saved!.books = books.sorted { $0.addedAt > $1.addedAt }
+                isChanged = true
+            }
+            if let folders, saved!.folders != folders {
+                saved!.folders = folders
+                isChanged = true
+            }
+            if isOffline { isOffline = false }
+            misses = 0
+            if isChanged { write() }
             tellWidgets()
             tellSpotlight()
         } catch {
@@ -208,7 +234,9 @@ final class Library {
         now.unsent.insert(book.id)
         // In one go: everything on the screen that shows a book looks again each time.
         saved = now
-        write()
+        latest[book.id] = place
+        isUnwritten = true
+        writeLatest()
         let time = UIApplication.shared.beginBackgroundTask()
         Task {
             await send()
@@ -219,7 +247,10 @@ final class Library {
     /// The book is read on from a place that was only looked at.
     func goOn(from place: Place, in book: Book) {
         var place = place
+        let old = self.place(in: book)
         place.updatedAt = Date.now.timeIntervalSince1970 * 1000
+        place.again = old?.isFinished == true ? true : old?.again
+        if let old, old.isStarted, old.place != nil { left[book.id] = old }
         save(place, in: book)
     }
 
@@ -319,7 +350,16 @@ final class Library {
     // MARK: Underlined passages
 
     func add(_ line: Underline, in book: Book) { setLines(in: book) { $0 = ($0.filter { $0.id != line.id } + [line]).sorted { $0.fraction < $1.fraction } } }
-    func removeLines(_ ids: [String], in book: Book) { setLines(in: book) { $0.removeAll { ids.contains($0.id) } } }
+    /// With the note that was written at them. Until something else is done, iOS can put them back when the phone is shaken.
+    func removeLines(_ ids: [String], in book: Book, undo: UndoManager?) {
+        let gone = lines(in: book).filter { ids.contains($0.id) }
+        guard !gone.isEmpty else { return }
+        setLines(in: book) { $0.removeAll { ids.contains($0.id) } }
+        undo?.registerUndo(withTarget: self) { library in
+            MainActor.assumeIsolated { library.setLines(in: book) { lines in lines = (lines.filter { line in !gone.contains { $0.id == line.id } } + gone).sorted { $0.fraction < $1.fraction } } }
+        }
+        undo?.setActionName(String(localized: "Remove Line"))
+    }
     /// Kept at once and written a moment later, so nothing is lost and not every letter is written.
     func setNote(_ note: String, for line: Underline, in book: Book) {
         guard let index = saved?.lines?[book.id]?.firstIndex(where: { $0.id == line.id }), saved?.lines?[book.id]?[index].note != note else { return }
@@ -537,7 +577,8 @@ final class Library {
         let before = importing
         importing = Task {
             await before?.value
-            for file in files {
+            var fetchedAt = Date.now
+            for (index, file) in files.enumerated() {
                 let isLent = file.startAccessingSecurityScopedResource()
                 defer { if isLent { file.stopAccessingSecurityScopedResource() } }
                 do {
@@ -555,7 +596,10 @@ final class Library {
                     notAdded.append((file.lastPathComponent, reason(error)))
                 }
                 if let now = adding { adding = (now.done + 1, now.of) }
+                // They come on the shelf along the way, but with many of them not after each.
+                guard index == files.count - 1 || fetchedAt < .now - 8 else { continue }
                 await refresh()
+                fetchedAt = .now
             }
             if let now = adding, now.done >= now.of { adding = nil }
         }
@@ -769,11 +813,16 @@ final class Library {
     // MARK: Finished
 
     func setFinished(_ isFinished: Bool, _ book: Book) {
-        var place = place(in: book) ?? Place(place: nil, fraction: 0, isFinished: false, updatedAt: 0)
+        // Unread, it begins at the first page.
+        var place = isFinished ? place(in: book) ?? Place(place: nil, fraction: 0, isFinished: true, updatedAt: 0) : Place(place: nil, fraction: 0, isFinished: false, updatedAt: 0)
         place.isFinished = isFinished
+        place.again = nil
         place.updatedAt = Date.now.timeIntervalSince1970 * 1000
         save(place, in: book)
     }
+
+    /// From the first page, and the time before still counts.
+    func readAgain(_ book: Book) { save(Place(place: nil, fraction: 0, isFinished: false, updatedAt: Date.now.timeIntervalSince1970 * 1000, again: true), in: book) }
 
     private func send() async {
         // One at a time, so an older place never arrives after a newer one.
@@ -794,7 +843,7 @@ final class Library {
                 if saved?.places[id] == place { saved?.unsent.remove(id) }
             }
             if isOffline { isOffline = false }
-            write()
+            isUnwritten = true
         }
         sending = task
         await task.value
@@ -807,11 +856,14 @@ final class Library {
         }
     }
 
-    /// While the app is open it asks for the server now and then, so what was read without it is sent as soon as it is back.
+    /// While the app is open it asks for the server now and then, so what was read without it is sent as soon as it is back. On a
+    /// long journey it asks less and less often, since each time costs battery.
     private func tryAgain() {
         guard trying == nil else { return }
+        misses += 1
+        let wait = [30, 60, 120, 300][min(misses, 4) - 1]
         trying = Task {
-            try? await Task.sleep(for: .seconds(30))
+            try? await Task.sleep(for: .seconds(wait))
             trying = nil
             // When the app is opened again it asks by itself.
             if isOffline, UIApplication.shared.applicationState == .active { await refresh() }
@@ -942,7 +994,7 @@ final class Library {
         onPhone.remove(book.id)
     }
 
-    func cover(of book: Book) async -> Data? { try? await server?.cover(of: book.id) }
+    func cover(of book: Book, small: Bool) async -> Data? { try? await server?.cover(of: book.id, small: small) }
 
     private func lookForFiles() {
         let files = (try? FileManager.default.contentsOfDirectory(at: Self.booksFolder, includingPropertiesForKeys: nil)) ?? []
@@ -955,6 +1007,8 @@ final class Library {
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         }
         Covers.shared.forget()
+        (latest, left) = ([:], [:])
+        writeLatest()
         onPhone = []
         downloads = [:]
         for task in fetching.values { task.cancel() }
@@ -964,7 +1018,8 @@ final class Library {
     /// Away from the screen's own work: with many books it takes longer than a page may take to turn.
     /// One at a time, so nothing older is written on top, and nothing is left after signing out.
     private func write() {
-        isStale = true
+        (isStale, isUnwritten) = (true, false)
+        latest = [:]
         guard writer == nil else { return }
         let time = UIApplication.shared.beginBackgroundTask()
         writer = Task {
@@ -975,6 +1030,26 @@ final class Library {
             writer = nil
             UIApplication.shared.endBackgroundTask(time)
         }
+    }
+
+    /// The app is left. What could wait is written now.
+    func leave() { if isUnwritten { write() } }
+
+    private func writeLatest() {
+        let latest = latest, before = placing, time = UIApplication.shared.beginBackgroundTask()
+        placing = Task {
+            await before?.value
+            await Self.write(latest)
+            UIApplication.shared.endBackgroundTask(time)
+        }
+    }
+
+    @concurrent private static func write(_ latest: [String: Place]) async {
+        guard !latest.isEmpty else {
+            try? FileManager.default.removeItem(at: latestFile)
+            return
+        }
+        try? JSONEncoder().encode(latest).write(to: latestFile, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 
     @concurrent private static func write(_ saved: Saved?) async {

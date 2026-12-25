@@ -82,6 +82,17 @@ nonisolated final class PageCamera: NSObject, AVCaptureVideoDataOutputSampleBuff
         }
     }
 
+    @objc private func warmed() { queue.async { self.slowDown() } }
+
+    /// Large pictures many times a second make the phone warm, and a page that lies still doesn't need them. A warm phone gets even fewer.
+    private func slowDown() {
+        guard let device else { return }
+        let rate: Double = [.serious, .critical].contains(ProcessInfo.processInfo.thermalState) ? 12 : 20
+        guard device.activeFormat.videoSupportedFrameRateRanges.contains(where: { $0.minFrameRate <= rate && rate <= $0.maxFrameRate }), (try? device.lockForConfiguration()) != nil else { return }
+        device.activeVideoMinFrameDuration = CMTime(value: 1, timescale: CMTimeScale(rate))
+        device.unlockForConfiguration()
+    }
+
     private static let turns = [0, 90, 0, 270, 0, 180]
 
     private func begin() -> Bool {
@@ -104,6 +115,8 @@ nonisolated final class PageCamera: NSObject, AVCaptureVideoDataOutputSampleBuff
                 if device.isAutoFocusRangeRestrictionSupported { device.autoFocusRangeRestriction = .near }
                 device.unlockForConfiguration()
             }
+            slowDown()
+            NotificationCenter.default.addObserver(self, selector: #selector(warmed), name: ProcessInfo.thermalStateDidChangeNotification, object: nil)
         }
         isBusy = false
         session.startRunning()

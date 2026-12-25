@@ -46,7 +46,7 @@ struct SearchView: View {
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search your books")
         .navigationBarTitleDisplayMode(.inline)
         // Only Bogreol looks in the text of the books.
-        .toolbar { if library.keepsReading { ToolbarItem(placement: .topBarTrailing) { Button("Find a page on paper", systemImage: "text.viewfinder") { isPointing = true } } } }
+        .toolbar { if library.keepsReading { ToolbarItem(placement: .topBarTrailing) { Button("Find a page on paper", systemImage: "doc.viewfinder") { isPointing = true } } } }
         .fullScreenCover(isPresented: $isPointing, onDismiss: { (peek, pointed) = (pointed, nil) }) { FindPageView { pointed = $0 } }
         .task(id: wanted) {
             guard wanted.count > 2 else { return inside = ("", []) }
@@ -94,9 +94,9 @@ struct SearchView: View {
                                 Button { peek = every } label: {
                                     HStack(spacing: 5) {
                                         Text("\(found.more) more in this book")
-                                        Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).accessibilityHidden(true)
+                                        Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).accessibilityHidden(true)
                                     }
-                                    .font(.app(14, .subheadline)).foregroundStyle(Color.quiet).frame(minHeight: 32).contentShape(.rect)
+                                    .font(.app(14, .subheadline)).foregroundStyle(Color.quiet).frame(minHeight: 44).contentShape(.rect)
                                 }
                                 .buttonStyle(.plain).disabled(!book.isReadable).matchedTransitionSource(id: every.id, in: covers)
                             }

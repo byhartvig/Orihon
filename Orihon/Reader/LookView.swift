@@ -89,7 +89,7 @@ struct LookForm: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            Form { Group {
                 Section {
                     Stepper(value: $look.size, in: PageLook.sizes.first!...PageLook.sizes.last!, step: 5) {
                         LabeledContent("Size") { Text(Double(look.size) / 100, format: .percent.locale(.app)).monospacedDigit().contentTransition(.numericText(value: Double(look.size))).animation(.snappy, value: look.size) }
@@ -101,15 +101,15 @@ struct LookForm: View {
                     Toggle("Spaced letters", isOn: $look.isSpaced)
                 }
                 Section {
-                    Picker("Guide", selection: $look.guide) {
+                    Picker("Reading guide", selection: $look.guide) {
                         Text("Off").tag(PageLook.Guide.off)
                         Text("Line").tag(PageLook.Guide.line)
                         Text("Sentence").tag(PageLook.Guide.sentence)
                         Text("Paragraph").tag(PageLook.Guide.paragraph)
                     }
-                } footer: { Text("The rest of the page fades. Tap to go on.") }
+                } footer: { Text("The rest of the page fades. Tap to go on.").modifier(Aside()) }
                 if let isTranslated {
-                    Section { Toggle("Translation", isOn: isTranslated) } footer: { Text("Your own language under each paragraph.") }
+                    Section { Toggle("Translation", isOn: isTranslated) } footer: { Text("Your own language under each paragraph.").modifier(Aside()) }
                 }
                 Section {
                     Toggle("Hands-free", isOn: $isHandsFree.animation())
@@ -118,15 +118,15 @@ struct LookForm: View {
                             LabeledContent("Tempo") { Text(Double(tempo) / 100, format: .percent.locale(.app)).monospacedDigit().contentTransition(.numericText(value: Double(tempo))).animation(.snappy, value: tempo) }
                         }
                     }
-                } footer: { Text("The pages turn by themselves, as fast as you read.") }
+                } footer: { Text("The pages turn by themselves, as fast as you read.").modifier(Aside()) }
                 if let focus {
-                    Section { Toggle("Focus", isOn: focus) } footer: { Text("The book fills the whole screen while you read.") }
+                    Section { Toggle("Focus", isOn: focus) } footer: { Text("The book fills the whole screen while you read.").modifier(Aside()) }
                 }
                 if let isHeld {
-                    Section { Toggle("Lock rotation", isOn: isHeld) } footer: { Text("The page stays as it is when you lie down.") }
+                    Section { Toggle("Lock rotation", isOn: isHeld) } footer: { Text("The page stays as it is when you lie down.").modifier(Aside()) }
                 }
                 Section {
-                    Picker("Lines", selection: $look.spacing) {
+                    Picker("Line spacing", selection: $look.spacing) {
                         Text("The book’s").tag(PageLook.Spacing.book)
                         Text("Tight").tag(PageLook.Spacing.tight)
                         Text("Normal").tag(PageLook.Spacing.normal)
@@ -137,7 +137,7 @@ struct LookForm: View {
                         Text("Normal").tag(PageLook.Margins.normal)
                         Text("Wide").tag(PageLook.Margins.wide)
                     }
-                    Picker("Edge", selection: $look.edges) {
+                    Picker("Text edge", selection: $look.edges) {
                         Text("The book’s").tag(PageLook.Edges.book)
                         Text("Straight").tag(PageLook.Edges.straight)
                         Text("Loose").tag(PageLook.Edges.loose)
@@ -149,7 +149,7 @@ struct LookForm: View {
                         Text("Scroll").tag(PageLook.Turning.scroll)
                     }
                 }
-            }
+            }.listRowBackground(Color.page) }
             .onPaper(.surface)
             .fileImporter(isPresented: $isAddingTypeface, allowedContentTypes: OwnTypeface.kinds, allowsMultipleSelection: true) { result in
                 guard case .success(let files) = result, !files.isEmpty else { return }
@@ -193,7 +193,7 @@ private struct PageCard: View {
 
 extension View {
     /// So a light page can be seen on a light table.
-    func cardShadow(_ isShown: Bool = true) -> some View { shadow(color: .black.opacity(isShown ? 0.12 : 0), radius: 18, y: 8) }
+    func cardShadow(_ isShown: Bool = true) -> some View { shadow(color: .black.opacity(isShown ? 0.12 : 0), radius: isShown ? 18 : 0, y: isShown ? 8 : 0) }
 }
 
 /// SwiftUI can't set text straight at both edges, so UIKit draws it.

@@ -15,6 +15,9 @@ struct NoteView: View {
     let peek: (() -> Void)?
     /// Whether what is underlined may be looked up. Nil until the reader has said so.
     @AppStorage("lookUp") private var mayLookUp: Bool?
+    /// It was asked for in the menu, and has to be allowed first.
+    @State private var asks = false
+    @State private var isRemoving = false
     @State private var met: [ReaderPage.Met] = []
     @State private var note: String
     @State private var isTranslating = false
@@ -54,8 +57,12 @@ struct NoteView: View {
         .task { if let page { met = await page.met(before: line) } }
         .translationPresentation(isPresented: $isTranslating, text: line.text)
         .sheet(isPresented: $isInDictionary) { DictionaryView(word: word) }
+        .alert("Remove the line and your note?", isPresented: $isRemoving) {
+            Button("Remove", role: .destructive, action: remove)
+            Button("Cancel", role: .cancel) {}
+        }
         .onAppear { if now.answer == nil, mayLookUp == true, library.canLookUp { library.lookUp(line, in: book) } }
-        .animation(.easeOut(duration: 0.25), value: mayLookUp)
+        .animation(.easeOut(duration: 0.25), value: mayLookUp).animation(.easeOut(duration: 0.25), value: asks)
         .onChange(of: note) { library.setNote(note.trimmingCharacters(in: .whitespacesAndNewlines), for: line, in: book) }
     }
 
@@ -66,13 +73,13 @@ struct NoteView: View {
         case .failed(let reason):
             Text(reason).font(.app(16)).foregroundStyle(Color.quiet).transition(.blurReplace)
         case nil:
-            if let answer = now.answer {
+            if library.canLookUp, asks || now.answer == nil && mayLookUp == nil { question.transition(.blurReplace) } else if let answer = now.answer {
                 if answer.sentences.isEmpty {
                     Text("Nothing was found").font(.app(16)).foregroundStyle(Color.quiet).transition(.blurReplace)
                 } else {
                     Text(Self.text(answer)).font(.app(17)).lineSpacing(5).transition(.blurReplace)
                 }
-            } else if mayLookUp == nil, library.canLookUp { question.transition(.blurReplace) }
+            }
         }
     }
 
@@ -83,10 +90,10 @@ struct NoteView: View {
             Text(LookUpPrivacy.text).font(.app(16)).lineSpacing(3).foregroundStyle(Color.quiet)
             HStack(spacing: 10) {
                 Button("Allow") {
-                    mayLookUp = true
+                    (mayLookUp, asks) = (true, false)
                     library.lookUp(line, in: book)
                 }
-                Button("Don’t allow") { mayLookUp = false }
+                Button("Don’t allow") { (mayLookUp, asks) = (false, false) }
             }
             .buttonStyle(.glass).controlSize(.large).font(.app(16)).fontWeight(.medium)
         }
@@ -120,8 +127,8 @@ struct NoteView: View {
             Button("Translate", systemImage: "translate") { isTranslating = true }
             // A dictionary knows words, not sentences.
             if word.split(separator: " ").count < 4 { Button("Dictionary", systemImage: "character.book.closed") { isInDictionary = true } }
-            if library.canLookUp, library.lookUp(of: line, in: book) != .asking { Button(now.answer == nil ? "Look up" : "Look up again", systemImage: now.answer == nil ? "magnifyingglass" : "arrow.clockwise") { library.lookUp(line, in: book) } }
-            Button("Remove the line", systemImage: "trash", role: .destructive, action: remove)
+            if library.canLookUp, library.lookUp(of: line, in: book) != .asking { Button(now.answer == nil ? "Look up" : "Look up again", systemImage: now.answer == nil ? "magnifyingglass" : "arrow.clockwise") { if mayLookUp == true { library.lookUp(line, in: book) } else { asks = true } } }
+            Button("Remove the line", systemImage: "trash", role: .destructive) { if now.note.isEmpty { remove() } else { isRemoving = true } }
         } label: {
             Image(systemName: "ellipsis").font(.system(size: 16, weight: .medium)).foregroundStyle(Color.quiet).frame(width: 44, height: 44).contentShape(.rect)
         }
@@ -239,6 +246,10 @@ struct MarkList: View {
             .onDelete { remove($0.map { marks[$0].id }) }
         }
         .listStyle(.plain).onPaper()
+        // The ribbon says nothing of what it can do, so it is told here.
+        .overlay {
+            if marks.isEmpty { ContentUnavailableView { Label("No notes yet", systemImage: "bookmark") } description: { Text("Pull the ribbon to keep a page. Pull it all the way to read for ten minutes.") } }
+        }
     }
 }
 

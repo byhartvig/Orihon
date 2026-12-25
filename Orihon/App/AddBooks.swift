@@ -14,6 +14,16 @@ struct AddBooks: ViewModifier {
             .fileImporter(isPresented: $isChoosing, allowedContentTypes: Self.kinds, allowsMultipleSelection: true) { result in
                 if case .success(let files) = result { library.add(files) }
             }
+    }
+}
+
+/// What the library has to tell, in whichever part of the app one is.
+struct Told: ViewModifier {
+    @Environment(Library.self) private var library
+
+    func body(content: Content) -> some View {
+        content
+            .alert("The folder for your notes is gone", isPresented: Bindable(library).isFolderGone) { Button("OK") {} } message: { Text("Your notes are still in Orihon. Choose another folder to go on.") }
             .alert("Not everything was added", isPresented: Binding { !library.notAdded.isEmpty } set: { if !$0 { library.notAdded = [] } }) {
                 Button("OK") {}
             } message: {

@@ -80,6 +80,9 @@ DANISH = {
     "The rabbit-hole went str": "Kaninhullet gik lige ud som en tunnel et stykke og dykkede så brat nedad, så brat, at Alice ikke nåede at tænke på at standse, før hun mærkede, at hun faldt ned i en meget dyb brønd.",
 }
 
+# Told before the book is opened. The others are only known once they have been.
+PAGES = {"hunger": 254, "dracula": 602, "frankenstein": 313, "moby": 847, "dorian": 301}
+
 def item(i, book):
     year, publisher, genres = FACTS.get(book["id"], (None, None, []))
     file = HERE / f"{book['id']}.epub"
@@ -88,7 +91,7 @@ def item(i, book):
     # The one without a cover shows how the app sets a title by itself.
     cover = None if book["id"] in ("time", "island", "told") else "/cover.jpg"
     added = NOW - i * DAY if book["id"] in FACTS else NOW + DAY
-    return {"id": book["id"], "addedAt": added, "updatedAt": added, "mediaType": "book", "media": {"metadata": metadata, "coverPath": cover, "ebookFormat": {"walden": "pdf", "rabbit": "cbz"}.get(book["id"], "epub"), "size": file.stat().st_size if file.exists() else 412_000}}
+    return {"id": book["id"], "addedAt": added, "updatedAt": added, "mediaType": "book", "media": {"metadata": metadata, "coverPath": cover, "coverAt": added, "pages": PAGES.get(book["id"]), "ebookFormat": {"walden": "pdf", "rabbit": "cbz"}.get(book["id"], "epub"), "size": file.stat().st_size if file.exists() else 412_000}}
 
 
 def words(epub):

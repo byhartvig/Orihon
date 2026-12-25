@@ -103,8 +103,9 @@ final class ScanDesk {
 
     @concurrent private static func write(_ book: ScannedBook, _ cover: Data?) async {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try? JSONEncoder().encode(book).write(to: bookFile, options: .atomic)
-        if let cover { try? cover.write(to: coverFile, options: .atomic) }
+        let options: Data.WritingOptions = [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
+        try? JSONEncoder().encode(book).write(to: bookFile, options: options)
+        if let cover { try? cover.write(to: coverFile, options: options) }
     }
 
     func clear() {
