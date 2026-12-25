@@ -2,7 +2,8 @@ name: App
 on:
   push:
     branches: [main, "claude/**"]
-    paths-ignore: ["**.md"]
+    # What only sends the app doesn't change it.
+    paths-ignore: ["**.md", ".github/workflows/**", "tests/testflight.sh"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -58,18 +59,5 @@ jobs:
     name: TestFlight
     needs: test
     if: github.event_name == 'push' && github.ref == 'refs/heads/claude/relaxed-volta-t4k39r'
-    runs-on: xcode-27
-    timeout-minutes: 45
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
-      HAS_KEY: ${{ secrets.APP_STORE_KEY != '' }}
-    steps:
-      - uses: actions/checkout@v4
-      - name: Send to TestFlight
-        if: env.HAS_KEY == 'true'
-        run: tests/testflight.sh
-        env:
-          APP_STORE_KEY: ${{ secrets.APP_STORE_KEY }}
-          APP_STORE_KEY_ID: ${{ secrets.APP_STORE_KEY_ID }}
-          APP_STORE_ISSUER_ID: ${{ secrets.APP_STORE_ISSUER_ID }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    uses: ./.github/workflows/testflight.yml
+    secrets: inherit

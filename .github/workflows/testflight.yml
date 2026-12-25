@@ -1,0 +1,29 @@
+name: TestFlight
+# After the tests in app.yml, or at once when the way it is sent has changed.
+on:
+  workflow_call:
+  push:
+    branches: [claude/relaxed-volta-t4k39r]
+    paths: [.github/workflows/testflight.yml, tests/testflight.sh]
+permissions:
+  contents: read
+concurrency:
+  group: testflight
+jobs:
+  send:
+    name: Send
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+      HAS_KEY: ${{ secrets.APP_STORE_KEY != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Send to TestFlight
+        if: env.HAS_KEY == 'true'
+        run: tests/testflight.sh
+        env:
+          APP_STORE_KEY: ${{ secrets.APP_STORE_KEY }}
+          APP_STORE_KEY_ID: ${{ secrets.APP_STORE_KEY_ID }}
+          APP_STORE_ISSUER_ID: ${{ secrets.APP_STORE_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
