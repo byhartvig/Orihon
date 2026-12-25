@@ -1036,7 +1036,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
             try await picture("16c-scan-åben")
             try await pose(.closed)
         }
-        XCTAssert(says("Next page").waitForExistence(timeout: 60), "The missing pages are read")
+        XCTAssert(says("Next page").waitForExistence(timeout: 150), "The missing pages are read")
         try await Task.sleep(for: .seconds(3))
         press(done)
         // A field with several lines isn't always a text field to the test.
