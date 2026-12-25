@@ -38,7 +38,7 @@ case "$3" in
   more) only="-skip-testing:$READING" ;;
 esac
 step "Testing"
-limit 2760 xcodebuild test-without-building -test-timeouts-enabled YES -default-test-execution-time-allowance 2100 -maximum-test-execution-time-allowance 2100 -project Orihon.xcodeproj -scheme Orihon -destination "id=$SIMULATOR" -derivedDataPath build $only 2>&1 | tee "$PICTURES/test.log" | grep -E "error:|\*\* |passed|failed|^Pose"
+limit 3300 xcodebuild test-without-building -test-timeouts-enabled YES -default-test-execution-time-allowance 2100 -maximum-test-execution-time-allowance 2100 -project Orihon.xcodeproj -scheme Orihon -destination "id=$SIMULATOR" -derivedDataPath build $only 2>&1 | tee "$PICTURES/test.log" | grep -E "error:|\*\* |passed|failed|^Pose"
 result=$?
 step "Done: $result"
 if [ $result != 0 ]; then

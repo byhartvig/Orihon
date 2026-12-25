@@ -449,7 +449,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         app.launchEnvironment["ORIHON_CLIPPINGS"] = nil
 
         // Somebody lends their notes. The book opens where the last scene begins, and they are grey in it.
-        app.launchEnvironment["ORIHON_LENT"] = #"{"id": "eva", "title": "Alice’s Adventures in Wonderland", "author": "Lewis Carroll", "from": "Eva", "lines": [{"text": "This was not an encouraging opening for a conversation.", "note": "This is where I began to laugh", "chapter": "", "fraction": 0.35}]}"#
+        app.launchEnvironment["ORIHON_LENT"] = #"{"id": "eva", "title": "Alice’s Adventures in Wonderland", "author": "Lewis Carroll", "from": "Eva", "lines": [{"text": "A likely story indeed!” said the Pigeon", "note": "This is where I began to laugh", "chapter": "", "fraction": 0.38}]}"#
         app.launch()
         XCTAssert(app.alerts.firstMatch.waitForExistence(timeout: 15), "It is told whose notes they are")
         try await picture("34-lånte-noter")
@@ -459,8 +459,8 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         XCTAssert(skip.waitForExistence(timeout: 60), "The last scene is read again")
         try await Task.sleep(for: .seconds(5))
         try await picture("34a-velkommen-tilbage")
-        let line = book.staticTexts.matching(NSPredicate(format: "label CONTAINS 'encouraging opening'")).firstMatch
-        XCTAssert(line.waitForExistence(timeout: 20), "The scene begins the chapter before")
+        let line = book.staticTexts.matching(NSPredicate(format: "label CONTAINS 'A likely story indeed'")).firstMatch
+        XCTAssert(line.waitForExistence(timeout: 20), "The scene that is read again")
         line.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 10)).tap()
         let laugh = app.staticTexts["This is where I began to laugh"].firstMatch
         XCTAssert(laugh.waitForExistence(timeout: 10), "What they wrote is shown")

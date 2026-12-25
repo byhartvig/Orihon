@@ -59,7 +59,7 @@ struct HomeView: View {
             hasBegun = true
             read(book)
         }
-        .task { if let text = Testing.clippings { library.keep(Clipping.read(text)) } }
+        .task(id: library.books.isEmpty) { if let text = Testing.clippings, !library.books.isEmpty { library.keep(Clipping.read(text)) } }
         .task(id: library.books.isEmpty) { if let lent = Testing.lent, !library.books.isEmpty { library.borrow(lent) } }
         .onChange(of: library.wanted, initial: true) {
             // The window that has the book already is the one.
