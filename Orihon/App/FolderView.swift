@@ -96,15 +96,34 @@ struct FolderPage: View {
     let open: (Book.ID) -> Void
     @State private var isEditing = false
     @State private var isDeleting = false
+    /// Whether the name has been rolled away, and stands in the bar instead.
+    @State private var isPast = false
 
     var body: some View {
         if let folder = library.folder(id) {
-            ScrollView {
-                BookGrid(books: library.books(in: folder), shown: shown, covers: covers, folder: folder, open: open).padding(24)
+            let books = library.books(in: folder)
+            GeometryReader { proxy in
+                let space = Space(proxy)
+                ScrollView {
+                    VStack(spacing: 0) {
+                        if !books.isEmpty {
+                            FolderIcon(books: books).padding(.bottom, 24)
+                            Text(folder.name).font(.book(29, .title)).lineLimit(3).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
+                            Text(books.count == 1 ? "1 book" : "\(books.count) books").font(.app(16)).foregroundStyle(Color.ink.opacity(0.75)).padding(.top, 6)
+                        }
+                        BookGrid(books: books, shown: shown, covers: covers, folder: folder, open: open).padding(.top, 36)
+                    }
+                    .padding(.horizontal, 24).padding(.top, 12).padding(.bottom, 24)
+                    // Reaches far up, so no edge of it is seen when the page is pulled down.
+                    .background(alignment: .top) {
+                        if let first = books.first { CoverGlow(book: first, height: 760).frame(width: space.size.width).offset(x: (space.safe.trailing - space.safe.leading) / 2, y: -300) }
+                    }
+                }
+                .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 200 } action: { isPast = $1 }
             }
             .background(Color.page)
-            .overlay { if library.books(in: folder).isEmpty { ContentUnavailableView("No books yet", systemImage: "folder") } }
-            .navigationTitle(folder.name).navigationBarTitleDisplayMode(.large)
+            .overlay { if books.isEmpty { ContentUnavailableView("No books yet", systemImage: "folder") } }
+            .navigationTitle(isPast || books.isEmpty ? folder.name : "").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu("More", systemImage: "ellipsis") {

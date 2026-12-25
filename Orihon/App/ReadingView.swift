@@ -10,6 +10,7 @@ struct ReadingView: View {
     /// The day that was pressed, written as the server writes it.
     @State private var day: String?
     @State private var path: [Book.ID] = []
+    @State private var roll = Roll()
     let read: (Book) -> Void
 
     var body: some View {
@@ -26,7 +27,13 @@ struct ReadingView: View {
                     .listRowSeparator(.hidden).listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 6, leading: 24, bottom: 6, trailing: 24))
                 }
             }
-            .listStyle(.plain).frame(maxWidth: 720).frame(maxWidth: .infinity).background(Color.page)
+            .listStyle(.plain).scrollContentBackground(.hidden).frame(maxWidth: 720).frame(maxWidth: .infinity)
+            .onScrollGeometryChange(for: CGFloat.self) { max(0, $0.contentOffset.y + $0.contentInsets.top).rounded() } action: { roll.way = min(420, $1) }
+            .background(alignment: .top) {
+                // In the colours of the book that was read the most, and rolled away with the page.
+                if let most { RollingGlow(book: most, roll: roll) }
+            }
+            .background(Color.page)
             .overlay { if year == nil { if let problem { Text(problem).foregroundStyle(Color.quiet) } else { ProgressView() } } }
             .toolbar {
                 if let year, year.years.count > 1 {
@@ -43,6 +50,8 @@ struct ReadingView: View {
         .task(id: chosen) { await fetch() }
     }
 
+    private var most: Book? { year?.books.max { $0.seconds < $1.seconds }.flatMap { library.book($0.id) }.flatMap { $0.hasCover ? $0 : nil } }
+
     private func fetch() async {
         // What was shown the last time is there at once.
         if year == nil { year = library.lastYear }
@@ -58,7 +67,7 @@ struct ReadingView: View {
     private func summary(_ year: ReadingYear) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(Self.time(day.map { year.days[$0] ?? 0 } ?? year.seconds)).font(.book(52, .largeTitle)).contentTransition(.numericText()).minimumScaleFactor(0.6).lineLimit(1)
-            Text(day.flatMap(Self.date) ?? Self.words(year)).foregroundStyle(Color.quiet).contentTransition(.opacity)
+            Text(day.flatMap(Self.date) ?? Self.words(year)).foregroundStyle(Color.ink.opacity(0.75)).contentTransition(.opacity)
         }
         .animation(.smooth(duration: 0.3), value: day)
         .accessibilityElement(children: .combine)
@@ -100,6 +109,21 @@ struct ReadingView: View {
         if year.year == year.years.first, year.streak.now > 1 { words.append(String(localized: "\(year.streak.now) days in a row")) }
         if year.finished > 0 { words.append(year.finished == 1 ? String(localized: "1 book finished") : String(localized: "\(year.finished) books finished")) }
         return words.isEmpty ? String(localized: "\(year.days.count) days") : words.joined(separator: " · ")
+    }
+}
+
+/// How far the page is rolled. Kept by itself, so only the light moves with it and the year isn't drawn again and again.
+@Observable private final class Roll { var way: CGFloat = 0 }
+
+private struct RollingGlow: View {
+    let book: Book
+    let roll: Roll
+    var body: some View {
+        VStack(spacing: 0) {
+            CoverGlow(book: book, height: 420).offset(y: -roll.way)
+            Spacer(minLength: 0)
+        }
+        .ignoresSafeArea()
     }
 }
 

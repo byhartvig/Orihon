@@ -24,20 +24,17 @@ struct ShelfView: View {
     @State private var link = ""
     private struct Opened: Identifiable { let book: Book; let line: Underline; var id: String { line.id } }
     @State private var opened: Opened?
+    @State private var pulled: CGFloat = 0
+    /// How tall the cover of the book being read is for its width, and whether it can't be had.
+    @State private var shape: CGFloat?
+    @State private var isBare = false
 
     var body: some View {
         let books = books
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                if let (book, line) = library.lineOfTheDay { remembered(book, line).padding(.bottom, 40) }
-                if let current = library.current { CurrentBook(book: current, covers: covers, open: { open(current.id) }, read: { read(current) }).padding(.bottom, 60) }
-                if !library.folders.isEmpty { FolderRow(covers: covers) { openFolder($0.id) }.padding(.bottom, 44) }
-                heading.padding(.bottom, 8)
-                BookGrid(books: books, shown: shown, covers: covers) { open($0) }
-            }
-            .padding(.horizontal, 24).padding(.top, 20).padding(.bottom, 24)
+        GeometryReader { proxy in
+            let space = Space(proxy)
+            shelf(books, space, title: titleTop(space))
         }
-        .background(Color.page)
         .overlay {
             if books.isEmpty, library.current == nil, which == .all {
                 if library.isRefreshing {
@@ -54,7 +51,11 @@ struct ShelfView: View {
                 }
             }
         }
-        .refreshable { await library.refresh() }
+        .task(id: "\(library.current?.id ?? "") \(library.current?.updatedAt ?? 0) \(library.isOffline)") {
+            guard let current = library.current, current.hasCover else { return }
+            let image = await Covers.shared.image(of: current, from: library)
+            if !Task.isCancelled { (shape, isBare) = (image.map { CoverFront.shape(of: $0) }, image == nil) }
+        }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu("Add a book", systemImage: "plus") {
@@ -94,6 +95,43 @@ struct ShelfView: View {
             let books = library.unsentCount > 0 ? String(localized: "Books are removed from this phone. Some places in them haven’t reached the server yet and may be lost.") : String(localized: "Books are removed from this phone. They stay on the server.")
             Text(verbatim: library.hasNotes ? "\(books) \(String(localized: "Your notes are only on this phone and are deleted."))" : books)
         }
+    }
+
+    /// The book being read fills the top of the shelf, low enough for its button and high enough for what is below to be seen. Nil when
+    /// it stands on the shelf like the others: beside another page, on a low screen, or without a cover.
+    private func titleTop(_ space: Space) -> CGFloat? {
+        guard shown == nil, let current = library.current, current.hasCover, !isBare, space.size.height > space.size.width else { return nil }
+        let shape = shape ?? Covers.shared.known(current).map(CoverFront.shape) ?? 1.5
+        return max(200, min(space.size.width * shape - 80, space.size.height * 0.42)).rounded()
+    }
+
+    private func shelf(_ books: [Book], _ space: Space, title: CGFloat?) -> some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                let line = library.lineOfTheDay
+                if title == nil, let line { remembered(line.book, line.line).padding(.bottom, 40) }
+                if let current = library.current {
+                    if let title { CurrentFront(book: current, title: title, open: { open(current.id) }, read: { read(current) }).padding(.bottom, 44) } else {
+                        CurrentBook(book: current, covers: covers, open: { open(current.id) }, read: { read(current) }).padding(.bottom, 60)
+                    }
+                }
+                if title != nil, let line { remembered(line.book, line.line).padding(.bottom, 40) }
+                if !library.folders.isEmpty { FolderRow(covers: covers) { openFolder($0.id) }.padding(.bottom, 44) }
+                heading.padding(.bottom, 8)
+                BookGrid(books: books, shown: shown, covers: covers) { open($0) }
+            }
+            .padding(.horizontal, 24).padding(.top, title == nil ? 20 : 0).padding(.bottom, 24)
+            .background(alignment: .top) {
+                if let title, let current = library.current {
+                    CoverFront(book: current, width: space.size.width, title: title, paper: .page, bar: space.safe.top)
+                        .matchedTransitionSource(id: Step.book(current.id, from: nil), in: covers)
+                        .scaleEffect(1 + pulled / (title + CoverFront.below), anchor: .bottom)
+                        .offset(x: (space.safe.trailing - space.safe.leading) / 2)
+                }
+            }
+        }
+        .refreshable { await library.refresh() }
+        .modifier(UnderCover(title: title, paper: .page, pulled: $pulled))
     }
 
     /// What the books are sorted by, and the way to everything else there is to choose here.
@@ -205,6 +243,31 @@ private extension ShelfView.Order {
         case .author: "Author"
         case .series: "Series"
         }
+    }
+}
+
+/// The book being read, on top of its own cover.
+private struct CurrentFront: View {
+    @Environment(Library.self) private var library
+    let book: Book
+    let title: CGFloat
+    let open: () -> Void
+    let read: () -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Button(action: open) {
+                VStack(spacing: 6) {
+                    Text(book.title).font(.book(29, .title)).foregroundStyle(Color.ink).lineLimit(3).minimumScaleFactor(0.7)
+                    Text(book.author).font(.app(16)).foregroundStyle(Color.ink.opacity(0.75)).lineLimit(1)
+                }
+                .padding(.top, title).frame(maxWidth: .infinity).contentShape(.rect)
+            }
+            .buttonStyle(.plain).accessibilityLabel(book.title)
+            ReadButton(book: book, read: read).padding(.top, 22)
+            if let state = library.state(of: book) { Text(state).font(.app(15, .subheadline)).foregroundStyle(Color.ink.opacity(0.75)).monospacedDigit().padding(.top, 12) }
+        }
+        .multilineTextAlignment(.center).frame(maxWidth: .infinity)
     }
 }
 

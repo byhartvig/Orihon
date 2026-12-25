@@ -15,7 +15,7 @@ struct EndView: View {
         ScrollView {
             VStack(spacing: 8) {
                 Text("The end").font(.book(32, .title)).accessibilityAddTraits(.isHeader)
-                Text(book.title).font(.app(16)).foregroundStyle(Color.quiet).multilineTextAlignment(.center)
+                Text(book.title).font(.app(16)).foregroundStyle(Color.ink.opacity(0.75)).multilineTextAlignment(.center)
                 if let next {
                     HStack(spacing: 18) {
                         Cover(book: next).frame(width: 76)
@@ -41,6 +41,15 @@ struct EndView: View {
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         }
         .scrollBounceBehavior(.basedOnSize)
+        .background {
+            if book.hasCover {
+                VStack(spacing: 0) {
+                    CoverGlow(book: book, height: 300)
+                    Spacer(minLength: 0)
+                }
+                .ignoresSafeArea()
+            }
+        }
         .onPaper()
         .presentationDetents([.height(max(180, height)), .large])
     }

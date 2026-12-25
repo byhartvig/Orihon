@@ -284,7 +284,9 @@
     "Books" : {},
     "this week" : {},
     "%@ this week" : {},
-    "How long you have read, day by day." : {}
+    "How long you have read, day by day." : {},
+    "1 book" : {},
+    "%lld books" : {}
   },
   "version" : "1.0"
 }

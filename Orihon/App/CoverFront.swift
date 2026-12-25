@@ -89,3 +89,62 @@ struct CoverFront: View {
         return UIImage(cgImage: made)
     }
 }
+
+/// A page that begins with a cover all the way up. Pulled down, the cover grows instead of leaving the top of the screen.
+struct UnderCover: ViewModifier {
+    /// Where the title begins. Nil when the page has no cover at its top.
+    let title: CGFloat?
+    let paper: Color
+    @Binding var pulled: CGFloat
+    @State private var isPast = false
+
+    func body(content: Content) -> some View {
+        content
+            .scrollClipDisabled(title != nil)
+            .onScrollGeometryChange(for: CGFloat.self) { max(0, -$0.contentOffset.y - $0.contentInsets.top) } action: { pulled = $1 }
+            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > (title ?? 0) - 80 } action: { isPast = $1 }
+            .scrollEdgeEffectHidden(title != nil && !isPast, for: .top)
+            .background(paper)
+            .ignoresSafeArea(edges: title == nil ? [] : .top)
+    }
+}
+
+/// The colours of a cover as light at the top of a page, fading downwards. For pages that are about more than one book.
+struct CoverGlow: View {
+    @Environment(Library.self) private var library
+    let book: Book
+    let height: CGFloat
+    @State private var light: UIImage?
+
+    var body: some View {
+        // Faint enough for words to be read on the darkest and the lightest cover.
+        ZStack { if let light { Image(uiImage: light).resizable().transition(.opacity) } }
+            .frame(maxWidth: .infinity).frame(height: height)
+            .opacity(0.42)
+            .task(id: "\(book.id) \(book.updatedAt)") {
+                guard let image = await Covers.shared.image(of: book, from: library) else { return light = nil }
+                let made = await Self.light(of: image)
+                if !Task.isCancelled { withAnimation(.easeOut(duration: 0.35)) { light = made } }
+            }
+            .allowsHitTesting(false).accessibilityHidden(true)
+    }
+
+    /// Small, for nothing in it is sharp. It fades in the picture itself, so nothing has to be done while the page is scrolled.
+    @concurrent private static func light(of image: UIImage) async -> UIImage? {
+        let size = CGSize(width: 120, height: 120), format = UIGraphicsImageRendererFormat()
+        (format.scale, format.opaque) = (1, true)
+        // The upper part, for the title of the book often stands at the bottom.
+        let whole = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            image.draw(in: CGRect(x: 0, y: 0, width: size.width, height: size.width * CoverFront.shape(of: image)))
+        }
+        guard let picture = CIImage(image: whole) else { return nil }
+        let blur = CIFilter.gaussianBlur()
+        (blur.inputImage, blur.radius) = (picture.clampedToExtent(), 14)
+        let slope = CIFilter.smoothLinearGradient()
+        (slope.point0, slope.point1, slope.color0, slope.color1) = (.zero, CGPoint(x: 0, y: size.height * 0.62), .black, .white)
+        let blend = CIFilter.blendWithMask()
+        (blend.inputImage, blend.backgroundImage, blend.maskImage) = (blur.outputImage?.cropped(to: picture.extent), CIImage(color: .clear).cropped(to: picture.extent), slope.outputImage?.cropped(to: picture.extent))
+        guard let output = blend.outputImage, let made = CIContext().createCGImage(output, from: picture.extent) else { return nil }
+        return UIImage(cgImage: made)
+    }
+}

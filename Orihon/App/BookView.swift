@@ -14,9 +14,8 @@ struct BookView: View {
     @State private var isEditing = false
     @State private var problem: LocalizedStringResource?
     @State private var opened: Underline?
-    /// How far the page is pulled down past its top, and whether the cover has left it.
+    /// How far the page is pulled down past its top.
     @State private var pulled: CGFloat = 0
-    @State private var isPast = false
     /// How tall the cover is for its width, once it has come.
     @State private var shape: CGFloat?
 
@@ -65,7 +64,7 @@ struct BookView: View {
                     if book.isReadable { ReadButton(book: book) { read(book) }.padding(.top, 22) }
                     if library.downloads[book.id] == .failed {
                         Text("The book couldn’t be fetched").font(.app(15, .subheadline)).fontWeight(.medium).padding(.top, 12)
-                    } else if let state {
+                    } else if let state = library.state(of: book) {
                         Text(state).font(.app(15, .subheadline)).foregroundStyle(quiet).monospacedDigit().padding(.top, 12)
                     }
                 }
@@ -96,25 +95,12 @@ struct BookView: View {
                 }
             }
         }
-        .scrollClipDisabled(title != nil)
-        .onScrollGeometryChange(for: CGFloat.self) { max(0, -$0.contentOffset.y - $0.contentInsets.top) } action: { pulled = $1 }
-        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > (title ?? 0) - 80 } action: { isPast = $1 }
-        .scrollEdgeEffectHidden(title != nil && !isPast, for: .top)
-        .background(isBeside ? Color.surface : Color.page)
-        .ignoresSafeArea(edges: title == nil ? [] : .top)
+        .modifier(UnderCover(title: title, paper: isBeside ? .surface : .page, pulled: $pulled))
         // One that is opened from Siri or a widget may not have its cover yet.
         .task(id: "\(book.id) \(book.updatedAt) \(library.isOffline)") { if let image = await Covers.shared.image(of: book, from: library) { shape = CoverFront.shape(of: image) } }
     }
 
     private var isStarted: Bool { library.place(in: book)?.isStarted == true }
-
-    private var state: String? {
-        guard let place = library.place(in: book) else { return nil }
-        if place.isFinished { return String(localized: "Finished") }
-        guard place.fraction > 0 else { return nil }
-        guard let pages = library.pages(in: book) else { return place.fraction.formatted(.percent.precision(.fractionLength(0)).locale(.app)) }
-        return String(localized: "Page \(max(1, Int((place.fraction * Double(pages)).rounded()))) of \(pages)")
-    }
 
     @ViewBuilder private func row(_ heading: LocalizedStringKey, _ others: [Book]) -> some View {
         if !others.isEmpty {
@@ -179,5 +165,16 @@ struct BookView: View {
             }
             if !book.isPaper { Section { Button("Delete", systemImage: "trash", role: .destructive) { isDeleting = true } } }
         }
+    }
+}
+
+extension Library {
+    /// How far into the book one is, in words.
+    func state(of book: Book) -> String? {
+        guard let place = self.place(in: book) else { return nil }
+        if place.isFinished { return String(localized: "Finished") }
+        guard place.fraction > 0 else { return nil }
+        guard let pages = self.pages(in: book) else { return place.fraction.formatted(.percent.precision(.fractionLength(0)).locale(.app)) }
+        return String(localized: "Page \(max(1, Int((place.fraction * Double(pages)).rounded()))) of \(pages)")
     }
 }
