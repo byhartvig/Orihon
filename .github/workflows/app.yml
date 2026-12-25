@@ -52,3 +52,24 @@ jobs:
           xcodebuild build -project Orihon.xcodeproj -scheme Orihon -configuration Release -destination "generic/platform=iOS" -derivedDataPath release CODE_SIGNING_ALLOWED=NO 2>&1 | tee release.log | grep -E "error:|warning:|\*\* " | sort -u
           du -sh release/Build/Products/Release-iphoneos/Orihon.app
           ls release/Build/Products/Release-iphoneos/Orihon.app/PlugIns/*
+
+  # A version that has passed every test goes to TestFlight by itself, when the repository has the keys.
+  testflight:
+    name: TestFlight
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/claude/relaxed-volta-t4k39r'
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+      HAS_KEY: ${{ secrets.APP_STORE_KEY != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Send to TestFlight
+        if: env.HAS_KEY == 'true'
+        run: tests/testflight.sh
+        env:
+          APP_STORE_KEY: ${{ secrets.APP_STORE_KEY }}
+          APP_STORE_KEY_ID: ${{ secrets.APP_STORE_KEY_ID }}
+          APP_STORE_ISSUER_ID: ${{ secrets.APP_STORE_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
