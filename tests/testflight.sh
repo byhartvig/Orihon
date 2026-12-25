@@ -19,6 +19,7 @@ echo "::add-mask::$team"
 [ "$team" = "$APPLE_TEAM_ID" ] || echo "::warning::APPLE_TEAM_ID isn't the team the key belongs to. The key's own team is used"
 APPLE_TEAM_ID=$team
 
+# The tests only build with DEBUG. What is in Testing.swift must be in both its halves, or this is where it stops.
 # Apple signs it when it is sent. Signed here, every new Mac would ask Apple for another certificate, and there is a limit to those.
 xcodebuild archive -project Orihon.xcodeproj -scheme Orihon -destination "generic/platform=iOS" -archivePath "$work/Orihon.xcarchive" -derivedDataPath "$work/build" CODE_SIGNING_ALLOWED=NO DEVELOPMENT_TEAM="$APPLE_TEAM_ID" 2>&1 | show
 app="$work/Orihon.xcarchive/Products/Applications/Orihon.app"
