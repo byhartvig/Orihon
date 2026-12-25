@@ -1233,7 +1233,8 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
 
     /// Rolls the shelf until a cover is well above the bar at the bottom. It may also have been rolled past.
     @MainActor private func bringUp(_ cover: XCUIElement) async throws {
-        func isHere() -> Bool { isShown(cover) && cover.firstMatch.frame.midY < app.frame.height * 0.8 }
+        // An iPhone Duo has its bar on the side, and the last row can't be rolled any higher than this.
+        func isHere() -> Bool { isShown(cover) && cover.firstMatch.frame.maxY < app.frame.height - (canFold ? 12 : 100) }
         for step in 0..<14 where !isHere() {
             if step < 6 { app.swipeUp(velocity: .slow) } else { app.swipeDown() }
             try await Task.sleep(for: .seconds(1))
