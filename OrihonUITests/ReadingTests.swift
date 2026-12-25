@@ -374,10 +374,15 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
     @MainActor private func rests(_ what: String) async throws {
         func work() async throws -> Double { (try JSONSerialization.jsonObject(with: await call("test/work")) as? [String: Double])?["seconds"] ?? 0 }
         try await Task.sleep(for: .seconds(8))
-        let before = try await work()
-        try await Task.sleep(for: .seconds(25))
-        let share = try await (work() - before) / 25 * 100
-        print("At rest on \(what): \(share.formatted(.number.precision(.fractionLength(1)))) %")
+        var share = 0.0
+        // The simulator now and then starts a web page of its own, which is counted too. What the app does by itself goes on, so it is there the second time as well.
+        for _ in 0..<2 {
+            let before = try await work()
+            try await Task.sleep(for: .seconds(25))
+            share = try await (work() - before) / 25 * 100
+            print("At rest on \(what): \(share.formatted(.number.precision(.fractionLength(1)))) %")
+            if share < 8 { break }
+        }
         XCTAssertLessThan(share, 8, "The app rests on \(what)")
     }
 
