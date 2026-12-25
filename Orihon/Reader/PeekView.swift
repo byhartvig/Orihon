@@ -27,7 +27,8 @@ struct PeekView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                PaperView(print: print).ignoresSafeArea()
+                // PDFKit draws its pages on plain paper.
+                if peek.book.isPdf { Color(hex: print.background).ignoresSafeArea() } else { PaperView(print: print).ignoresSafeArea() }
                 if isHere == true {
                     Group {
                         if peek.book.isPdf { PdfPeek(peek: peek, print: print, isReady: $isReady, place: $place) } else { PagePeek(peek: peek, look: look, isReady: $isReady, place: $place) }

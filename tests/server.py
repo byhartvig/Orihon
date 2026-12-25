@@ -2,7 +2,7 @@
 
 python3 tests/server.py [port]   (username "reader", password "correct horse")
 """
-import copy, datetime, difflib, html, io, json, os, pathlib, random, re, sys, time, urllib.parse, zipfile
+import copy, datetime, difflib, html, io, json, os, pathlib, random, re, subprocess, sys, time, urllib.parse, zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qsl, unquote, urlsplit
 
@@ -186,6 +186,17 @@ class Handler(BaseHTTPRequestHandler):
             BOOKS.append({**BOOKS[0], "id": "island", "title": "The Island", "author": "Nobody"})
             BOOKS.append({**BOOKS[0], "id": "told", "title": "Told aloud", "author": "Nobody"})
             return self.answer({})
+        if path in ("/test/dark", "/test/light"):
+            subprocess.run(["xcrun", "simctl", "ui", os.environ["SIMULATOR"], "appearance", path.rsplit("/", 1)[1]], timeout=60, check=True)
+            return self.answer({})
+        # How many seconds the app and its pages have worked since they began.
+        if path == "/test/work":
+            busy = 0
+            for line in subprocess.run(["ps", "-Ao", "time=,comm="], capture_output=True, text=True, timeout=30).stdout.splitlines():
+                time, _, name = line.strip().partition(" ")
+                if name.endswith("/Orihon.app/Orihon") or "WebKit.WebContent" in name or "WebKit.GPU" in name:
+                    busy += sum(float(part) * 60 ** at for at, part in enumerate(reversed(time.split(":"))))
+            return self.answer({"seconds": busy})
         if path in ("/test/down", "/test/up"):
             Handler.down = path == "/test/down"
             return self.answer({})

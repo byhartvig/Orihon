@@ -341,6 +341,49 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         try await pose(.closed)
     }
 
+    /// Left alone, the app does nothing, or the phone gets warm. Afterwards, how it looks in the dark.
+    @MainActor func testRest() async throws {
+        try await launchFresh()
+        try await signIn()
+        try await Task.sleep(for: .seconds(20))
+        try await rests("shelf")
+        press(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Dracula'")).allElementsBoundByIndex.last { $0.isHittable } ?? app.buttons["Dracula"])
+        try await rests("the page of a book")
+        _ = try await call("test/dark")
+        try await Task.sleep(for: .seconds(3))
+        try await picture("40a-mørk-bogside")
+        goBack()
+        try await Task.sleep(for: .seconds(2))
+        try await picture("40b-mørk-bogreol")
+        tab("Reading")
+        try await Task.sleep(for: .seconds(3))
+        try await picture("40c-mørk-læsning")
+        tab("Books")
+        press(resume)
+        try await Task.sleep(for: .seconds(canFold ? 45 : 12))
+        try await rests("the controls over a page")
+        try await picture("40d-mørk-læser")
+        tap(0.5)
+        try await rests("a page")
+        try await picture("40e-mørk-side")
+        // Ten minutes, while the ribbon is on its way up.
+        pull(app.descendants(matching: .any)["Bookmark"].firstMatch, 230)
+        try await rests("a page with the ribbon down")
+        try await picture("40f-mørk-ti-minutter")
+        _ = try await call("test/light")
+    }
+
+    /// Nothing is asked of the app meanwhile, for each question makes it work.
+    @MainActor private func rests(_ what: String) async throws {
+        func work() async throws -> Double { (try JSONSerialization.jsonObject(with: await call("test/work")) as? [String: Double])?["seconds"] ?? 0 }
+        try await Task.sleep(for: .seconds(8))
+        let before = try await work()
+        try await Task.sleep(for: .seconds(25))
+        let share = try await (work() - before) / 25 * 100
+        print("At rest on \(what): \(share.formatted(.number.precision(.fractionLength(1)))) %")
+        XCTAssertLessThan(share, 8, "The app rests on \(what)")
+    }
+
     /// Two books beside each other on an open iPhone Duo.
     @MainActor func testZTwoBooks() async throws {
         guard canFold else { return }
@@ -490,7 +533,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
             try await picture("23b-pdf-ved-ordene")
             let still = try await place("walden")
             XCTAssertEqual(still, "2", "A look at the words doesn't move the place")
-            press(app.buttons["Close"])
+            closePeek()
             try await Task.sleep(for: .seconds(2))
             field.tap()
         }
@@ -512,7 +555,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         try await picture("23c-forsmag-næste-side")
         let after = try await place("alice")
         XCTAssertEqual(after, before, "A look at the words doesn't move the place")
-        press(app.buttons["Close"])
+        closePeek()
         try await Task.sleep(for: .seconds(2))
         press(found)
         for _ in 0..<60 where !goOn.exists || !goOn.isHittable || !goOn.isEnabled { try await Task.sleep(for: .seconds(1)) }
@@ -598,14 +641,10 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
 
         XCTAssert(app.staticTexts["Constable"].exists)
         try await picture("05e-bogside")
-        XCUIDevice.shared.appearance = .dark
-        try await Task.sleep(for: .seconds(2))
-        try await picture("05f-bogside-mørk")
         app.swipeUp()
         try await Task.sleep(for: .seconds(1))
         try await picture("05g-bogside-rullet")
         app.swipeDown()
-        XCUIDevice.shared.appearance = .light
         try await Task.sleep(for: .seconds(2))
         goBack()
         try await year()
@@ -1027,6 +1066,13 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         try await Task.sleep(for: .seconds(1))
         goBack()
         try await Task.sleep(for: .seconds(2))
+    }
+
+    /// The search field behind it has a button of the same name.
+    @MainActor private func closePeek() {
+        let button = app.buttons.matching(NSPredicate(format: "label == 'Close'")).allElementsBoundByIndex.first { $0.isHittable }
+        XCTAssertNotNil(button, "The page can be put away")
+        button?.tap()
     }
 
     /// The search has iOS's own name, in the language of the phone.
