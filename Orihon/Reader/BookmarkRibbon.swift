@@ -78,13 +78,20 @@ final class RibbonView: UIView {
     func update(isMarked: Bool, isAway: Bool, tip: Double, long: Double, deep: Double, left: Double) {
         guard touch == nil, (cloth.isMarked, cloth.isAway, cloth.tip, cloth.long, cloth.deep, cloth.left) != (isMarked, isAway, tip, long, deep, left) else { return }
         let isOver = cloth.left > 0 && left == 0
+        // One of the thirty small steps on its way up. The cloth needn't fall into place again for that, which would make the phone warm.
+        let isSmall = left > 0 && cloth.left > left && cloth.isAsleep && (cloth.isMarked, cloth.isAway, cloth.tip, cloth.long, cloth.deep) == (isMarked, isAway, tip, long, deep)
         (cloth.isMarked, cloth.isAway, cloth.tip, cloth.long, cloth.deep, cloth.left) = (isMarked, isAway, tip, long, deep, left)
         if isOver {
             // The ten minutes are over: a small tug, and nothing more.
             landing.impactOccurred()
             if !UIAccessibility.isReduceMotionEnabled { cloth.nudge() }
         }
-        move()
+        if isSmall { rise() } else { move() }
+    }
+
+    private func rise() {
+        cloth.settle()
+        UIView.transition(with: self, duration: 0.6, options: [.transitionCrossDissolve, .allowUserInteraction]) { self.layer.setNeedsDisplay(); self.layer.displayIfNeeded() }
     }
 
     func turned(to fraction: Double) {

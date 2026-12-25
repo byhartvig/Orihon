@@ -51,14 +51,14 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         XCTAssert(app.webViews.firstMatch.waitForExistence(timeout: 60))
         _ = app.activityIndicators.firstMatch.waitForNonExistence(timeout: 60)
         try await Task.sleep(for: .seconds(3))
-        tap(0.5)
+        try await controls("Contents")
         press(app.buttons["Contents"])
         let chapter = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Rabbit-Hole'")).firstMatch
         try await bringOut(chapter)
         press(chapter)
         XCTAssert(chapter.waitForNonExistence(timeout: 10), "The contents are put away")
         try await Task.sleep(for: .seconds(3))
-        if !isShown(app.buttons["Appearance"]) { tap(0.5) }
+        try await controls("Appearance")
         press(app.buttons["Appearance"])
         let look = app.staticTexts["look"].firstMatch
         XCTAssert(look.waitForExistence(timeout: 10))
@@ -79,7 +79,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         }
         let here = try await place("alice")
         XCTAssert(here.hasPrefix("epubcfi(/6/2!"), "Still in the first chapter: \(here)")
-        if !isShown(app.buttons["Close the book"]) { tap(0.5) }
+        try await controls("Close the book")
         press(app.buttons["Close the book"])
         try await Task.sleep(for: .seconds(2))
         signOut()
@@ -169,7 +169,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         }
         XCTAssert(heard.hasPrefix("epubcfi(/6/6"), "The narrator has come to the next chapter: \(heard)")
         try await Task.sleep(for: .seconds(10))
-        if !isShown(app.buttons["Close the book"]) { tap(0.5) }
+        try await controls("Close the book")
         XCTAssert(app.buttons["Read aloud"].waitForExistence(timeout: 5), "It stops at the end of the book")
         press(app.buttons["Close the book"])
         try await Task.sleep(for: .seconds(2))
@@ -259,7 +259,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         try await look(at: "27c-stor-udseende")
         press(app.buttons["Done"])
         try await Task.sleep(for: .seconds(2))
-        if !isShown(app.buttons["Contents"]) { tap(0.5) }
+        try await controls("Contents")
         press(app.buttons["Contents"])
         try await Task.sleep(for: .seconds(2))
         try await look(at: "27d-stor-indhold")
@@ -284,7 +284,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         press(chapter)
         XCTAssert(chapter.waitForNonExistence(timeout: 10), "The contents are put away")
         try await Task.sleep(for: .seconds(3))
-        if !isShown(app.buttons["Appearance"]) { tap(0.5) }
+        try await controls("Appearance")
         press(app.buttons["Appearance"])
         let look = app.staticTexts["look"].firstMatch
         XCTAssert(look.waitForExistence(timeout: 10))
@@ -361,10 +361,10 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         tab("Books")
         press(app.buttons["Continue"].firstMatch)
         try await Task.sleep(for: .seconds(canFold ? 45 : 12))
-        try await rests("the controls over a page")
+        try await rests("a page")
         try await picture("40d-mørk-læser")
         tap(0.5)
-        try await rests("a page")
+        try await rests("a page with its controls")
         try await picture("40e-mørk-side")
         // Ten minutes, while the ribbon is on its way up.
         pull(app.descendants(matching: .any)["Bookmark"].firstMatch, 230)
@@ -560,6 +560,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         press(found)
         for _ in 0..<60 where !goOn.exists || !goOn.isHittable || !goOn.isEnabled { try await Task.sleep(for: .seconds(1)) }
         press(goOn)
+        XCTAssert(goOn.waitForNonExistence(timeout: 10), "The page is put away: \(goOn.debugDescription)")
         try await Task.sleep(for: .seconds(canFold ? 45 : 8))
         try await picture("23d-læs-herfra")
         let chosen = try await newPlace("alice", not: before)
@@ -567,11 +568,11 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         XCTAssert(app.webViews.firstMatch.staticTexts.matching(NSPredicate(format: "label CONTAINS 'straight on like a tunnel'")).firstMatch.waitForExistence(timeout: 20), "The book opens where the words are")
 
         // Read aloud, and then one line at a time.
-        if !app.buttons["Read aloud"].exists { tap(0.5) }
+        try await controls("Read aloud")
         press(app.buttons["Read aloud"])
         try await Task.sleep(for: .seconds(4))
         try await picture("24-oplæsning")
-        if !isShown(app.buttons["Contents"]) { tap(0.5) }
+        try await controls("Contents")
         try await Task.sleep(for: .seconds(1))
         try await picture("24a-oplæsning-knapper")
         press(app.buttons["Reading aloud"].exists ? app.buttons["Reading aloud"] : app.buttons["Read aloud"])
@@ -581,7 +582,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         try await Task.sleep(for: .seconds(2))
 
         // From the last chapter past the last page: the next in the series lies ready.
-        if !isShown(app.buttons["Contents"]) { tap(0.5) }
+        try await controls("Contents")
         press(app.buttons["Contents"])
         try await Task.sleep(for: .seconds(1))
         let last = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Evidence'")).firstMatch
@@ -799,7 +800,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         try await choose("Original", forward: false)
         press(app.buttons["Done"])
         try await Task.sleep(for: .seconds(2))
-        if !isShown(app.buttons["Contents"]) { tap(0.5) }
+        try await controls("Contents")
         press(app.buttons["Contents"])
         let chapter = app.buttons["Down the Rabbit-Hole"].firstMatch
         for _ in 0..<4 where !chapter.exists || !chapter.isHittable { app.collectionViews.firstMatch.swipeDown() }
@@ -1061,7 +1062,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         _ = app.activityIndicators.firstMatch.waitForNonExistence(timeout: 60)
         try await Task.sleep(for: .seconds(3))
         try await picture("16f-læst-fra-papir")
-        if !isShown(app.buttons["Close the book"]) { tap(0.5) }
+        try await controls("Close the book")
         press(app.buttons["Close the book"])
         try await Task.sleep(for: .seconds(1))
         goBack()
@@ -1198,6 +1199,14 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
     /// XCTest halts the whole test when it can't tap something, so this looks first.
     /// iOS tells of the buttons in a bar that is hidden too.
     @MainActor private func isShown(_ found: XCUIElement) -> Bool { found.firstMatch.exists && found.firstMatch.isHittable }
+
+    /// A press on the page brings the controls. While a slow simulator still lays out the book, the page doesn't hear it.
+    @MainActor private func controls(_ one: String) async throws {
+        for _ in 0..<4 where !isShown(app.buttons[one]) {
+            tap(0.5)
+            for _ in 0..<8 where !isShown(app.buttons[one]) { try await Task.sleep(for: .milliseconds(500)) }
+        }
+    }
 
     @MainActor private func press(_ found: XCUIElement) {
         let element = found.firstMatch

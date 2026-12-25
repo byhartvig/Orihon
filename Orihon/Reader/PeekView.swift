@@ -26,22 +26,23 @@ struct PeekView: View {
 
     var body: some View {
         NavigationStack {
-            ZStack {
-                // PDFKit draws its pages on plain paper.
-                if peek.book.isPdf { Color(hex: print.background).ignoresSafeArea() } else { PaperView(print: print).ignoresSafeArea() }
-                if isHere == true {
-                    Group {
-                        if peek.book.isPdf { PdfPeek(peek: peek, print: print, isReady: $isReady, place: $place) } else { PagePeek(peek: peek, look: look, isReady: $isReady, place: $place) }
+            // The button has a place of its own below the page. Over it, the page would get the press.
+            VStack(spacing: 0) {
+                ZStack {
+                    if isHere == true {
+                        Group {
+                            if peek.book.isPdf { PdfPeek(peek: peek, print: print, isReady: $isReady, place: $place) } else { PagePeek(peek: peek, look: look, isReady: $isReady, place: $place) }
+                        }
+                        .opacity(isReady ? 1 : 0)
                     }
-                    .opacity(isReady ? 1 : 0)
-                    .ignoresSafeArea(edges: .bottom)
+                    if !isReady { found.transition(.opacity) }
                 }
-                if !isReady { found.transition(.opacity) }
-            }
-            .overlay(alignment: .bottom) {
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 Button("Read from here") { if let place { read(place) } }
-                    .buttonStyle(StrongButton()).disabled(place == nil).opacity(isReady ? 1 : 0).padding(.bottom, 12)
+                    .buttonStyle(StrongButton()).disabled(place == nil).opacity(isReady ? 1 : 0).padding(.vertical, 12)
             }
+            // PDFKit draws its pages on plain paper.
+            .background { if peek.book.isPdf { Color(hex: print.background).ignoresSafeArea() } else { PaperView(print: print).ignoresSafeArea() } }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { dismiss() } }
                 ToolbarItem(placement: .principal) { Text(peek.book.title).font(.app(15, .subheadline)).fontWeight(.semibold).lineLimit(1) }
@@ -84,7 +85,7 @@ private struct PagePeek: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let frame = PageFrame(top: 12, bottom: 104, left: 0, right: 0, columns: 1, gap: (30 / max(1, proxy.size.width) * 1000).rounded() / 10)
+            let frame = PageFrame(top: 12, bottom: 12, left: 0, right: 0, columns: 1, gap: (30 / max(1, proxy.size.width) * 1000).rounded() / 10)
             ReaderWebView(page: page)
                 .onChange(of: frame, initial: true) {
                     page.open(at: nil, bookmarks: [], lines: [], frame: frame, look: look, scheme: system)
@@ -115,7 +116,6 @@ private struct PdfPeek: View {
 
     var body: some View {
         PdfPages(paper: paper)
-            .padding(.bottom, 84)
             .overlay { if paper.isMissing { ContentUnavailableView("The book couldn’t be opened", systemImage: "doc") } }
             .onAppear {
                 paper.print(on: print)
