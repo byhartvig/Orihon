@@ -193,9 +193,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/test/work":
             busy = 0
             for line in subprocess.run(["ps", "-Ao", "time=,comm="], capture_output=True, text=True, timeout=30).stdout.splitlines():
-                time, _, name = line.strip().partition(" ")
+                spent, _, name = line.strip().partition(" ")
                 if name.endswith("/Orihon.app/Orihon") or "WebKit.WebContent" in name or "WebKit.GPU" in name:
-                    busy += sum(float(part) * 60 ** at for at, part in enumerate(reversed(time.split(":"))))
+                    busy += sum(float(part) * 60 ** at for at, part in enumerate(reversed(spent.split(":"))))
             return self.answer({"seconds": busy})
         if path in ("/test/down", "/test/up"):
             Handler.down = path == "/test/down"
