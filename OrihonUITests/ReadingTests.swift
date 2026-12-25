@@ -359,7 +359,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         try await Task.sleep(for: .seconds(3))
         try await picture("40c-mørk-læsning")
         tab("Books")
-        press(resume)
+        press(app.buttons["Continue"].firstMatch)
         try await Task.sleep(for: .seconds(canFold ? 45 : 12))
         try await rests("the controls over a page")
         try await picture("40d-mørk-læser")
