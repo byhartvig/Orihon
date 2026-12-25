@@ -94,6 +94,8 @@ struct WidgetSamples: View {
                 }
                 sample(330, 158) { ReadingGlance(reading: glance.reading, cover: cover, family: .systemMedium) }
                 sample(330, 158) { LineGlance(line: line, family: .systemMedium) }
+                sample(330, 158) { DaysGlance(glance: glance, date: .now, family: .systemMedium) }
+                sample(158, 158) { DaysGlance(glance: glance, date: .now, family: .systemSmall) }
                 HStack(spacing: 14) {
                     sample(158, 158) { ReadingGlance(reading: nil, cover: nil, family: .systemSmall) }
                     sample(158, 158) { LineGlance(line: nil, family: .systemSmall) }

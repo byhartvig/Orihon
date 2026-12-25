@@ -242,7 +242,7 @@ final class Library {
     func reading(in year: Int?) async throws -> ReadingYear {
         await sendSittings()
         let found = try await signedIn.reading(in: year)
-        if found.year == found.years.first {
+        if found.year == found.years.first, found != saved?.year {
             saved?.year = found
             write()
         }
@@ -687,25 +687,38 @@ final class Library {
 
     /// Writes down what the widgets show, when it has changed. Called when the app is left, not at every page.
     func tellWidgets() {
+        telling?.cancel()
+        // iOS stops an app that doesn't end in time.
+        let time = UIApplication.shared.beginBackgroundTask { [weak self] in self?.telling?.cancel() }
+        telling = Task {
+            defer { UIApplication.shared.endBackgroundTask(time) }
+            await writeGlance()
+            // The server counts the days. Without it they are as they were, and what it hasn't got yet.
+            guard !Task.isCancelled, keepsReading, (try? await reading(in: nil)) != nil else { return }
+            await writeGlance()
+        }
+    }
+
+    private func writeGlance() async {
         let book = current
         let reading = book.map { Glance.Reading(id: $0.id, title: $0.title, author: $0.author, fraction: place(in: $0)?.fraction ?? 0, pages: pages(in: $0), updatedAt: $0.updatedAt) }
         let lines = allLines.map { Glance.Line(id: $0.line.id, text: String($0.line.text.prefix(400)), book: $0.book.id, title: $0.book.title, madeAt: $0.line.madeAt ?? 0) }
-        let glance = Glance(reading: reading, lines: lines)
-        guard glance != told else { return }
-        told = glance
-        telling?.cancel()
-        let time = UIApplication.shared.beginBackgroundTask()
-        telling = Task {
-            defer { UIApplication.shared.endBackgroundTask(time) }
-            var cover: Data?
-            if let book, let image = await Covers.shared.image(of: book, from: self), image.size.height > 0 {
-                let small = await image.byPreparingThumbnail(ofSize: CGSize(width: 480 * image.size.width / image.size.height, height: 480))
-                cover = small?.jpegData(compressionQuality: 0.85)
-            }
-            if Task.isCancelled { return }
-            glance.write(cover: cover)
-            WidgetCenter.shared.reloadAllTimelines()
+        var glance = Glance(reading: reading, lines: lines)
+        if keepsReading, let year = lastYear {
+            let unsent = Dictionary((saved?.sittings ?? []).map { (Glance.day(Date(timeIntervalSince1970: $0.startedAt / 1000)), $0.seconds) }, uniquingKeysWith: +)
+            glance.keep(year.days.merging(unsent, uniquingKeysWith: +), after: told ?? Glance.read())
+            glance.streak = year.streak.now
         }
+        guard glance != told else { return }
+        var cover: Data?
+        if let book, let image = await Covers.shared.image(of: book, from: self), image.size.height > 0 {
+            let small = await image.byPreparingThumbnail(ofSize: CGSize(width: 480 * image.size.width / image.size.height, height: 480))
+            cover = small?.jpegData(compressionQuality: 0.85)
+        }
+        if Task.isCancelled { return }
+        told = glance
+        glance.write(cover: cover)
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     /// So a book can be found from the Home Screen.

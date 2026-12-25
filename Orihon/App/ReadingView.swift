@@ -4,16 +4,16 @@ import SwiftUI
 /// What was read in a year: the time, a dot for each day, and the books.
 struct ReadingView: View {
     @Environment(Library.self) private var library
-    @Environment(\.dismiss) private var dismiss
     @State private var year: ReadingYear?
     @State private var chosen: Int?
     @State private var problem: LocalizedStringResource?
     /// The day that was pressed, written as the server writes it.
     @State private var day: String?
-    let open: (Book.ID) -> Void
+    @State private var path: [Book.ID] = []
+    let read: (Book) -> Void
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             List {
                 if let year {
                     Group {
@@ -26,10 +26,9 @@ struct ReadingView: View {
                     .listRowSeparator(.hidden).listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 6, leading: 24, bottom: 6, trailing: 24))
                 }
             }
-            .listStyle(.plain).onPaper()
+            .listStyle(.plain).frame(maxWidth: 720).frame(maxWidth: .infinity).background(Color.page)
             .overlay { if year == nil { if let problem { Text(problem).foregroundStyle(Color.quiet) } else { ProgressView() } } }
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { dismiss() } }
                 if let year, year.years.count > 1 {
                     ToolbarItem(placement: .topBarTrailing) {
                         Menu(String(year.year)) {
@@ -39,8 +38,8 @@ struct ReadingView: View {
                 }
             }
             .navigationTitle("Your reading").navigationBarTitleDisplayMode(.inline)
+            .navigationDestination(for: Book.ID.self) { BookPage(id: $0, open: { path.append($0) }, read: read) }
         }
-        .presentationDetents([.large])
         .task(id: chosen) { await fetch() }
     }
 
@@ -67,7 +66,7 @@ struct ReadingView: View {
 
     private func row(_ read: ReadingYear.Read) -> some View {
         let book = library.book(read.id)
-        return Button { open(read.id) } label: {
+        return Button { path.append(read.id) } label: {
             HStack(spacing: 16) {
                 Cover(book: book ?? Book(id: read.id, title: read.title, author: read.author, genres: [], format: "", size: 0, addedAt: 0, updatedAt: 0, hasCover: false)).frame(width: 40)
                 VStack(alignment: .leading, spacing: 2) {
@@ -87,7 +86,7 @@ struct ReadingView: View {
     }
 
     static func time(_ seconds: Int) -> String {
-        Duration.seconds(seconds > 0 ? max(60, seconds) : 0).formatted(.units(allowed: [.hours, .minutes], width: .narrow).locale(.app))
+        Glance.time(seconds)
     }
 
     private static func date(_ day: String) -> String? {

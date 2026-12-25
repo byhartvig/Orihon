@@ -100,6 +100,78 @@ struct LineGlance: View {
     }
 }
 
+/// The time that was read this week, and a dot for each day of the last ones. The more was read, the larger the dot, as in the app.
+struct DaysGlance: View {
+    let glance: Glance
+    let date: Date
+    let family: WidgetFamily
+
+    var body: some View {
+        if glance.days?.values.contains(where: { $0 > 0 }) == true {
+            let week = Glance.weeks(1, until: date).first?.compactMap { $0 }.reduce(0) { $0 + glance.seconds(on: $1) } ?? 0
+            Group {
+                switch family {
+                case .accessoryRectangular:
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("\(Glance.time(week)) this week").font(.book(16)).fontWeight(.semibold).lineLimit(1).minimumScaleFactor(0.8)
+                        HStack(spacing: 4) { ForEach(Array((Glance.weeks(1, until: date).first ?? []).enumerated()), id: \.offset) { dot($1, 16) } }.widgetAccentable()
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                case .systemSmall:
+                    VStack(alignment: .leading, spacing: 0) {
+                        time(week)
+                        Spacer(minLength: 6)
+                        VStack(spacing: 0) {
+                            ForEach(Array(Glance.weeks(4, until: date).enumerated()), id: \.offset) { _, days in
+                                HStack(spacing: 0) { ForEach(Array(days.enumerated()), id: \.offset) { dot($1, 17).frame(maxWidth: .infinity) } }
+                            }
+                        }
+                    }
+                default:
+                    HStack(spacing: 20) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            time(week)
+                            Spacer(minLength: 6)
+                            if let streak, streak > 1 { Text("\(streak) days in a row").font(.app(13)).foregroundStyle(Color.quiet).lineLimit(1).minimumScaleFactor(0.8) }
+                        }
+                        Spacer(minLength: 0)
+                        HStack(spacing: 0) {
+                            ForEach(Array(Glance.weeks(10, until: date).enumerated()), id: \.offset) { _, days in
+                                VStack(spacing: 0) { ForEach(Array(days.enumerated()), id: \.offset) { dot($1, 17).frame(maxHeight: .infinity) } }
+                            }
+                        }
+                    }
+                }
+            }
+            .foregroundStyle(family == .accessoryRectangular ? AnyShapeStyle(.primary) : AnyShapeStyle(Color.ink))
+            .accessibilityElement(children: .ignore).accessibilityLabel("\(Glance.time(week)) this week")
+        } else {
+            Empty(text: "Nothing read yet", family: family)
+        }
+    }
+
+    /// It is over when a whole day has gone by.
+    private var streak: Int? {
+        let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: date) ?? date
+        return glance.seconds(on: date) > 0 || glance.seconds(on: yesterday) > 0 ? glance.streak : nil
+    }
+
+    private func time(_ seconds: Int) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(Glance.time(seconds)).font(.book(27)).lineLimit(1).minimumScaleFactor(0.6)
+            Text("this week").font(.app(13)).foregroundStyle(Color.quiet)
+        }
+    }
+
+    @ViewBuilder private func dot(_ day: Date?, _ cell: CGFloat) -> some View {
+        let seconds = day.map { glance.seconds(on: $0) } ?? 0, isToday = day.map { Calendar.current.isDate($0, inSameDayAs: date) } ?? false
+        let full = seconds > 0 ? 0.3 + 0.6 * min(1, Double(seconds) / 3600).squareRoot() : isToday ? 0.4 : 0.18
+        Circle().fill(isToday ? AnyShapeStyle(Color.ribbon) : seconds > 0 ? AnyShapeStyle(.primary) : AnyShapeStyle(.primary.opacity(0.25)))
+            .frame(width: cell * full, height: cell * full).widgetAccentable(isToday).opacity(day == nil ? 0 : 1)
+            .frame(width: cell, height: cell)
+    }
+}
+
 private struct Empty: View {
     let text: LocalizedStringKey
     let family: WidgetFamily

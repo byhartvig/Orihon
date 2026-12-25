@@ -279,7 +279,12 @@
     "Next article" : {},
     "Delete the article" : {},
     "Like paper" : {},
-    "The page couldn’t be made into a book" : {}
+    "The page couldn’t be made into a book" : {},
+    "Read from here" : {},
+    "Books" : {},
+    "this week" : {},
+    "%@ this week" : {},
+    "How long you have read, day by day." : {}
   },
   "version" : "1.0"
 }

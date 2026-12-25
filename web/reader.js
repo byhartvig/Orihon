@@ -480,6 +480,7 @@ window.reader = {
   async showWords(words) {
     const target = await placeOf(view, words);
     if (target) await this.show(target);
+    else await view.goTo(words.section);
   },
   turn,
   go: (target) => !target.startsWith("words:") && view.goTo(target),

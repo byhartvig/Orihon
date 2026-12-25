@@ -14,23 +14,94 @@ extension EnvironmentValues {
     @Entry var isBeside = false
 }
 
-/// Closed, or on another iPhone: the shelf, and a book on top of it. Open: the shelf on the left page and the book on the right.
+/// The parts of the app, side by side in Apple's own bar, with the book that is read on top of them all.
 struct HomeView: View {
+    private enum Part { case books, reading, notes, search }
     @Environment(Library.self) private var library
     /// The book this window was opened for.
     var first: Book.ID?
+    @State private var part = Part.books
     @State private var hasBegun = false
     @State private var window = UUID()
+    @State private var reading: Book?
+    /// The line pressed in a widget.
+    private struct Noted: Identifiable { let book: Book; let line: Underline; var id: String { line.id } }
+    @State private var noted: Noted?
+
+    var body: some View {
+        TabView(selection: $part) {
+            Tab("Books", systemImage: "books.vertical", value: Part.books) { Shelves(isSearching: false, read: read) }
+            // Not every server keeps the time that was read.
+            if library.keepsReading { Tab("Reading", systemImage: "calendar", value: Part.reading) { ReadingView(read: read) } }
+            Tab("Notes", systemImage: "text.quote", value: Part.notes) { NotesView() }
+            Tab(value: Part.search, role: .search) { Shelves(isSearching: true, read: read) }
+        }
+        .tabBarMinimizeBehavior(.onScrollDown)
+        .tabViewSearchActivation(.searchTabSelection)
+        .onChange(of: library.keepsReading) { if !library.keepsReading, part == .reading { part = .books } }
+        .fullScreenCover(item: $reading) { book in if book.isPdf { PdfReaderView(book: book) { show(nil, of: $0) } } else { ReaderView(book: book) { show(nil, of: $0) } } }
+        .sheet(item: $noted) { noted in
+            NoteSheet(book: noted.book, line: noted.line) {
+                self.noted = nil
+                library.removeLines([noted.line.id], in: noted.book)
+            }
+        }
+        .onChange(of: reading?.id) { library.windows[window] = reading?.id }
+        .onDisappear { library.windows[window] = nil }
+        .onOpenURL(perform: open)
+        .task {
+            guard !hasBegun, let book = library.book(first) else { return }
+            hasBegun = true
+            read(book)
+        }
+        .task { if let text = Testing.clippings { library.keep(Clipping.read(text)) } }
+        .onChange(of: library.wanted, initial: true) {
+            // The window that has the book already is the one.
+            guard let book = library.book(library.wanted), reading?.id == book.id || !library.windows.values.contains(book.id) else { return }
+            library.wanted = nil
+            if reading?.id != book.id { show(nil, of: book) }
+        }
+    }
+
+    /// From a widget. The book that is open is put away first, unless it is the one.
+    private func open(_ url: URL) {
+        // A book sent here from another app.
+        if url.isFileURL { return library.add([url]) }
+        if url == Glance.days, library.keepsReading {
+            (reading, noted, part) = (nil, nil, .reading)
+            return
+        }
+        guard let link = Glance.opened(url), let book = library.book(link.book) else { return }
+        let line = library.lines(in: book).first { $0.id == link.line }
+        if line == nil, reading?.id == book.id { return }
+        show(line, of: book)
+    }
+
+    private func show(_ line: Underline?, of book: Book) {
+        Task {
+            if reading != nil || noted != nil {
+                (reading, noted) = (nil, nil)
+                try? await Task.sleep(for: .milliseconds(700))
+            }
+            if let line { noted = Noted(book: book, line: line) } else { read(book) }
+        }
+    }
+
+    private func read(_ book: Book) {
+        Task { if await library.fetch(book) { reading = book } }
+    }
+}
+
+/// Closed, or on another iPhone: the shelf, and a book on top of it. Open: the shelf on the left page and the book on the right.
+/// Where one searches it is the same, with what was found instead of the shelf.
+private struct Shelves: View {
+    @Environment(Library.self) private var library
+    let isSearching: Bool
+    let read: (Book) -> Void
     /// What is on top of the shelf. A book only is while the phone is closed.
     @State private var path: [Step] = []
     /// The book last looked at. It moves over to the right page when the phone is opened, and back when it is closed.
     @State private var chosen: Book.ID?
-    @State private var reading: Opened?
-    /// A book, and the words in it that were searched for.
-    private struct Opened: Identifiable { let book: Book; var place: FoundBook.Place?; var id: Book.ID { book.id } }
-    /// The line pressed in a widget.
-    private struct Noted: Identifiable { let book: Book; let line: Underline; var id: String { line.id } }
-    @State private var noted: Noted?
     @Namespace private var covers
 
     var body: some View {
@@ -40,16 +111,19 @@ struct HomeView: View {
             let half = space.size.width / 2
             HStack(spacing: 0) {
                 NavigationStack(path: $path) {
-                    ShelfView(shown: space.isSpread ? shown?.id : nil, covers: covers, open: { show($0, from: nil, isSpread: space.isSpread) }, openFolder: { path.append(.folder($0)) }, read: read, readAt: read)
-                        .navigationDestination(for: Step.self) { step in
-                            Group {
-                                switch step {
-                                case .book(let id, _): BookPage(id: id, open: { show($0, from: nil, isSpread: space.isSpread) }, read: read)
-                                case .folder(let id): FolderPage(id: id, shown: space.isSpread ? shown?.id : nil, covers: covers) { show($0, from: id, isSpread: space.isSpread) }
-                                }
+                    Group {
+                        let marked = space.isSpread ? shown?.id : nil, open = { (id: Book.ID) in show(id, from: nil, isSpread: space.isSpread) }
+                        if isSearching { SearchView(shown: marked, covers: covers, open: open, read: read) } else { ShelfView(shown: marked, covers: covers, open: open, openFolder: { path.append(.folder($0)) }, read: read) }
+                    }
+                    .navigationDestination(for: Step.self) { step in
+                        Group {
+                            switch step {
+                            case .book(let id, _): BookPage(id: id, open: { show($0, from: nil, isSpread: space.isSpread) }, read: read)
+                            case .folder(let id): FolderPage(id: id, shown: space.isSpread ? shown?.id : nil, covers: covers) { show($0, from: id, isSpread: space.isSpread) }
                             }
-                            .navigationTransition(.zoom(sourceID: step, in: covers))
                         }
+                        .navigationTransition(.zoom(sourceID: step, in: covers))
+                    }
                 }
                 .frame(width: space.isSpread ? half - gutter(space) - space.safe.leading : nil)
                 if space.isSpread {
@@ -84,28 +158,6 @@ struct HomeView: View {
             }
         }
         .background(Color.page)
-        .fullScreenCover(item: $reading) { opened in if opened.book.isPdf { PdfReaderView(book: opened.book, at: opened.place) { show(nil, of: $0) } } else { ReaderView(book: opened.book, at: opened.place) { show(nil, of: $0) } } }
-        .sheet(item: $noted) { noted in
-            NoteSheet(book: noted.book, line: noted.line) {
-                self.noted = nil
-                library.removeLines([noted.line.id], in: noted.book)
-            }
-        }
-        .onChange(of: reading?.id) { library.windows[window] = reading?.id }
-        .onDisappear { library.windows[window] = nil }
-        .onOpenURL(perform: open)
-        .task {
-            guard !hasBegun, let book = library.book(first) else { return }
-            hasBegun = true
-            read(book)
-        }
-        .task { if let text = Testing.clippings { library.keep(Clipping.read(text)) } }
-        .onChange(of: library.wanted, initial: true) {
-            // The window that has the book already is the one.
-            guard let book = library.book(library.wanted), reading?.id == book.id || !library.windows.values.contains(book.id) else { return }
-            library.wanted = nil
-            if reading?.id != book.id { show(nil, of: book) }
-        }
     }
 
     /// Half the width of the bend, so nothing sits in it.
@@ -120,35 +172,10 @@ struct HomeView: View {
     private func show(_ book: Book.ID, from folder: Folder.ID?, isSpread: Bool) {
         if isSpread { chosen = book } else { path.append(.book(book, from: folder)) }
     }
-
-    /// From a widget. The book that is open is put away first, unless it is the one.
-    private func open(_ url: URL) {
-        // A book sent here from another app.
-        if url.isFileURL { return library.add([url]) }
-        guard let link = Glance.opened(url), let book = library.book(link.book) else { return }
-        let line = library.lines(in: book).first { $0.id == link.line }
-        if line == nil, reading?.id == book.id { return }
-        show(line, of: book)
-    }
-
-    private func show(_ line: Underline?, of book: Book) {
-        Task {
-            if reading != nil || noted != nil {
-                (reading, noted) = (nil, nil)
-                try? await Task.sleep(for: .milliseconds(700))
-            }
-            if let line { noted = Noted(book: book, line: line) } else { read(book) }
-        }
-    }
-
-    private func read(_ book: Book) { read(book, at: nil) }
-    private func read(_ book: Book, at place: FoundBook.Place?) {
-        Task { if await library.fetch(book) { reading = Opened(book: book, place: place) } }
-    }
 }
 
 /// Looks the book up by itself. SwiftUI makes a page on top of the shelf once, and would go on showing the book as it was then.
-private struct BookPage: View {
+struct BookPage: View {
     @Environment(Library.self) private var library
     let id: Book.ID
     let open: (Book.ID) -> Void

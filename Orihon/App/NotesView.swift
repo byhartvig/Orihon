@@ -3,7 +3,6 @@ import SwiftUI
 /// Everything the reader has underlined, book by book. Those underlined in last come first.
 struct NotesView: View {
     @Environment(Library.self) private var library
-    @Environment(\.dismiss) private var dismiss
     @State private var words = ""
     @State private var opened: Noted?
     @State private var onlyWords = false
@@ -36,13 +35,12 @@ struct NotesView: View {
                     .listRowSeparator(.hidden).listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 10, leading: 24, bottom: 10, trailing: 24))
                 }
             }
-            .listStyle(.plain).onPaper()
+            .listStyle(.plain).frame(maxWidth: 720).frame(maxWidth: .infinity).background(Color.page)
             .overlay {
                 if all.isEmpty { Text("Nothing underlined yet").foregroundStyle(Color.quiet) } else if shown.isEmpty { ContentUnavailableView.search(text: wanted) }
             }
             .searchable(text: $words, prompt: "Search your notes")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { dismiss() } }
                 if !all.isEmpty { ToolbarItem(placement: .topBarTrailing) { ShareLink("Share notes", item: all.map { notesText(of: $0.book, $0.lines) }.joined(separator: "\n\n")) } }
             }
             .toolbar {
@@ -58,7 +56,6 @@ struct NotesView: View {
             }
             .navigationTitle("Your notes").navigationBarTitleDisplayMode(.inline)
         }
-        .presentationDetents([.large])
         .sheet(item: $opened) { noted in
             NoteSheet(book: noted.book, line: noted.line) {
                 opened = nil

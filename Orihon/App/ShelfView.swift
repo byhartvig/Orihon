@@ -12,19 +12,12 @@ struct ShelfView: View {
     let open: (Book.ID) -> Void
     let openFolder: (Folder.ID) -> Void
     let read: (Book) -> Void
-    let readAt: (Book, FoundBook.Place) -> Void
     @AppStorage("order") private var order = Order.added
     @AppStorage("shown") private var which = Shown.all
     @State private var sorted = Sorted()
-    @State private var search = ""
-    @State private var isSearching = false
-    /// Where the words are in the text of the books, and which words.
-    @State private var inside: (words: String, books: [FoundBook]) = ("", [])
     @State private var isSigningIn = false
     @State private var isLeaving = false
     @State private var isScanning = false
-    @State private var isShowingReading = false
-    @State private var isShowingNotes = false
     @State private var isMakingFolder = false
     @State private var isChoosingFiles = false
     @State private var isSaving = false
@@ -36,24 +29,18 @@ struct ShelfView: View {
         let books = books
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                if !isSearching {
-                    if let (book, line) = library.lineOfTheDay { remembered(book, line).padding(.bottom, 40) }
-                    if let current = library.current { CurrentBook(book: current, covers: covers, open: { open(current.id) }, read: { read(current) }).padding(.bottom, 60) }
-                    if !library.folders.isEmpty { FolderRow(covers: covers) { openFolder($0.id) }.padding(.bottom, 44) }
-                    heading.padding(.bottom, 8)
-                }
+                if let (book, line) = library.lineOfTheDay { remembered(book, line).padding(.bottom, 40) }
+                if let current = library.current { CurrentBook(book: current, covers: covers, open: { open(current.id) }, read: { read(current) }).padding(.bottom, 60) }
+                if !library.folders.isEmpty { FolderRow(covers: covers) { openFolder($0.id) }.padding(.bottom, 44) }
+                heading.padding(.bottom, 8)
                 BookGrid(books: books, shown: shown, covers: covers) { open($0) }
-                if isSearching, !inside.books.isEmpty { insideBooks.padding(.top, books.isEmpty ? 0 : 40) }
             }
             .padding(.horizontal, 24).padding(.top, 20).padding(.bottom, 24)
         }
         .background(Color.page)
         .overlay {
-            if books.isEmpty, inside.books.isEmpty || !isSearching, isSearching || library.current == nil, isSearching || which == .all {
-                if isSearching {
-                    // Looking through all the books takes a moment.
-                    if inside.words == wanted || wanted.count < 3 { ContentUnavailableView.search(text: search) } else { ProgressView() }
-                } else if library.isRefreshing {
+            if books.isEmpty, library.current == nil, which == .all {
+                if library.isRefreshing {
                     ProgressView()
                 } else {
                     ContentUnavailableView {
@@ -68,29 +55,15 @@ struct ShelfView: View {
             }
         }
         .refreshable { await library.refresh() }
-        .scrollDismissesKeyboard(.immediately)
-        // On a closed iPhone Duo iOS puts all of this down the side.
-        .searchable(text: $search, isPresented: $isSearching, prompt: "Search your books")
-        .task(id: isSearching ? wanted : "") {
-            guard isSearching, wanted.count > 2 else { return inside = ("", []) }
-            // Not at every letter.
-            try? await Task.sleep(for: .milliseconds(300))
-            if Task.isCancelled { return }
-            let words = wanted, found = await library.search(words)
-            if !Task.isCancelled { withAnimation(.smooth) { inside = (words, found) } }
-        }
-        .searchToolbarBehavior(.minimize)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) { menu }
-            ToolbarItem(placement: .bottomBar) {
+            ToolbarItem(placement: .topBarTrailing) {
                 Menu("Add a book", systemImage: "plus") {
                     Button("Choose files", systemImage: "folder") { isChoosingFiles = true }
                     Button("Save a web page", systemImage: "link") { isSaving = true }
                     Button("Scan a book", systemImage: "text.viewfinder") { isScanning = true }
                 }
             }
-            ToolbarSpacer(.flexible, placement: .bottomBar)
-            DefaultToolbarItem(kind: .search, placement: .bottomBar)
+            ToolbarItem(placement: .topBarTrailing) { menu }
         }
         .navigationBarTitleDisplayMode(.inline)
         .fullScreenCover(isPresented: $isScanning) { ScanBookView() }
@@ -107,13 +80,6 @@ struct ShelfView: View {
             NoteSheet(book: opened.book, line: opened.line) {
                 self.opened = nil
                 library.removeLines([opened.line.id], in: opened.book)
-            }
-        }
-        .sheet(isPresented: $isShowingNotes) { NotesView() }
-        .sheet(isPresented: $isShowingReading) {
-            ReadingView { id in
-                isShowingReading = false
-                open(id)
             }
         }
         .sheet(isPresented: $isMakingFolder) { FolderForm(folder: nil) }
@@ -137,8 +103,6 @@ struct ShelfView: View {
             Picker("Show", systemImage: "books.vertical", selection: $which.animation(.smooth)) { ForEach(Shown.allCases, id: \.self) { Text($0.name) } }.pickerStyle(.menu)
             Section {
                 Button("New collection", systemImage: "folder.badge.plus") { isMakingFolder = true }
-                if !library.notes.isEmpty { Button("Your notes", systemImage: "text.quote") { isShowingNotes = true } }
-                if library.keepsReading { Button("Your reading", systemImage: "calendar") { isShowingReading = true } }
             }
             Section(library.address?.host() ?? "") {
                 if library.needsLogin { Button("Sign in again", systemImage: "person.crop.circle.badge.exclamationmark") { isSigningIn = true } }
@@ -165,34 +129,6 @@ struct ShelfView: View {
         }
     }
 
-    private var wanted: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
-
-    /// The words, with a little of what is around them. A press opens the book there.
-    private var insideBooks: some View {
-        VStack(alignment: .leading, spacing: 28) {
-            Text("In the books").font(.app(18, .headline)).fontWeight(.semibold).accessibilityAddTraits(.isHeader)
-            ForEach(inside.books) { found in
-                if let book = library.book(found.id) {
-                    HStack(alignment: .top, spacing: 16) {
-                        Button { open(book.id) } label: { Cover(book: book).frame(width: 52) }.buttonStyle(CoverButton()).accessibilityLabel(book.title)
-                        VStack(alignment: .leading, spacing: 14) {
-                            Text(book.title).font(.app(15, .subheadline)).fontWeight(.semibold).lineLimit(1)
-                            ForEach(found.places, id: \.self) { place in
-                                Button { readAt(book, place) } label: {
-                                    Text("\(Text(verbatim: place.before))\(Text(verbatim: place.match).bold())\(Text(verbatim: place.after))")
-                                        .font(.book(16)).lineSpacing(3).lineLimit(3).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
-                                }
-                                .buttonStyle(.plain)
-                            }
-                            if found.more > 0 { Text("\(found.more) more in this book").font(.app(14, .subheadline)).foregroundStyle(Color.quiet) }
-                        }
-                    }
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
     /// Something the reader once underlined, met again.
     private func remembered(_ book: Book, _ line: Underline) -> some View {
         Button { opened = Opened(book: book, line: line) } label: {
@@ -207,8 +143,8 @@ struct ShelfView: View {
 
     /// The book being read has its own place at the top.
     private var books: [Book] {
-        let words = search.split(separator: " "), current = isSearching ? nil : library.current?.id
-        return sorted.books(library.books, order).filter { book in book.id != current && (isSearching || isShown(book)) && words.allSatisfy { "\(book.title) \(book.author) \(book.series ?? "")".localizedStandardContains($0) } }
+        let current = library.current?.id
+        return sorted.books(library.books, order).filter { $0.id != current && isShown($0) }
     }
 }
 

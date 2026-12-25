@@ -64,9 +64,8 @@ struct ReaderView: View {
     /// Opens the next book in the same window.
     private let goOn: (Book) -> Void
 
-    init(book: Book, at wanted: FoundBook.Place? = nil, goOn: @escaping (Book) -> Void) {
+    init(book: Book, goOn: @escaping (Book) -> Void) {
         (self.book, self.goOn) = (book, goOn)
-        _wanted = State(initialValue: wanted)
         _page = State(initialValue: ReaderPage(book: Library.file(of: book)))
         _clock = State(initialValue: ReadingClock(book: book.id))
         _isTranslated = State(initialValue: Bilingual.isKept(for: book.id))
@@ -155,9 +154,6 @@ struct ReaderView: View {
         .accessibilityAction(.magicTap) { if aloud.isOn { aloud.toggle() } else if page.canBeSearched { readAloud() } }
         .onChange(of: page.isOpen) {
             page.settle(library.lines(in: book).filter { !$0.isPlaced })
-            guard page.isOpen, let place = wanted else { return }
-            wanted = nil
-            jump { page.show(place) }
         }
         .sheet(isPresented: $showsContents) {
             ContentsView(book: book, page: page, bookmarks: library.bookmarks(in: book), lines: library.lines(in: book)) { target, isFound in

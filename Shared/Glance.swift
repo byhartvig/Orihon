@@ -23,6 +23,41 @@ nonisolated struct Glance: Codable, Equatable, Sendable {
 
     var reading: Reading?
     var lines: [Line] = []
+    /// How many seconds were read on each of the last days, which are written as 2027-01-31. Nil when nobody counts them.
+    var days: [String: Int]?
+    var streak: Int?
+
+    // MARK: The days
+
+    static let days = URL(string: "orihon://reading")
+
+    static func day(_ date: Date) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        let parts = calendar.dateComponents([.year, .month, .day], from: date), two = { (number: Int?) in String(number ?? 0).count < 2 ? "0\(number ?? 0)" : "\(number ?? 0)" }
+        return "\(parts.year ?? 0)-\(two(parts.month))-\(two(parts.day))"
+    }
+
+    /// The server tells of one year at a time, so the last weeks of the old one are kept from before. A day never becomes shorter.
+    mutating func keep(_ new: [String: Int], after old: Glance) {
+        let first = Self.day(.now - 130 * 86400)
+        days = new.merging(old.days ?? [:], uniquingKeysWith: max).filter { $0.key >= first }
+    }
+
+    func seconds(on date: Date) -> Int { days?[Self.day(date)] ?? 0 }
+
+    /// The last weeks, the oldest first, each beginning on the day weeks begin here. Days that haven't come yet are nil.
+    static func weeks(_ count: Int, until date: Date) -> [[Date?]] {
+        let calendar = Calendar.current, today = calendar.startOfDay(for: date)
+        guard let start = calendar.dateInterval(of: .weekOfYear, for: today)?.start else { return [] }
+        return (0..<count).reversed().map { back in
+            (0..<7).map { number in calendar.date(byAdding: .day, value: number - back * 7, to: start).flatMap { $0 > today ? nil : $0 } }
+        }
+    }
+
+    static func time(_ seconds: Int) -> String {
+        Duration.seconds(seconds > 0 ? max(60, seconds) : 0).formatted(.units(allowed: [.hours, .minutes], width: .narrow).locale(.app))
+    }
 
     /// One of the reader's own lines, the next one each day. Those drawn the same day are still remembered.
     static func line<T>(of lines: [T], on day: Date, madeAt: (T) -> Double) -> T? {

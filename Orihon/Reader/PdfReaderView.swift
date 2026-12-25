@@ -28,14 +28,11 @@ struct PdfReaderView: View {
     /// The underlined passage that is looked at.
     @State private var opened: Underline?
 
-    /// Words that were found in it, to begin at.
-    private let wanted: FoundBook.Place?
-
     /// Opens the next book in the same window.
     private let goOn: (Book) -> Void
 
-    init(book: Book, at wanted: FoundBook.Place? = nil, goOn: @escaping (Book) -> Void) {
-        (self.book, self.wanted, self.goOn) = (book, wanted, goOn)
+    init(book: Book, goOn: @escaping (Book) -> Void) {
+        (self.book, self.goOn) = (book, goOn)
         _clock = State(initialValue: ReadingClock(book: book.id))
     }
 
@@ -81,10 +78,6 @@ struct PdfReaderView: View {
             paper.open(Library.file(of: book), at: place?.place.flatMap(Int.init), or: place?.fraction ?? 0)
             paper.draw(lines)
             if paper.count > 0 { library.setPages(paper.count, in: book) }
-            if let wanted {
-                hasJumped = true
-                paper.show(wanted)
-            }
         }
         .onChange(of: choice) { paper.print(on: print) }
         .onChange(of: system) { paper.print(on: print) }
@@ -562,7 +555,7 @@ final class PdfPageView: PDFView {
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool { action == #selector(pressed) }
 }
 
-private struct PdfPages: UIViewRepresentable {
+struct PdfPages: UIViewRepresentable {
     let paper: PdfPaper
 
     func makeUIView(context: Context) -> PDFView {

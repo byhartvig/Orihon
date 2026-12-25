@@ -108,8 +108,11 @@ final class ReaderPage: NSObject {
     @ObservationIgnored private var isReady = false
     @ObservationIgnored private var translating: AsyncStream<Untranslated>.Continuation?
 
-    init(book: URL) {
-        self.book = book
+    /// Only looked at: nothing can be underlined in it.
+    @ObservationIgnored private let isPeek: Bool
+
+    init(book: URL, isPeek: Bool = false) {
+        (self.book, self.isPeek) = (book, isPeek)
     }
 
     private func makeWebView() -> WKWebView {
@@ -120,7 +123,7 @@ final class ReaderPage: NSObject {
         configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
         configuration.userContentController.add(Messages(page: self), name: "reader")
         let webView = PageWebView(frame: .zero, configuration: configuration)
-        webView.onRelease = { [weak self] in if let self, isOpen { run("reader.underline()") } }
+        webView.onRelease = { [weak self] in if let self, isOpen, !isPeek { run("reader.underline()") } }
         webView.onKey = { [weak self] key in
             guard let self, isOpen else { return }
             if key == .controls { onMiddle() } else { turn(key.rawValue) }
@@ -276,8 +279,13 @@ final class ReaderPage: NSObject {
     /// Goes to a place that was found, and marks the words for a moment.
     func show(_ target: String) { run("reader.show(value)", target) }
 
-    /// The same with words that were searched for in all the books.
-    func show(_ found: FoundBook.Place) { run("reader.showWords(value)", ["section": found.section, "before": found.before, "match": found.match, "after": found.after]) }
+    /// The same with words that were searched for in all the books. Comes back when their page is there.
+    func show(_ found: FoundBook.Place) async {
+        let words: [String: Any] = ["section": found.section, "before": found.before, "match": found.match, "after": found.after]
+        await withCheckedContinuation { done in
+            webView.callAsyncJavaScript("await reader.showWords(value)", arguments: ["value": words], in: nil, in: .page) { _ in done.resume() }
+        }
+    }
 
     private func run(_ script: String, _ value: Any = 0) {
         webView.callAsyncJavaScript(script, arguments: ["value": value], in: nil, in: .page) { [weak self] result in

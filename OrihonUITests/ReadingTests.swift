@@ -475,8 +475,8 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         goBack()
         try await Task.sleep(for: .seconds(1))
 
-        // Words in all the books. A press opens the book where they are.
-        press(app.buttons.matching(NSPredicate(format: "label IN {'Search', 'Søg'}")).firstMatch)
+        // Words in all the books. A press shows their page, and the place in the book stays where it was.
+        tab("Search")
         let field = app.searchFields.firstMatch
         XCTAssert(field.waitForExistence(timeout: 5), "The search opens")
         guard field.exists else { return }
@@ -488,10 +488,9 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
             press(inPdf)
             try await Task.sleep(for: .seconds(2))
             try await picture("23b-pdf-ved-ordene")
-            let there = try await newPlace("walden", not: "2")
-            print("The words are on page \(there)")
-            if !isShown(app.buttons["Close the book"]) { tap(0.5) }
-            press(app.buttons["Close the book"])
+            let still = try await place("walden")
+            XCTAssertEqual(still, "2", "A look at the words doesn't move the place")
+            press(app.buttons["Close"])
             try await Task.sleep(for: .seconds(2))
             field.tap()
         }
@@ -501,9 +500,27 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         XCTAssert(found.waitForExistence(timeout: 15), "The words are found in the book")
         try await Task.sleep(for: .seconds(1))
         try await picture("23-søg-i-alle")
+        let before = try await place("alice")
         press(found)
+        let goOn = app.buttons["Read from here"].firstMatch
+        XCTAssert(goOn.waitForExistence(timeout: 60), "The page is shown")
+        for _ in 0..<60 where !goOn.isHittable || !goOn.isEnabled { try await Task.sleep(for: .seconds(1)) }
+        try await picture("23a-forsmag")
+        // Another page, to see that nothing is saved.
+        app.swipeLeft()
+        try await Task.sleep(for: .seconds(3))
+        try await picture("23c-forsmag-næste-side")
+        let after = try await place("alice")
+        XCTAssertEqual(after, before, "A look at the words doesn't move the place")
+        press(app.buttons["Close"])
+        try await Task.sleep(for: .seconds(2))
+        press(found)
+        for _ in 0..<60 where !goOn.exists || !goOn.isHittable || !goOn.isEnabled { try await Task.sleep(for: .seconds(1)) }
+        press(goOn)
         try await Task.sleep(for: .seconds(canFold ? 45 : 8))
-        try await picture("23a-åbnet-ved-ordene")
+        try await picture("23d-læs-herfra")
+        let chosen = try await newPlace("alice", not: before)
+        XCTAssertNotEqual(chosen, before, "Now the book is read from there")
         XCTAssert(app.webViews.firstMatch.staticTexts.matching(NSPredicate(format: "label CONTAINS 'straight on like a tunnel'")).firstMatch.waitForExistence(timeout: 20), "The book opens where the words are")
 
         // Read aloud, and then one line at a time.
@@ -793,12 +810,11 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         try await picture("14b-dagens-streg")
         XCTAssert(resume.waitForExistence(timeout: 10), "The shelf is there without a server")
         XCTAssert(app.buttons["Offline"].waitForExistence(timeout: 10))
-        press(app.buttons["Sort and more"])
-        press(app.buttons["Your notes"])
+        tab("Notes")
         XCTAssert(app.staticTexts["Your notes"].firstMatch.waitForExistence(timeout: 10), "What was underlined is gathered")
         try await Task.sleep(for: .seconds(1))
         try await picture("14c-noter")
-        press(app.buttons["Close"])
+        tab("Books")
         try await Task.sleep(for: .seconds(1))
         press(resume)
         XCTAssert(book.staticTexts.firstMatch.waitForExistence(timeout: 60), "So is the book")
@@ -841,7 +857,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         press(app.buttons["Close the book"])
         try await Task.sleep(for: .seconds(2))
         // The label is iOS's own, in the language of the phone.
-        press(app.buttons.matching(NSPredicate(format: "label IN {'Search', 'Søg'}")).firstMatch)
+        tab("Search")
         let search = app.searchFields.firstMatch
         XCTAssert(search.waitForExistence(timeout: 5), "The search opens")
         if search.exists {
@@ -1013,10 +1029,16 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         try await Task.sleep(for: .seconds(2))
     }
 
+    /// The search has iOS's own name, in the language of the phone.
+    @MainActor private func tab(_ name: String) {
+        let names = name == "Search" ? ["Search", "Søg"] : [name]
+        let named = NSPredicate(format: "label IN %@", names), inBar = app.tabBars.buttons.matching(named).firstMatch
+        press(inBar.waitForExistence(timeout: 5) ? inBar : app.buttons.matching(named).firstMatch)
+    }
+
     /// What was read in a year.
     @MainActor private func year() async throws {
-        press(app.buttons["Sort and more"])
-        press(app.buttons["Your reading"])
+        tab("Reading")
         let words = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'days in a row'")).firstMatch
         XCTAssert(words.waitForExistence(timeout: 10), "The year is there")
         try await Task.sleep(for: .seconds(1))
@@ -1026,7 +1048,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
             try await picture("05i-læsning-åben")
             try await pose(.closed)
         }
-        press(app.buttons["Close"])
+        tab("Books")
         try await Task.sleep(for: .seconds(1))
     }
 
