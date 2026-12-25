@@ -1,5 +1,6 @@
 name: TestFlight
-# After the tests in app.yml, or at once when the way it is sent has changed.
+# After the tests in app.yml. A push that only changes one of the files below sends the app at once, without them:
+# use it when the app itself has been tested, and only the tests have changed since.
 on:
   workflow_call:
   push:
