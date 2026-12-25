@@ -2,9 +2,10 @@ import SwiftUI
 
 /// A page on top of the shelf. It is also what the cover or folder it grows out of is known by.
 nonisolated enum Step: Hashable, Sendable {
-    /// From a collection, or from the shelf itself.
-    case book(Book.ID, from: Folder.ID?)
+    /// From a collection or a topic, or from the shelf itself.
+    case book(Book.ID, from: String?)
     case folder(Folder.ID)
+    case topic(Topic)
 
     var book: Book.ID? { if case .book(let id, _) = self { id } else { nil } }
 }
@@ -37,7 +38,6 @@ struct HomeView: View {
             Tab(value: Part.search, role: .search) { Shelves(isSearching: true, read: read) }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
-        .tabViewSearchActivation(.searchTabSelection)
         .onChange(of: library.keepsReading) { if !library.keepsReading, part == .reading { part = .books } }
         .fullScreenCover(item: $reading) { book in if book.isPdf { PdfReaderView(book: book) { show(nil, of: $0) } } else { ReaderView(book: book) { show(nil, of: $0) } } }
         .sheet(item: $noted) { noted in
@@ -113,12 +113,13 @@ private struct Shelves: View {
                 NavigationStack(path: $path) {
                     Group {
                         let marked = space.isSpread ? shown?.id : nil, open = { (id: Book.ID) in show(id, from: nil, isSpread: space.isSpread) }
-                        if isSearching { SearchView(shown: marked, covers: covers, open: open, read: read) } else { ShelfView(shown: marked, covers: covers, open: open, openFolder: { path.append(.folder($0)) }, read: read) }
+                        if isSearching { SearchView(shown: marked, covers: covers, open: open, explore: explore, read: read) } else { ShelfView(shown: marked, covers: covers, open: open, openFolder: { path.append(.folder($0)) }, read: read) }
                     }
                     .navigationDestination(for: Step.self) { step in
                         Group {
                             switch step {
-                            case .book(let id, _): BookPage(id: id, open: { show($0, from: nil, isSpread: space.isSpread) }, read: read)
+                            case .book(let id, _): BookPage(id: id, open: { show($0, from: nil, isSpread: space.isSpread) }, read: read, explore: explore)
+                            case .topic(let topic): TopicPage(topic: topic, shown: space.isSpread ? shown?.id : nil, covers: covers) { show($0, from: topic.id, isSpread: space.isSpread) }
                             case .folder(let id): FolderPage(id: id, shown: space.isSpread ? shown?.id : nil, covers: covers) { show($0, from: id, isSpread: space.isSpread) }
                             }
                         }
@@ -130,7 +131,7 @@ private struct Shelves: View {
                     NavigationStack {
                         ZStack {
                             Color.surface.ignoresSafeArea()
-                            if let shown { BookView(book: shown, open: { chosen = $0 }, read: read).id(shown.id).environment(\.isBeside, true) }
+                            if let shown { BookView(book: shown, open: { chosen = $0 }, read: read, explore: explore).id(shown.id).environment(\.isBeside, true) }
                         }
                     }
                     .frame(width: half - gutter(space) - space.safe.trailing)
@@ -138,7 +139,11 @@ private struct Shelves: View {
                 }
             }
             // The page of a book or a collection that was removed goes with it.
-            .onChange(of: library.books.count) { path.removeAll { $0.book != nil && library.book($0.book) == nil } }
+            .onChange(of: library.books.count) {
+                path.removeAll { step in
+                    if case .topic(let topic) = step { !library.books.contains(where: topic.has) } else { step.book != nil && library.book(step.book) == nil }
+                }
+            }
             .onChange(of: library.folders.map(\.id)) { path.removeAll { if case .folder(let id) = $0 { library.folder(id) == nil } else { false } } }
             .onChange(of: path) { if !space.isSpread { chosen = path.last?.book } }
             // Without an animation: under the reader it can't be seen, and would never come to an end.
@@ -149,7 +154,7 @@ private struct Shelves: View {
                     if space.isSpread {
                         path.removeAll { $0.book != nil }
                     } else if let chosen, path.last?.book == nil {
-                        path.append(.book(chosen, from: inFolder))
+                        path.append(.book(chosen, from: under))
                     }
                 }
             }
@@ -166,8 +171,17 @@ private struct Shelves: View {
     /// An open phone always has a book on its right page.
     private var shown: Book? { library.book(chosen) ?? library.current ?? library.books.first }
 
-    /// The collection that is open.
-    private var inFolder: Folder.ID? { if case .folder(let id) = path.last { id } else { nil } }
+    /// The collection or topic that is open.
+    private var under: String? {
+        switch path.last {
+        case .folder(let id): id
+        case .topic(let topic): topic.id
+        default: nil
+        }
+    }
+
+    /// Not twice in a row, when it is pressed on the page of a book that is beside it.
+    private func explore(_ topic: Topic) { if path.last != .topic(topic) { path.append(.topic(topic)) } }
 
     private func show(_ book: Book.ID, from folder: Folder.ID?, isSpread: Bool) {
         if isSpread { chosen = book } else { path.append(.book(book, from: folder)) }
@@ -180,8 +194,9 @@ struct BookPage: View {
     let id: Book.ID
     let open: (Book.ID) -> Void
     let read: (Book) -> Void
+    let explore: (Topic) -> Void
 
     var body: some View {
-        if let book = library.book(id) { BookView(book: book, open: open, read: read) }
+        if let book = library.book(id) { BookView(book: book, open: open, read: read, explore: explore) }
     }
 }

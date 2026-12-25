@@ -9,7 +9,8 @@ struct ReadingView: View {
     @State private var problem: LocalizedStringResource?
     /// The day that was pressed, written as the server writes it.
     @State private var day: String?
-    @State private var path: [Book.ID] = []
+    @State private var path: [Step] = []
+    @Namespace private var covers
     @State private var roll = Roll()
     let read: (Book) -> Void
 
@@ -45,7 +46,13 @@ struct ReadingView: View {
                 }
             }
             .navigationTitle("Your reading").navigationBarTitleDisplayMode(.inline)
-            .navigationDestination(for: Book.ID.self) { BookPage(id: $0, open: { path.append($0) }, read: read) }
+            .navigationDestination(for: Step.self) { step in
+                switch step {
+                case .book(let id, _): BookPage(id: id, open: { path.append(.book($0, from: nil)) }, read: read) { path.append(.topic($0)) }
+                case .topic(let topic): TopicPage(topic: topic, shown: nil, covers: covers) { path.append(.book($0, from: nil)) }
+                case .folder: EmptyView()
+                }
+            }
         }
         .task(id: chosen) { await fetch() }
     }
@@ -75,7 +82,7 @@ struct ReadingView: View {
 
     private func row(_ read: ReadingYear.Read) -> some View {
         let book = library.book(read.id)
-        return Button { path.append(read.id) } label: {
+        return Button { path.append(.book(read.id, from: nil)) } label: {
             HStack(spacing: 16) {
                 Cover(book: book ?? Book(id: read.id, title: read.title, author: read.author, genres: [], format: "", size: 0, addedAt: 0, updatedAt: 0, hasCover: false)).frame(width: 40)
                 VStack(alignment: .leading, spacing: 2) {

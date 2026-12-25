@@ -55,7 +55,7 @@ struct CoverFront: View {
 
     /// Blurred more and more on the way down, and clear above. It is made once, as a picture, so it costs nothing to scroll it.
     /// All lengths are in parts of the width.
-    @concurrent private static func melt(_ image: UIImage, tall: CGFloat, from: CGFloat, to: CGFloat) async -> UIImage? {
+    @concurrent static func melt(_ image: UIImage, tall: CGFloat, from: CGFloat, to: CGFloat) async -> UIImage? {
         let width: CGFloat = 480, size = CGSize(width: width, height: (width * tall).rounded()), shape = shape(of: image)
         // Below its lower edge the cover goes on as its own mirror image.
         let format = UIGraphicsImageRendererFormat()

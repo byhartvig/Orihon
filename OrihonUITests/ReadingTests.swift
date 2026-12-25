@@ -443,7 +443,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         // A book in a series, and what is known about it.
         try await pressBook(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Dracula'")).firstMatch)
         try await Task.sleep(for: .seconds(2))
-        let more = app.staticTexts["More in the series"].firstMatch
+        let more = app.descendants(matching: .any)["More in the series"].firstMatch
         for _ in 0..<3 where !more.exists || !more.isHittable { app.swipeUp() }
         XCTAssert(more.exists, "The others in the series are shown")
         try await picture("21-mere-i-serien")
@@ -520,6 +520,8 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         let field = app.searchFields.firstMatch
         XCTAssert(field.waitForExistence(timeout: 5), "The search opens")
         guard field.exists else { return }
+        try await explore()
+        field.tap()
         // The app told the server what is in the pdf while it was open. There the word is divided at the end of a line.
         field.typeText("impertinent, but")
         let inPdf = app.buttons.matching(NSPredicate(format: "label CONTAINS 'considering the circumstances'")).firstMatch
@@ -898,6 +900,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         let search = app.searchFields.firstMatch
         XCTAssert(search.waitForExistence(timeout: 5), "The search opens")
         if search.exists {
+            search.tap()
             search.typeText("drac")
             try await Task.sleep(for: .seconds(1))
             try await picture("16g-søgning")
@@ -1078,6 +1081,29 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         let names = name == "Search" ? ["Search", "Søg"] : [name]
         let named = NSPredicate(format: "label IN %@", names), inBar = app.tabBars.buttons.matching(named).firstMatch
         press(inBar.waitForExistence(timeout: 5) ? inBar : app.buttons.matching(named).firstMatch)
+    }
+
+    /// What the books have in common: a genre, and from a book in it everything by its author.
+    @MainActor private func explore() async throws {
+        try await Task.sleep(for: .seconds(3))
+        try await picture("32-udforsk")
+        press(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Gothic, '")).firstMatch)
+        try await Task.sleep(for: .seconds(3))
+        try await picture("32a-genre")
+        press(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Mary Shelley'")).firstMatch)
+        try await Task.sleep(for: .seconds(3))
+        press(app.buttons["Mary Shelley"])
+        XCTAssert(app.staticTexts["Mary Shelley"].waitForExistence(timeout: 10), "All by the author")
+        try await Task.sleep(for: .seconds(2))
+        try await picture("32b-forfatter")
+        for _ in 0..<3 {
+            goBack()
+            try await Task.sleep(for: .seconds(1))
+        }
+        app.swipeUp()
+        try await Task.sleep(for: .seconds(1))
+        try await picture("32c-udforsk-rullet")
+        XCTAssert(app.searchFields.firstMatch.waitForExistence(timeout: 5), "Back where one searches")
     }
 
     /// What was read in a year.

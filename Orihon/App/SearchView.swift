@@ -1,12 +1,13 @@
 import SwiftUI
 
-/// Looks among all the books: their titles, and what is written in them.
+/// Looks among all the books: their titles, and what is written in them. Until one writes something, there is what they have in common.
 struct SearchView: View {
     @Environment(Library.self) private var library
     /// The book on the other page, marked here.
     let shown: Book.ID?
     let covers: Namespace.ID
     let open: (Book.ID) -> Void
+    let explore: (Topic) -> Void
     let read: (Book) -> Void
     @State private var search = ""
     /// Where the words are in the text of the books, and which words.
@@ -25,7 +26,7 @@ struct SearchView: View {
         let books = books
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                BookGrid(books: books, shown: shown, covers: covers) { open($0) }
+                if wanted.isEmpty { ExploreView(covers: covers, open: explore) } else { BookGrid(books: books, shown: shown, covers: covers) { open($0) } }
                 if !inside.books.isEmpty { insideBooks.padding(.top, books.isEmpty ? 0 : 40) }
             }
             .padding(.horizontal, 24).padding(.top, 20).padding(.bottom, 24)

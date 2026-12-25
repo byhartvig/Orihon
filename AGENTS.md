@@ -58,3 +58,4 @@
 - Bogreol can't open a pdf, mobi, azw3 or fb2 itself, so the app tells it once what is written in the one that is open (`Library.tellText`). `section` is counted as in foliate, or is the page of the pdf from 0.
 - A name's note shows where it was met before (`metBefore`). Never show anything that comes later in the book.
 - When every test has passed on a push, `tests/testflight.sh` sends the app to TestFlight. It needs the secrets `APP_STORE_KEY`, `APP_STORE_KEY_ID`, `APP_STORE_ISSUER_ID` and `APPLE_TEAM_ID` on GitHub, and does nothing without the first. Its log is public: show nothing in it but errors.
+- `ExploreView` is what the search shows until one writes: genres, series and authors, each a `Topic` with a `TopicPage`. A new way to come to one goes through `explore` in `Shelves`. Pages about more than one book are built with `GlowPage`.

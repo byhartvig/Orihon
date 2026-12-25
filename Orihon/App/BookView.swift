@@ -8,6 +8,8 @@ struct BookView: View {
     let book: Book
     let open: (Book.ID) -> Void
     let read: (Book) -> Void
+    /// To the other books of the author, or in the series.
+    let explore: (Topic) -> Void
     @State private var isWhole = false
     @State private var isRemoving = false
     @State private var isDeleting = false
@@ -60,7 +62,7 @@ struct BookView: View {
                     if title == nil { Cover(book: book).frame(width: 176).ribbon(isStarted).shadow(color: .black.opacity(0.16), radius: 18, y: 12) }
                     Text(book.title).font(.book(29, .title)).lineLimit(4).minimumScaleFactor(0.7).padding(.top, title != nil ? 0 : isStarted ? 48 : 30)
                     if let subtitle = book.subtitle { Text(subtitle).font(.book(17)).foregroundStyle(quiet).lineLimit(3).padding(.top, 4) }
-                    Text(book.author).font(.app(16)).foregroundStyle(quiet).padding(.top, 6)
+                    author.font(.app(16)).foregroundStyle(quiet).buttonStyle(.plain).padding(.top, 6)
                     if book.isReadable { ReadButton(book: book) { read(book) }.padding(.top, 22) }
                     if library.downloads[book.id] == .failed {
                         Text("The book couldn’t be fetched").font(.app(15, .subheadline)).fontWeight(.medium).padding(.top, 12)
@@ -76,8 +78,8 @@ struct BookView: View {
                     }
                 }
                 facts
-                row("More in the series", library.series(of: book))
-                row(book.authors.count > 1 ? "More by the authors" : "More by \(book.author)", library.others(by: book))
+                row("More in the series", library.series(of: book), book.inSeries.map { .series($0.name) })
+                row(book.authors.count > 1 ? "More by the authors" : "More by \(book.author)", library.others(by: book), book.authors.count == 1 ? .author(book.authors[0]) : nil)
                 let lines = library.lines(in: book)
                 if !lines.isEmpty { VStack(alignment: .leading, spacing: 26) { ForEach(lines) { line in
                     Button { opened = line } label: { LineRow(line: line).contentShape(.rect) }.buttonStyle(.plain)
@@ -102,10 +104,28 @@ struct BookView: View {
 
     private var isStarted: Bool { library.place(in: book)?.isStarted == true }
 
-    @ViewBuilder private func row(_ heading: LocalizedStringKey, _ others: [Book]) -> some View {
+    /// The way to everything by the author. When there are more of them, one is chosen first.
+    @ViewBuilder private var author: some View {
+        let name = HStack(spacing: 5) {
+            Text(book.author)
+            Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).accessibilityHidden(true)
+        }.contentShape(.rect)
+        if book.authors.count == 1 { Button { explore(.author(book.authors[0])) } label: { name } } else if book.authors.isEmpty { Text(book.author) } else {
+            Menu { ForEach(book.authors, id: \.self) { one in Button(one) { explore(.author(one)) } } } label: { name }
+        }
+    }
+
+    @ViewBuilder private func row(_ heading: LocalizedStringKey, _ others: [Book], _ topic: Topic?) -> some View {
         if !others.isEmpty {
             VStack(alignment: .leading, spacing: 14) {
-                Text(heading).font(.app(16, .headline)).fontWeight(.semibold).accessibilityAddTraits(.isHeader)
+                Button { if let topic { explore(topic) } } label: {
+                    HStack(spacing: 5) {
+                        Text(heading)
+                        if topic != nil { Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.quiet).accessibilityHidden(true) }
+                    }
+                    .frame(minHeight: 30).contentShape(.rect)
+                }
+                .buttonStyle(.plain).allowsHitTesting(topic != nil).font(.app(16, .headline)).fontWeight(.semibold).accessibilityAddTraits(.isHeader)
                 ScrollView(.horizontal) {
                     HStack(alignment: .top, spacing: 16) {
                         ForEach(others) { other in
