@@ -39,7 +39,8 @@ struct SearchView: View {
             }
         }
         .scrollDismissesKeyboard(.immediately)
-        .searchable(text: $search, prompt: "Search your books")
+        // Always there. By itself an iPhone Duo hides the field until the search has begun.
+        .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search your books")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: wanted) {
             guard wanted.count > 2 else { return inside = ("", []) }

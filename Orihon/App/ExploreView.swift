@@ -65,12 +65,14 @@ struct ExploreView: View {
         var all: [Topic: [Book]] = [:]
         for book in books { for topic in Set(topics(book)) { all[topic, default: []].append(book) } }
         var used: Set<Book.ID> = []
-        return all.sorted { ($1.value.count, $0.key.name) < ($0.value.count, $1.key.name) }.compactMap { topic, books in
+        // Those with the fewest to choose between choose first.
+        let found = all.sorted { ($0.value.count, $0.key.name) < ($1.value.count, $1.key.name) }.compactMap { topic, books -> Found? in
             let own = books.filter(\.hasCover)
             guard let book = own.first(where: { !used.contains($0.id) }) ?? own.first ?? books.first else { return nil }
             used.insert(book.id)
             return Found(topic: topic, book: book, count: books.count)
         }
+        return found.sorted { ($1.count, $0.topic.name) < ($0.count, $1.topic.name) }
     }
 
     @ViewBuilder private func part<Content: View>(_ name: LocalizedStringResource, _ all: [Found], few: Int, @ViewBuilder _ content: ([Found]) -> Content) -> some View {

@@ -17,8 +17,8 @@ struct CoverFront: View {
 
     /// How far below the title the cover can still be seen.
     static let below: CGFloat = 270
-    /// How far above the title it begins to melt.
-    private static let above: CGFloat = 150
+    /// How far above the title it begins to melt. Less on a low screen, so there is some of the cover left to see.
+    private var above: CGFloat { min(150, title * 0.4) }
 
     /// How tall a cover is for its width. Those that are unusually narrow or wide are cut a little.
     nonisolated static func shape(of image: UIImage?) -> CGFloat {
@@ -33,10 +33,12 @@ struct CoverFront: View {
             paper
             if let image = sharp ?? Covers.shared.known(book) {
                 Image(uiImage: image).resizable().scaledToFill().frame(width: width, height: width * Self.shape(of: image), alignment: .top).clipped()
+                    // A tall cover would make everything here as tall as itself, and the light would never reach the paper.
+                    .frame(height: height, alignment: .top)
             }
             if let melted { Image(uiImage: melted).resizable().frame(width: width, height: height).transition(.opacity) }
             LinearGradient(stops: [
-                .init(color: paper.opacity(0), location: (title - Self.above * 0.8) / height), .init(color: paper.opacity(0.64), location: title / height),
+                .init(color: paper.opacity(0), location: (title - above * 0.8) / height), .init(color: paper.opacity(0.64), location: title / height),
                 .init(color: paper.opacity(0.84), location: (title + 90) / height), .init(color: paper, location: 1),
             ], startPoint: .top, endPoint: .bottom)
             // So the clock can be read on any cover.
@@ -47,7 +49,7 @@ struct CoverFront: View {
         .task(id: "\(book.id) \(book.updatedAt) \(width) \(title)") {
             guard let image = await Covers.shared.image(of: book, .page, from: library) else { return }
             sharp = image
-            let soft = await Self.melt(image, tall: height / width, from: (title - Self.above) / width, to: (title + 10) / width)
+            let soft = await Self.melt(image, tall: height / width, from: (title - above) / width, to: (title + 10) / width)
             if !Task.isCancelled { withAnimation(.easeOut(duration: 0.25)) { melted = soft } }
         }
         .accessibilityHidden(true)

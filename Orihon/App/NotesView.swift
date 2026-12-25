@@ -39,7 +39,7 @@ struct NotesView: View {
             .overlay {
                 if all.isEmpty { Text("Nothing underlined yet").foregroundStyle(Color.quiet) } else if shown.isEmpty { ContentUnavailableView.search(text: wanted) }
             }
-            .searchable(text: $words, prompt: "Search your notes")
+            .searchable(text: $words, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search your notes")
             .toolbar {
                 if !all.isEmpty { ToolbarItem(placement: .topBarTrailing) { ShareLink("Share notes", item: all.map { notesText(of: $0.book, $0.lines) }.joined(separator: "\n\n")) } }
             }

@@ -102,7 +102,7 @@ struct ShelfView: View {
     private func titleTop(_ space: Space) -> CGFloat? {
         guard shown == nil, let current = library.current, current.hasCover, !isBare, space.size.height > space.size.width else { return nil }
         let shape = shape ?? Covers.shared.known(current).map(CoverFront.shape) ?? 1.5
-        return max(200, min(space.size.width * shape - 80, space.size.height * 0.42)).rounded()
+        return max(200, min(space.size.width * shape - 80, max(310, space.size.height * 0.42))).rounded()
     }
 
     private func shelf(_ books: [Book], _ space: Space, title: CGFloat?) -> some View {

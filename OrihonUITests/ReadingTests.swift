@@ -851,6 +851,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         XCTAssert(app.buttons["Offline"].waitForExistence(timeout: 10))
         tab("Notes")
         XCTAssert(app.staticTexts["Your notes"].firstMatch.waitForExistence(timeout: 10), "What was underlined is gathered")
+        XCTAssert(app.searchFields.firstMatch.waitForExistence(timeout: 5), "The notes can be searched")
         try await Task.sleep(for: .seconds(1))
         try await picture("14c-noter")
         tab("Books")
