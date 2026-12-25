@@ -581,6 +581,15 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
 
         XCTAssert(app.staticTexts["Constable"].exists)
         try await picture("05e-bogside")
+        XCUIDevice.shared.appearance = .dark
+        try await Task.sleep(for: .seconds(2))
+        try await picture("05f-bogside-mørk")
+        app.swipeUp()
+        try await Task.sleep(for: .seconds(1))
+        try await picture("05g-bogside-rullet")
+        app.swipeDown()
+        XCUIDevice.shared.appearance = .light
+        try await Task.sleep(for: .seconds(2))
         goBack()
         try await year()
 

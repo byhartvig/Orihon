@@ -1,3 +1,4 @@
+import ImageIO
 import SwiftUI
 import UIKit
 
@@ -12,7 +13,7 @@ struct Cover: View {
         Color.surface
             .aspectRatio(2 / 3, contentMode: .fit)
             .overlay {
-                if let image {
+                if let image = image ?? Covers.shared.known(book) {
                     Image(uiImage: image).resizable().scaledToFill()
                 } else if !book.hasCover {
                     typed
@@ -41,23 +42,64 @@ struct Cover: View {
 /// Keeps covers in memory and in the caches folder, which iOS may empty.
 final class Covers {
     static let shared = Covers()
+
+    /// How large a cover is needed. The file may be many times larger than the screen, and a shelf full of those would fill the memory and make the phone hot.
+    nonisolated enum Size: Int {
+        case shelf = 720, page = 2100
+        /// The longest side in pixels.
+        var pixels: Int { rawValue }
+    }
+
     private let memory = NSCache<NSString, UIImage>()
+    private var coming: [String: Task<UIImage?, Never>] = [:]
+
+    init() { memory.totalCostLimit = 120_000_000 }
 
     /// When the files are removed. A cover only kept here would be gone the next time the app opens.
-    func forget() { memory.removeAllObjects() }
+    func forget() {
+        memory.removeAllObjects()
+        coming = [:]
+    }
 
-    func image(of book: Book, from library: Library) async -> UIImage? {
+    /// The one in memory, so a cover that was just seen is there at once.
+    func known(_ book: Book, _ size: Size = .shelf) -> UIImage? { memory.object(forKey: "\(Self.name(book)) \(size)" as NSString) }
+
+    func image(of book: Book, _ size: Size = .shelf, from library: Library) async -> UIImage? {
         guard book.hasCover else { return nil }
-        let name = "\(book.id.replacing("/", with: "_"))-\(Int(book.updatedAt)).img"
-        if let image = memory.object(forKey: name as NSString) { return image }
-        let file = Library.coversFolder.appending(path: name)
-        var data = try? Data(contentsOf: file)
-        if data == nil {
-            data = await library.cover(of: book)
-            try? data?.write(to: file)
+        if let image = known(book, size) { return image }
+        // The same cover may be shown in several places.
+        let key = "\(Self.name(book)) \(size)"
+        if let task = coming[key] { return await task.value }
+        let task = Task { () -> UIImage? in
+            let file = Library.coversFolder.appending(path: Self.name(book))
+            if let image = await Self.read(file, size) { return image }
+            guard let data = await library.cover(of: book) else { return nil }
+            return await Self.keep(data, in: file, size)
         }
-        guard let data, let image = await UIImage(data: data)?.byPreparingForDisplay() else { return nil }
-        memory.setObject(image, forKey: name as NSString)
+        coming[key] = task
+        let image = await task.value
+        coming[key] = nil
+        if let image { memory.setObject(image, forKey: key as NSString, cost: (image.cgImage?.bytesPerRow ?? 0) * (image.cgImage?.height ?? 0)) }
         return image
+    }
+
+    private static func name(_ book: Book) -> String { "\(book.id.replacing("/", with: "_"))-\(Int(book.updatedAt)).img" }
+
+    @concurrent private static func read(_ file: URL, _ size: Size) async -> UIImage? { (try? Data(contentsOf: file)).flatMap { small($0, size) } }
+
+    @concurrent private static func keep(_ data: Data, in file: URL, _ size: Size) async -> UIImage? {
+        guard let image = small(data, size) else { return nil }
+        try? data.write(to: file, options: .atomic)
+        return image
+    }
+
+    /// Read straight into the size it is needed in, without ever unpacking the whole picture.
+    private nonisolated static func small(_ data: Data, _ size: Size) -> UIImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
+        let wanted: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true, kCGImageSourceThumbnailMaxPixelSize: size.pixels,
+        ]
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, wanted as CFDictionary).map { UIImage(cgImage: $0) }
     }
 }

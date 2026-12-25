@@ -21,7 +21,9 @@ touch "$PICTURES/started"
 step "Starting $1"
 limit 120 xcrun simctl boot "$SIMULATOR"
 python3 -u tests/server.py > "$PICTURES/server.log" 2>&1 &
-trap 'kill %1; limit 60 xcrun simctl shutdown "$SIMULATOR"' EXIT
+# How hard the app and its pages work: all of the time spent so far, every five seconds. It should stand still when nothing happens.
+(while sleep 5; do ps -Aro time=,%cpu=,comm= | awk -v now="$(date +%T)" '/Orihon.app\/Orihon$|WebKit.(WebContent|GPU)$/ {n = split($0, p, "/"); print now, $1, $2, p[n]}'; done) > "$PICTURES/cpu.log" 2>&1 &
+trap 'kill %1 %2; limit 60 xcrun simctl shutdown "$SIMULATOR"' EXIT
 limit 600 xcrun simctl bootstatus "$SIMULATOR" | tail -1
 # A new phone keeps the Mac so busy at first that its pictures are black and the test gives up. 8 minutes at most.
 for i in {1..32}; do

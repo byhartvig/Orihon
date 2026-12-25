@@ -71,7 +71,7 @@ final class Library {
     @ObservationIgnored private var telling: Task<Void, Never>?
     @ObservationIgnored private var told: Glance?
     @ObservationIgnored private var importing: Task<Void, Never>?
-    @ObservationIgnored private var indexed: [Book] = []
+    @ObservationIgnored private var isIndexing = false
 
     private nonisolated static let folder = URL.applicationSupportDirectory.appending(path: "Orihon")
     private nonisolated static let file = folder.appending(path: "library.json")
@@ -191,9 +191,11 @@ final class Library {
     /// Saves on the phone at once, and on the server when it can be reached.
     func save(_ place: Place, in book: Book) {
         // It may have been deleted while it was open.
-        guard self.book(book.id) != nil else { return }
-        saved?.places[book.id] = place
-        saved?.unsent.insert(book.id)
+        guard self.book(book.id) != nil, var now = saved else { return }
+        now.places[book.id] = place
+        now.unsent.insert(book.id)
+        // In one go: everything on the screen that shows a book looks again each time.
+        saved = now
         write()
         let time = UIApplication.shared.beginBackgroundTask()
         Task {
@@ -656,7 +658,7 @@ final class Library {
                 }
                 if saved?.places[id] == place { saved?.unsent.remove(id) }
             }
-            isOffline = false
+            if isOffline { isOffline = false }
             write()
         }
         sending = task
@@ -708,14 +710,23 @@ final class Library {
 
     /// So a book can be found from the Home Screen.
     private func tellSpotlight() {
-        let now = books.filter(\.isReadable)
-        guard now != indexed else { return }
-        indexed = now
-        Shortcuts.updateAppShortcutParameters()
+        // Only what is new. iOS reads through everything it is told, and with many books that is heavy work.
+        let known = UserDefaults.standard.dictionary(forKey: "indexed") as? [String: String]
+        let books = Dictionary(books.filter(\.isReadable).map { ($0.id, $0) }) { $1 }, now = books.mapValues { "\($0.title)\n\($0.author)" }
+        guard now != known, !isIndexing else { return }
+        isIndexing = true
         Task {
-            let index = CSSearchableIndex.default()
-            try? await index.deleteAllSearchableItems()
-            if !now.isEmpty { try? await index.indexAppEntities(now.map(BookEntity.init)) }
+            defer { isIndexing = false }
+            let index = CSSearchableIndex.default(), new = books.values.filter { known?[$0.id] != now[$0.id] }, gone = (known ?? [:]).keys.filter { now[$0] == nil }
+            do {
+                if known == nil { try await index.deleteAllSearchableItems() }
+                if !gone.isEmpty { try await index.deleteAppEntities(identifiedBy: gone, ofType: BookEntity.self) }
+                if !new.isEmpty { try await index.indexAppEntities(new.map(BookEntity.init)) }
+                UserDefaults.standard.set(now, forKey: "indexed")
+                Shortcuts.updateAppShortcutParameters()
+            } catch {
+                // Tried again the next time the books are fetched.
+            }
         }
     }
 

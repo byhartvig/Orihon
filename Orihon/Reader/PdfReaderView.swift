@@ -92,9 +92,9 @@ struct PdfReaderView: View {
         .task(id: isTrimmed) { await paper.trim(isTrimmed, book) }
         .task(id: left > 0) {
             while left > 0 {
-                try? await Task.sleep(for: .seconds(4))
+                try? await Task.sleep(for: .seconds((Testing.sitting ?? 600) / 30))
                 if Task.isCancelled { return }
-                if phase == .active { left = max(0, left - 4 / (Testing.sitting ?? 600)) }
+                if phase == .active { left = left < 0.05 ? 0 : left - 1.0 / 30 }
             }
         }
         .onChange(of: paper.page) { old, page in

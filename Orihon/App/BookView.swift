@@ -14,40 +14,16 @@ struct BookView: View {
     @State private var isEditing = false
     @State private var problem: LocalizedStringResource?
     @State private var opened: Underline?
+    /// How far the page is pulled down past its top, and whether the cover has left it.
+    @State private var pulled: CGFloat = 0
+    @State private var isPast = false
+    /// How tall the cover is for its width, once it has come.
+    @State private var shape: CGFloat?
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 32) {
-                VStack(spacing: 0) {
-                    Cover(book: book).frame(width: 176).ribbon(isStarted).shadow(color: .black.opacity(0.16), radius: 18, y: 12)
-                    Text(book.title).font(.book(29, .title)).lineLimit(4).minimumScaleFactor(0.7).padding(.top, isStarted ? 48 : 30)
-                    if let subtitle = book.subtitle { Text(subtitle).font(.book(17)).foregroundStyle(Color.quiet).lineLimit(3).padding(.top, 4) }
-                    Text(book.author).font(.app(16)).foregroundStyle(Color.quiet).padding(.top, 6)
-                    if book.isReadable { ReadButton(book: book) { read(book) }.padding(.top, 22) }
-                    if library.downloads[book.id] == .failed {
-                        Text("The book couldn’t be fetched").font(.app(15, .subheadline)).fontWeight(.medium).padding(.top, 12)
-                    } else if let state {
-                        Text(state).font(.app(15, .subheadline)).foregroundStyle(Color.quiet).monospacedDigit().padding(.top, 12)
-                    }
-                }
-                .multilineTextAlignment(.center).frame(maxWidth: .infinity)
-                if let about = book.about {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(about).font(.book(16)).lineSpacing(4).lineLimit(isWhole ? nil : 7)
-                        if about.count > 330 { Button(isWhole ? "Show less" : "Show all") { withAnimation { isWhole.toggle() } }.fontWeight(.medium) }
-                    }
-                }
-                facts
-                row("More in the series", library.series(of: book))
-                row(book.authors.count > 1 ? "More by the authors" : "More by \(book.author)", library.others(by: book))
-                let lines = library.lines(in: book)
-                if !lines.isEmpty { VStack(alignment: .leading, spacing: 26) { ForEach(lines) { line in
-                    Button { opened = line } label: { LineRow(line: line).contentShape(.rect) }.buttonStyle(.plain)
-                } }.padding(.top, 8) }
-            }
-            .padding(.horizontal, 28).padding(.top, 8).padding(.bottom, 32)
-            .frame(maxWidth: 520)
-            .frame(maxWidth: .infinity)
+        GeometryReader { proxy in
+            let space = Space(proxy)
+            page(space, title: titleTop(space))
         }
         .toolbar { ToolbarItem(placement: .topBarTrailing) { menu } }
         .navigationBarTitleDisplayMode(.inline)
@@ -67,6 +43,67 @@ struct BookView: View {
         } message: { Text("It is deleted from the server and every device. This can’t be undone.") }
         .alert("The book wasn’t deleted", isPresented: Binding { problem != nil } set: { if !$0 { problem = nil } }) { Button("OK") {} } message: { if let problem { Text(problem) } }
         .sheet(isPresented: $isEditing) { EditBookView(book: book) }
+    }
+
+    /// Where the title begins on a cover that fills the width, so the button below it can be seen too. Nil when the cover is shown
+    /// by itself: there is none, it hasn't come yet, or the screen is too low for it.
+    private func titleTop(_ space: Space) -> CGFloat? {
+        guard book.hasCover, let shape = shape ?? Covers.shared.known(book).map(CoverFront.shape), space.size.height > space.size.width else { return nil }
+        return max(200, min(space.size.width * shape - 80, space.size.height - space.safe.bottom - 210)).rounded()
+    }
+
+    private func page(_ space: Space, title: CGFloat?) -> some View {
+        // On top of the cover the words are stronger.
+        let quiet = title == nil ? Color.quiet : Color.ink.opacity(0.75)
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 32) {
+                VStack(spacing: 0) {
+                    if title == nil { Cover(book: book).frame(width: 176).ribbon(isStarted).shadow(color: .black.opacity(0.16), radius: 18, y: 12) }
+                    Text(book.title).font(.book(29, .title)).lineLimit(4).minimumScaleFactor(0.7).padding(.top, title != nil ? 0 : isStarted ? 48 : 30)
+                    if let subtitle = book.subtitle { Text(subtitle).font(.book(17)).foregroundStyle(quiet).lineLimit(3).padding(.top, 4) }
+                    Text(book.author).font(.app(16)).foregroundStyle(quiet).padding(.top, 6)
+                    if book.isReadable { ReadButton(book: book) { read(book) }.padding(.top, 22) }
+                    if library.downloads[book.id] == .failed {
+                        Text("The book couldn’t be fetched").font(.app(15, .subheadline)).fontWeight(.medium).padding(.top, 12)
+                    } else if let state {
+                        Text(state).font(.app(15, .subheadline)).foregroundStyle(quiet).monospacedDigit().padding(.top, 12)
+                    }
+                }
+                .multilineTextAlignment(.center).frame(maxWidth: .infinity)
+                if let about = book.about {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(about).font(.book(16)).lineSpacing(4).lineLimit(isWhole ? nil : 7)
+                        if about.count > 330 { Button(isWhole ? "Show less" : "Show all") { withAnimation { isWhole.toggle() } }.fontWeight(.medium) }
+                    }
+                }
+                facts
+                row("More in the series", library.series(of: book))
+                row(book.authors.count > 1 ? "More by the authors" : "More by \(book.author)", library.others(by: book))
+                let lines = library.lines(in: book)
+                if !lines.isEmpty { VStack(alignment: .leading, spacing: 26) { ForEach(lines) { line in
+                    Button { opened = line } label: { LineRow(line: line).contentShape(.rect) }.buttonStyle(.plain)
+                } }.padding(.top, 8) }
+            }
+            .padding(.horizontal, 28).padding(.top, title ?? 8).padding(.bottom, 32)
+            .frame(maxWidth: 520)
+            .frame(maxWidth: .infinity)
+            .background(alignment: .top) {
+                if let title {
+                    CoverFront(book: book, width: space.size.width, title: title, paper: isBeside ? .surface : .page, bar: space.safe.top)
+                        // Pulled down, the cover grows instead of leaving the top of the screen.
+                        .scaleEffect(1 + pulled / (title + CoverFront.below), anchor: .bottom)
+                        .offset(x: (space.safe.trailing - space.safe.leading) / 2)
+                }
+            }
+        }
+        .scrollClipDisabled(title != nil)
+        .onScrollGeometryChange(for: CGFloat.self) { max(0, -$0.contentOffset.y - $0.contentInsets.top) } action: { pulled = $1 }
+        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > (title ?? 0) - 80 } action: { isPast = $1 }
+        .scrollEdgeEffectHidden(title != nil && !isPast, for: .top)
+        .background(isBeside ? Color.surface : Color.page)
+        .ignoresSafeArea(edges: title == nil ? [] : .top)
+        // One that is opened from Siri or a widget may not have its cover yet.
+        .task(id: "\(book.id) \(book.updatedAt) \(library.isOffline)") { if let image = await Covers.shared.image(of: book, from: library) { shape = CoverFront.shape(of: image) } }
     }
 
     private var isStarted: Bool { library.place(in: book)?.isStarted == true }

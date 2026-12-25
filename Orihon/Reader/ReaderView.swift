@@ -128,10 +128,11 @@ struct ReaderView: View {
         }
         .task(id: left > 0) {
             while left > 0 {
-                try? await Task.sleep(for: .seconds(4))
+                // In thirty small steps, so the ribbon hangs still in between.
+                try? await Task.sleep(for: .seconds(Self.sitting / 30))
                 if Task.isCancelled { return }
                 // Only time spent here counts.
-                if UIApplication.shared.applicationState == .active { left = max(0, left - 4 / Self.sitting) }
+                if UIApplication.shared.applicationState == .active { left = left < 0.05 ? 0 : left - 1.0 / 30 }
             }
         }
         .onChange(of: aloud.isPlaying) { clock.isListening = aloud.isPlaying }

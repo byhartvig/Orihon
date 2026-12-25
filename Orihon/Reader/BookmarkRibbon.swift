@@ -42,6 +42,8 @@ final class RibbonView: UIView {
     private var link: CADisplayLink?
     private var fraction: Double?
     private var isFalling = false
+    /// Where it was the last time it moved.
+    private var drawn = CGRect(origin: .zero, size: BookmarkRibbon.size)
     /// Where the finger went down, and from there to the ribbon's end.
     private var touch: (start: CGPoint, grip: CGVector)?
     /// What happens if the finger is lifted now.
@@ -109,7 +111,8 @@ final class RibbonView: UIView {
         guard window != nil else { return }
         if link == nil {
             let link = CADisplayLink(target: self, selector: #selector(tick))
-            link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
+            // Twice as often can't be seen on cloth, and would make the phone warm.
+            link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
             link.add(to: .main, forMode: .common)
             self.link = link
         }
@@ -122,7 +125,10 @@ final class RibbonView: UIView {
             isFalling = false
             landing.impactOccurred(intensity: 0.6)
         }
-        setNeedsDisplay()
+        // Only where it is and just was. The rest of the view is empty.
+        let place = cloth.points.reduce(CGRect(x: cloth.x, y: 0, width: 0, height: 0)) { $0.union(CGRect(x: $1.x, y: $1.y, width: 0, height: 0)) }.insetBy(dx: -width, dy: -width)
+        setNeedsDisplay(place.union(drawn))
+        drawn = place
         // Nothing runs while the ribbon hangs still.
         if cloth.isAsleep { link.isPaused = true }
     }
