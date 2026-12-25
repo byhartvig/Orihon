@@ -72,6 +72,7 @@ enum Testing {
     static let pages: URL? = nil
     static let code: URL? = nil
     static let clippings: String? = nil
+    static let lent: Lent? = nil
     static let translations: URL? = nil
     static func translated(_ texts: [String]) async throws -> [String] { [] }
     static func note(_ text: @autoclosure () -> String) {}
