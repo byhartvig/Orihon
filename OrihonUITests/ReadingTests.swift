@@ -100,7 +100,8 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         store.disableDialogs = true
         app.launchEnvironment["ORIHON_SERVICE"] = "http://localhost:8377"
         app.launchEnvironment["ORIHON_INVITES"] = "1"
-        defer { for name in ["ORIHON_SERVICE", "ORIHON_INVITES"] { app.launchEnvironment[name] = nil } }
+        app.launchEnvironment["ORIHON_COPIED"] = "a-key-for-the-test-1234"
+        defer { for name in ["ORIHON_SERVICE", "ORIHON_INVITES", "ORIHON_COPIED"] { app.launchEnvironment[name] = nil } }
         try await launchFresh()
         XCTAssert(app.buttons["Start reading"].waitForExistence(timeout: 30))
         try await Task.sleep(for: .seconds(3))
@@ -161,6 +162,36 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         try await Task.sleep(for: .seconds(2))
         try await picture("41e-privatliv")
         press(app.buttons["Done"])
+        // A key of one's own: the first is wrong, the next is kept, and it can be taken away again.
+        press(app.buttons["Sort and more"])
+        press(app.buttons["AI"])
+        let openAI = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'OpenAI'")).firstMatch
+        XCTAssert(openAI.waitForExistence(timeout: 10))
+        try await Task.sleep(for: .seconds(1))
+        try await picture("41i-vælg-ai")
+        if canFold {
+            try await pose(.open)
+            try await picture("41j-vælg-ai-åben")
+            try await pose(.closed)
+        }
+        press(openAI)
+        // Apple's own button, in the language of the phone.
+        let paste = app.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] 'Paste' OR label BEGINSWITH[c] 'Indsæt' OR label BEGINSWITH[c] 'Sæt ind'")).firstMatch
+        XCTAssert(paste.waitForExistence(timeout: 10), "A key can be pasted")
+        try await Task.sleep(for: .seconds(1))
+        try await picture("41k-indsæt-nøgle")
+        paste.tap()
+        XCTAssert(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'accept that key'")).firstMatch.waitForExistence(timeout: 20), "It tells that the key is wrong")
+        try await picture("41l-forkert-nøgle")
+        paste.tap()
+        XCTAssert(app.staticTexts["OpenAI is ready"].waitForExistence(timeout: 20), "The key is kept")
+        try await Task.sleep(for: .seconds(1))
+        try await picture("41m-nøglen-virker")
+        press(app.buttons["Remove the key"])
+        press(app.alerts.buttons["Remove"])
+        XCTAssert(openAI.waitForExistence(timeout: 20), "Another can be chosen")
+        press(app.buttons["Close"])
+        try await Task.sleep(for: .seconds(1))
         press(app.buttons["Sort and more"])
         press(app.buttons["Account"])
         XCTAssert(app.buttons["Delete account"].waitForExistence(timeout: 10))

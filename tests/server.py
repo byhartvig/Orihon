@@ -251,11 +251,20 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer(b"Unauthorized", 401, "text/plain")
         if path == "/api/me":
             return self.answer({"mediaProgress": list(progress.values())})
-        if path in ("/api/bogreol/plan", "/api/bogreol/apple", "/api/bogreol/finds"):
+        if path in ("/api/bogreol/plan", "/api/bogreol/apple", "/api/bogreol/finds", "/api/bogreol/ai"):
+            if path.endswith("ai") and self.command == "DELETE":
+                subscribed.pop("ai", None)
+            elif path.endswith("ai"):
+                # Slow enough for a picture of it, and wrong the first time.
+                time.sleep(3)
+                subscribed["tries"] = subscribed.get("tries", 0) + 1
+                if subscribed["tries"] == 1:
+                    return self.answer(b"OpenAI doesn't accept the key", 400, "text/plain")
+                subscribed["ai"] = {"provider": body["provider"], "name": "OpenAI", "isOwn": True, "ending": body["key"][-4:], "problem": None, "takesKey": True}
             if path.endswith("finds"):
                 subscribed["finds"] = body["isOn"]
             finds = subscribed.get("finds")
-            return self.answer({"used": 1_240_000_000, "room": 50_000_000_000, "seller": "apple", "canFind": True, "finds": bool(finds), "asksToFind": finds is None, "plans": []})
+            return self.answer({"used": 1_240_000_000, "room": 50_000_000_000, "seller": "apple", "canFind": True, "finds": bool(finds), "asksToFind": finds is None, "ai": subscribed.get("ai", {"provider": "deepseek", "name": "DeepSeek", "isOwn": False, "ending": None, "problem": None, "takesKey": True}), "plans": []})
         if path == "/api/bogreol/leave":
             if body.get("password") != subscribed.get("password"):
                 return self.answer(b"The password is wrong", 400, "text/plain")

@@ -17,6 +17,7 @@ struct NoteView: View {
     @AppStorage("lookUp") private var mayLookUp: Bool?
     /// It was asked for in the menu, and has to be allowed first.
     @State private var asks = false
+    @State private var choosesAI = false
     @State private var isRemoving = false
     @State private var met: [ReaderPage.Met] = []
     @State private var note: String
@@ -57,6 +58,7 @@ struct NoteView: View {
         .task { if let page { met = await page.met(before: line) } }
         .translationPresentation(isPresented: $isTranslating, text: line.text)
         .sheet(isPresented: $isInDictionary) { DictionaryView(word: word) }
+        .sheet(isPresented: $choosesAI, onDismiss: { if library.canLookUp, mayLookUp == true, now.answer == nil { library.lookUp(line, in: book) } }) { AIView() }
         .alert("Remove the line and your note?", isPresented: $isRemoving) {
             Button("Remove", role: .destructive, action: remove)
             Button("Cancel", role: .cancel) {}
@@ -73,7 +75,7 @@ struct NoteView: View {
         case .failed(let reason):
             Text(reason).font(.app(16)).foregroundStyle(Color.quiet).transition(.blurReplace)
         case nil:
-            if library.canLookUp, asks || now.answer == nil && mayLookUp == nil { question.transition(.blurReplace) } else if let answer = now.answer {
+            if library.lacksKey, now.answer == nil, mayLookUp == nil { offer.transition(.blurReplace) } else if library.canLookUp, asks || now.answer == nil && mayLookUp == nil { question.transition(.blurReplace) } else if let answer = now.answer {
                 if answer.sentences.isEmpty {
                     Text("Nothing was found").font(.app(16)).foregroundStyle(Color.quiet).transition(.blurReplace)
                 } else {
@@ -83,11 +85,24 @@ struct NoteView: View {
         }
     }
 
+    /// The server has nobody to ask, until the reader adds a key. Said once; after that it is in the menu.
+    private var offer: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Look up what you underline?").font(.app(17)).fontWeight(.semibold)
+            Text("It takes a key to an AI you choose.").font(.app(16)).foregroundStyle(Color.quiet)
+            HStack(spacing: 10) {
+                Button("Choose an AI") { choosesAI = true }
+                Button("Not now") { mayLookUp = false }
+            }
+            .buttonStyle(.glass).controlSize(.large).font(.app(16)).fontWeight(.medium)
+        }
+    }
+
     /// Asked once, before anything is sent.
     private var question: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Look up what you underline?").font(.app(17)).fontWeight(.semibold)
-            Text(LookUpPrivacy.text).font(.app(16)).lineSpacing(3).foregroundStyle(Color.quiet)
+            Text(LookUpPrivacy.text(library.plan?.ai)).font(.app(16)).lineSpacing(3).foregroundStyle(Color.quiet)
             HStack(spacing: 10) {
                 Button("Allow") {
                     (mayLookUp, asks) = (true, false)
@@ -128,6 +143,7 @@ struct NoteView: View {
             // A dictionary knows words, not sentences.
             if word.split(separator: " ").count < 4 { Button("Dictionary", systemImage: "character.book.closed") { isInDictionary = true } }
             if library.canLookUp, library.lookUp(of: line, in: book) != .asking { Button(now.answer == nil ? "Look up" : "Look up again", systemImage: now.answer == nil ? "magnifyingglass" : "arrow.clockwise") { if mayLookUp == true { library.lookUp(line, in: book) } else { asks = true } } }
+            if library.lacksKey { Button("Look up", systemImage: "magnifyingglass") { choosesAI = true } }
             Button("Remove the line", systemImage: "trash", role: .destructive) { if now.note.isEmpty { remove() } else { isRemoving = true } }
         } label: {
             Image(systemName: "ellipsis").font(.system(size: 16, weight: .medium)).foregroundStyle(Color.quiet).frame(width: 44, height: 44).contentShape(.rect)

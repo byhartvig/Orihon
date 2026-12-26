@@ -344,13 +344,31 @@ final class Library {
     private(set) var plan: Plan?
 
     func lookAtPlan() async {
-        guard isService, let found = try? await signedIn.plan(), found != plan else { return }
+        guard isService || keepsReading, let found = try? await signedIn.plan(), found != plan else { return }
         plan = found
     }
 
     /// Whether the server may ask an AI for what a book lacks. True when it was told.
     func setFinds(_ isOn: Bool) async -> Bool {
         guard let found = try? await signedIn.setFinds(isOn) else { return false }
+        plan = found
+        return true
+    }
+
+    /// Gives the server the reader's own key to an AI. Answers with what is wrong with it, if anything is.
+    func setKey(_ key: String, of company: AICompany) async -> LocalizedStringResource? {
+        do {
+            plan = try await signedIn.setKey(key, of: company.rawValue)
+            return nil
+        } catch ServerError.status(400) { return "\(company.name) doesn’t accept that key. Copy all of it and try again." }
+        catch ServerError.status(402) { return "The key is right, but your \(company.name) account is empty." }
+        catch ServerError.status(429) { return "That was many tries. Wait an hour." }
+        catch { return reason(error) }
+    }
+
+    /// True when it is gone.
+    func removeKey() async -> Bool {
+        guard let found = try? await signedIn.removeKey() else { return false }
         plan = found
         return true
     }
@@ -984,12 +1002,17 @@ final class Library {
                 lookUps[name] = nil
             } catch {
                 lookUps[name] = .failed(reason(error))
+                // It may be the reader's own key, and then the server knows what is wrong.
+                await lookAtPlan()
+                if let problem = plan?.ai?.problem, error as? ServerError == .status(502) { lookUps[name] = .failed("\(problem)") }
             }
         }
     }
 
     /// Only Bogreol does it, and Bogreol is also what keeps the time that is read.
-    var canLookUp: Bool { keepsReading }
+    var canLookUp: Bool { keepsReading && plan?.canFind != false }
+    /// It could, if it had a key.
+    var lacksKey: Bool { keepsReading && plan?.canFind == false && plan?.ai?.takesKey == true }
 
     private var signedIn: Server {
         get throws {

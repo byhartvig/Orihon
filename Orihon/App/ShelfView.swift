@@ -20,6 +20,7 @@ struct ShelfView: View {
     @State private var showsAccount = false
     @State private var isLeaving = false
     @State private var showsPrivacy = false
+    @State private var choosesAI = false
     @State private var isScanning = false
     @State private var isMakingFolder = false
     @State private var isChoosingFiles = false
@@ -91,6 +92,7 @@ struct ShelfView: View {
             }
         }
         .sheet(isPresented: $showsPrivacy) { PrivacyView() }
+        .sheet(isPresented: $choosesAI) { AIView() }
         .sheet(isPresented: $isMakingFolder) { FolderForm(folder: nil) }
         .alert("The collection wasn’t changed", isPresented: Binding { library.folderProblem != nil } set: { if !$0 { library.folderProblem = nil } }) {
             Button("OK") {}
@@ -172,6 +174,7 @@ struct ShelfView: View {
                 }
                 if library.isService { Button("Account", systemImage: "person.crop.circle") { showsAccount = true } }
                 if library.needsLogin { Button("Sign in again", systemImage: "person.crop.circle.badge.exclamationmark") { isSigningIn = true } }
+                if let ai = library.plan?.ai, ai.takesKey || ai.isOwn { Button("AI", systemImage: ai.problem == nil ? "key" : "exclamationmark.circle") { choosesAI = true } }
                 Button("Privacy", systemImage: "hand.raised") { showsPrivacy = true }
                 if library.isSignedIn { Button("Sign out", systemImage: "rectangle.portrait.and.arrow.right") { isLeaving = true } }
             }

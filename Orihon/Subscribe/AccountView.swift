@@ -68,9 +68,9 @@ struct MayFind: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .task(id: library.isService) {
+            .task(id: library.isService || library.keepsReading) {
                 await library.lookAtPlan()
-                guard library.plan?.asksToFind == true else { return }
+                guard library.isService, library.plan?.asksToFind == true else { return }
                 // Not on top of what is being put away.
                 try? await Task.sleep(for: .seconds(1))
                 if !Task.isCancelled { isAsking = true }
@@ -78,10 +78,10 @@ struct MayFind: ViewModifier {
             .alert("Find missing covers and genres?", isPresented: $isAsking) {
                 Button("Allow") { Task { _ = await library.setFinds(true) } }
                 Button("Don’t allow", role: .cancel) { Task { _ = await library.setFinds(false) } }
-            } message: { Text(FindPrivacy.text) }
+            } message: { Text(FindPrivacy.text(library.plan?.ai)) }
     }
 }
 
 enum FindPrivacy {
-    static let text: LocalizedStringResource = "The title and author of books that lack them are sent to DeepSeek, an AI company in China."
+    static func text(_ ai: Plan.AI?) -> LocalizedStringResource { "The title and author of books that lack them are sent to \(AICompany.who(ai))." }
 }

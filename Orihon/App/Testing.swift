@@ -63,6 +63,8 @@ enum Testing {
     static let service = values["ORIHON_SERVICE"].flatMap { URL(string: $0) }
     /// Shows the library one can subscribe to as soon as a book has been put away.
     static let invites = values["ORIHON_INVITES"] != nil
+    /// What has just been copied when a key is asked for.
+    static let copied = values["ORIHON_COPIED"]
     /// Shows the widgets instead of the app.
     static let showsWidgets = values["ORIHON_WIDGETS"] != nil
     /// Where the opening stands still, from 0 to 1.
@@ -83,6 +85,7 @@ enum Testing {
     @MainActor static func watchForUnrest() async {}
     static let service: URL? = nil
     static let invites = false
+    static let copied: String? = nil
     static let showsWidgets = false
     static let opening: Double? = nil
     static let leaf: Double? = nil

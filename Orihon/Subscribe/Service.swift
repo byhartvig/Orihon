@@ -44,4 +44,19 @@ nonisolated struct Plan: Decodable, Equatable, Sendable {
     var finds: Bool?
     /// The reader hasn't been asked yet.
     var asksToFind: Bool?
+    /// Nil on a Bogreol from before one could use a key of one's own.
+    var ai: AI?
+
+    struct AI: Decodable, Equatable, Sendable {
+        /// Who is asked now, if anybody. One this version doesn't know is told by its name.
+        var provider: String?
+        var name: String?
+        /// The key is the reader's own.
+        var isOwn: Bool
+        /// The last four letters of it. The rest never comes back.
+        var ending: String?
+        /// What is wrong with it.
+        var problem: String?
+        var takesKey: Bool
+    }
 }

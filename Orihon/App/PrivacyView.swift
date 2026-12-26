@@ -28,18 +28,12 @@ struct PrivacyView: View {
                                 finds = nil
                             }
                         })
-                    } footer: { Text(FindPrivacy.text) }
+                    } footer: { Text(FindPrivacy.text(plan.ai)) }
                 }
                 if library.canLookUp {
                     Section {
                         Toggle("Look up what you underline", isOn: Binding { mayLookUp == true } set: { mayLookUp = $0 })
-                    } footer: {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text(LookUpPrivacy.text)
-                            // On a server of one's own it is chosen there.
-                            if !library.isService { Text("Your server may also ask DeepSeek for covers and genres that are missing. It sends the title and the author.") }
-                        }
-                    }
+                    } footer: { Text(LookUpPrivacy.text(library.plan?.ai)) }
                 }
             }
             .onPaper(.surface)
@@ -55,5 +49,5 @@ struct PrivacyView: View {
 }
 
 enum LookUpPrivacy {
-    static let text: LocalizedStringResource = "The passage, the words around it, the title and the author are sent through your server to DeepSeek, an AI company in China. Nothing else is."
+    static func text(_ ai: Plan.AI?) -> LocalizedStringResource { "The passage, the words around it, the title and the author are sent through your server to \(AICompany.who(ai)). Nothing else is." }
 }

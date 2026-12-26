@@ -159,10 +159,18 @@ actor Server {
     func plan() async throws -> Plan { try await decode(Plan.self, from: request("api/bogreol/plan")) }
     func bought(_ transaction: String) async throws -> Plan { try await put(["transaction": transaction], "apple") }
     func setFinds(_ isOn: Bool) async throws -> Plan { try await put(["isOn": isOn], "finds") }
+    /// The server tries the key before it is kept, so it takes a while.
+    func setKey(_ key: String, of provider: String) async throws -> Plan { try await put(["provider": provider, "key": key], "ai", for: 70) }
+    func removeKey() async throws -> Plan {
+        var request = request("api/bogreol/ai")
+        request.httpMethod = "DELETE"
+        return try await decode(Plan.self, from: request)
+    }
     func leave(_ password: String) async throws { _ = try await ask("leave", ["password": password]) }
 
-    private func put(_ body: some Encodable, _ path: String) async throws -> Plan {
+    private func put(_ body: some Encodable, _ path: String, for seconds: TimeInterval = 20) async throws -> Plan {
         var request = request("api/bogreol/\(path)")
+        request.timeoutInterval = seconds
         request.httpMethod = "PUT"
         request.setValue("application/json", forHTTPHeaderField: "content-type")
         request.httpBody = try JSONEncoder().encode(body)
