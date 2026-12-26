@@ -79,11 +79,13 @@ struct Cloth {
 
     mutating func wake() { (still, isLanded) = (0, false) }
 
-    /// Straight to where it ends up.
+    /// Straight to where it ends up. All of it is moved along first, and no more is worked out once it hangs still, or each of the ribbon's small steps would cost far too much.
     mutating func settle() {
-        out = target
-        speed = 0
-        for _ in 0..<700 { step() }
+        let way = target - out
+        for j in points.indices { points[j].y += way }
+        before = points
+        (out, speed, still) = (target, 0, 0)
+        for _ in 0..<700 where !isAsleep { step() }
         (still, isLanded) = (61, true)
     }
 
