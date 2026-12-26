@@ -19,10 +19,15 @@
           "familyShareable": false,
           "groupNumber": 1,
           "internalID": "6000003",
-          "introductoryOffer": null,
+          "introductoryOffer": {
+            "internalID": "7000003",
+            "numberOfPeriods": 1,
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1W"
+          },
           "localizations": [
             {
-              "description": "Room for 1 TB of books",
+              "description": "Everything you will ever own",
               "displayName": "1 TB",
               "locale": "en_US"
             }
@@ -41,10 +46,15 @@
           "familyShareable": false,
           "groupNumber": 2,
           "internalID": "6000002",
-          "introductoryOffer": null,
+          "introductoryOffer": {
+            "internalID": "7000002",
+            "numberOfPeriods": 1,
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1W"
+          },
           "localizations": [
             {
-              "description": "Room for 200 GB of books",
+              "description": "Books, comics and sound",
               "displayName": "200 GB",
               "locale": "en_US"
             }
@@ -63,10 +73,15 @@
           "familyShareable": false,
           "groupNumber": 3,
           "internalID": "6000001",
-          "introductoryOffer": null,
+          "introductoryOffer": {
+            "internalID": "7000001",
+            "numberOfPeriods": 1,
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1W"
+          },
           "localizations": [
             {
-              "description": "Room for 50 GB of books",
+              "description": "Around 15,000 books",
               "displayName": "50 GB",
               "locale": "en_US"
             }

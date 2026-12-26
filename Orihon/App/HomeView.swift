@@ -51,6 +51,7 @@ struct HomeView: View {
         }
         .modifier(Told())
         .modifier(MayFind())
+        .modifier(Invitation(isReading: reading != nil))
         .alert("The book couldn’t be fetched", isPresented: $isAbsent) { Button("OK") {} } message: { if library.isOffline { Text("The server can’t be reached") } }
         .onChange(of: reading?.id) { library.windows[window] = reading?.id }
         .onDisappear { library.windows[window] = nil }

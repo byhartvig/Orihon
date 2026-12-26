@@ -99,7 +99,8 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         store.clearTransactions()
         store.disableDialogs = true
         app.launchEnvironment["ORIHON_SERVICE"] = "http://localhost:8377"
-        defer { app.launchEnvironment["ORIHON_SERVICE"] = nil }
+        app.launchEnvironment["ORIHON_INVITES"] = "1"
+        defer { for name in ["ORIHON_SERVICE", "ORIHON_INVITES"] { app.launchEnvironment[name] = nil } }
         try await launchFresh()
         XCTAssert(app.buttons["Start reading"].waitForExistence(timeout: 30))
         try await Task.sleep(for: .seconds(3))
@@ -110,10 +111,21 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         press(app.buttons["Start reading"])
         XCTAssert(app.buttons["Sort and more"].waitForExistence(timeout: 20))
         try await Task.sleep(for: .seconds(2))
-        press(app.buttons["Sort and more"])
-        press(app.buttons["Get a library"])
+        // It isn't in the way before something has been read.
+        XCTAssertFalse(app.staticTexts["Take your books with you"].exists)
+        try await pressBook(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Alice'")).firstMatch)
+        try await Task.sleep(for: .seconds(2))
+        press(app.buttons.matching(NSPredicate(format: "label IN {'Read', 'Start reading'}")).firstMatch)
+        XCTAssert(app.webViews.firstMatch.waitForExistence(timeout: 60))
+        _ = app.activityIndicators.firstMatch.waitForNonExistence(timeout: 60)
+        try await Task.sleep(for: .seconds(3))
+        tap(0.92)
+        try await Task.sleep(for: .seconds(2))
+        try await controls("Close the book")
+        press(app.buttons["Close the book"])
+        XCTAssert(app.staticTexts["Take your books with you"].waitForExistence(timeout: 20), "It is shown when the book is put away")
         // The button is Apple's, in the language of the phone.
-        let subscribe = app.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] 'Subscribe' OR label BEGINSWITH[c] 'Abonn'")).firstMatch
+        let subscribe = app.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] 'Subscribe' OR label BEGINSWITH[c] 'Abonn' OR label CONTAINS[c] 'free' OR label CONTAINS[c] 'gratis'")).firstMatch
         XCTAssert(subscribe.waitForExistence(timeout: 30), "There is something to buy")
         try await Task.sleep(for: .seconds(2))
         try await picture("41a-abonnementer")

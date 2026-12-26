@@ -3,6 +3,7 @@ import SwiftUI
 
 /// Buys a library with Apple's own page, and makes it.
 struct SubscribeView: View {
+    @Environment(Library.self) private var library
     @Environment(\.dismiss) private var dismiss
     /// What was bought, signed by Apple, and the email of its library if there is one already.
     private struct Bought: Equatable { var signed: String; var email: String? }
@@ -32,15 +33,19 @@ struct SubscribeView: View {
         }
     }
 
+    /// The one being read, or the first with a cover.
+    private var book: Book? { library.current ?? library.books.first(where: \.hasCover) }
+
     private var shop: some View {
         SubscriptionStoreView(productIDs: Service.plans) {
-            VStack(spacing: 14) {
-                Ribbon(height: 84)
-                Text("Your library, everywhere").font(.book(30, .title)).multilineTextAlignment(.center)
-                Text("Your books, collections and place, on your iPhone and on the web.").font(.app(16)).foregroundStyle(Color.quiet).multilineTextAlignment(.center)
+            LibraryPitch(book: book).containerBackground(for: .subscriptionStoreHeader) {
+                ZStack(alignment: .top) {
+                    Color.page
+                    if let book { CoverGlow(book: book, height: 520) }
+                }
             }
-            .padding(.horizontal, 32).padding(.vertical, 24)
         }
+        .tint(.ink)
         .subscriptionStoreControlStyle(.prominentPicker)
         .subscriptionStorePolicyDestination(url: Service.terms, for: .termsOfService)
         .subscriptionStorePolicyDestination(url: Service.privacy ?? Service.terms, for: .privacyPolicy)

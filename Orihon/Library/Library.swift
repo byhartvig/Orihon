@@ -161,7 +161,10 @@ final class Library {
     /// Whether going in with this login would take the notes on the phone away.
     func losesNotes(_ login: Server.SignedIn) -> Bool { !isHere && (hasNotes || hasOwn) && isAnother(login) }
     /// Books that are nowhere else.
-    var hasOwn: Bool { saved?.own?.isEmpty == false }
+    var hasOwn: Bool { ownCount > 0 }
+    var ownCount: Int { saved?.own?.count ?? 0 }
+    /// How long has been read without a library.
+    var secondsHere: Int { (saved?.sittings ?? []).reduce(0) { $0 + (Book.isHere($1.book) ? $1.seconds : 0) } }
     private func isAnother(_ login: Server.SignedIn) -> Bool { saved.map { $0.address != login.server.address || $0.username != login.username } ?? true }
 
     /// Goes in with a login the server has given.
