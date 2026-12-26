@@ -66,13 +66,17 @@ struct MayFind: ViewModifier {
     @Environment(Library.self) private var library
     @State private var isAsking = false
 
+    private static var isCovered: Bool {
+        UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController }.contains { $0.presentedViewController != nil }
+    }
+
     func body(content: Content) -> some View {
         content
             .task(id: library.isService || library.keepsReading) {
                 await library.lookAtPlan()
                 guard library.isService, library.plan?.asksToFind == true else { return }
-                // Not on top of what is being put away.
-                try? await Task.sleep(for: .seconds(1))
+                // Not on top of anything: a question that is put while the purchase is still being put away never comes up.
+                repeat { try? await Task.sleep(for: .seconds(1)) } while !Task.isCancelled && Self.isCovered
                 if !Task.isCancelled { isAsking = true }
             }
             .alert("Find missing covers and genres?", isPresented: $isAsking) {

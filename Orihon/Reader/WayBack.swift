@@ -102,6 +102,14 @@ struct WayBack: View {
             Button("Read the last scene again") { go(false) }.buttonStyle(.plain).font(.app(16)).opacity(0.7).frame(minHeight: 44)
         }
         .frame(maxWidth: 340).padding(.horizontal, 30).padding(.top, 12).padding(.bottom, 12).frame(maxWidth: .infinity)
-        .background { Color(hex: print.background).opacity(0.94).ignoresSafeArea() }
+        .background {
+            // The words sink into the paper before they come to the buttons.
+            let paper = Color(hex: print.background)
+            VStack(spacing: 0) {
+                LinearGradient(colors: [paper.opacity(0), paper], startPoint: .top, endPoint: .bottom).frame(height: 28)
+                paper
+            }
+            .padding(.top, -28).ignoresSafeArea().allowsHitTesting(false)
+        }
     }
 }

@@ -24,7 +24,7 @@ struct ReadingView: View {
                 if library.countsReading, !finished.isEmpty {
                     ToolbarItem(placement: .principal) {
                         Picker("Show", selection: $showsDays.animation(.smooth)) {
-                            Text("Books").tag(false)
+                            Text("Finished").tag(false)
                             Text("Days").tag(true)
                         }
                         .pickerStyle(.segmented).frame(width: 180)

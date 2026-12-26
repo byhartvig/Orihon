@@ -76,6 +76,9 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         // Put back on the shelf it isn't the book being read, but it keeps its place.
         try await Task.sleep(for: .seconds(1))
         alice.press(forDuration: 1.2)
+        // What is pressed while the menu still grows is something else.
+        XCTAssert(app.buttons["Put back on the shelf"].waitForExistence(timeout: 10))
+        try await Task.sleep(for: .seconds(2))
         press(app.buttons["Put back on the shelf"])
         XCTAssert(resume.waitForNonExistence(timeout: 10), "It rests")
         try await Task.sleep(for: .seconds(1))
