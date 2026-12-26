@@ -33,25 +33,26 @@ struct Strip: View {
                 ForEach(Array(books.enumerated()), id: \.element.book.id) { index, read in
                     let isLast = read.book.id == last
                     panel(read, isLow: height < 480).frame(width: Self.width, height: height).modifier(Pleat(index: index))
+                        .overlay(alignment: .trailing) {
+                            // Blank paper, for the next one.
+                            if isLast { Color.clear.frame(width: 96, height: height).modifier(Pleat(index: books.count)).offset(x: 96).allowsHitTesting(false).accessibilityHidden(true) }
+                        }
                         .rotation3DEffect(.degrees(isLast && isFolding ? -84 : 0), axis: (0, 1, 0), anchor: .leading, perspective: 0.35)
                 }
-                Color.clear.frame(width: 96, height: height).modifier(Pleat(index: books.count)).opacity(isFolding ? 0 : 1).accessibilityHidden(true).id("")
             }
             .scrollTargetLayout()
             .frame(maxHeight: .infinity)
         }
-        .contentMargins(.horizontal, max(0, (proxy.size.width - Self.width) / 2), for: .scrollContent)
-        .scrollTargetBehavior(.viewAligned).scrollPosition(id: $middle, anchor: .center).scrollIndicators(.hidden)
+        // One panel is always in the middle, and it begins at the last.
+        .safeAreaPadding(.horizontal, max(0, (proxy.size.width - Self.width) / 2)).defaultScrollAnchor(.trailing)
+        .scrollTargetBehavior(.viewAligned).scrollPosition(id: $middle).scrollIndicators(.hidden).scrollEdgeEffectHidden(true, for: .all)
         .sensoryFeedback(.selection, trigger: middle) { old, new in old != nil && old != new }
-        .onAppear {
-            if middle == nil { middle = last }
-            if seen != last, !reduceMotion { isFolding = true }
-        }
+        .onAppear { if seen != last, !reduceMotion { isFolding = true } }
         .task(id: last) {
             guard let last, seen != last else { return }
             seen = last
             middle = last
-            guard !reduceMotion else { return }
+            guard !reduceMotion else { return isFolding = false }
             isFolding = true
             try? await Task.sleep(for: .milliseconds(350))
             withAnimation(.spring(duration: 0.7, bounce: 0.2)) { isFolding = false }
