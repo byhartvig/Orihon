@@ -79,7 +79,27 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         // What is pressed while the menu still grows is something else.
         XCTAssert(app.buttons["Put back on the shelf"].waitForExistence(timeout: 10))
         try await Task.sleep(for: .seconds(2))
-        press(app.buttons["Put back on the shelf"])
+        // MEASURING, taken out again: why the press does nothing on an iPhone Duo.
+        let back = app.buttons["Put back on the shelf"].firstMatch
+        print("MENU app \(app.frame) window \(app.windows.firstMatch.frame) screen \(XCUIScreen.main.screenshot().image.size)")
+        for name in ["Mark as finished", "Put back on the shelf", "Edit details", "Delete"] { for one in app.buttons.matching(identifier: name).allElementsBoundByIndex + app.buttons.matching(NSPredicate(format: "label == %@", name)).allElementsBoundByIndex { print("MENU \(name) \(one.frame) hittable \(one.isHittable) enabled \(one.isEnabled)") } }
+        press(back)
+        try await Task.sleep(for: .seconds(2))
+        try await picture("m1-tryk")
+        print("MENU after a press: menu \(back.exists) continue \(resume.exists)")
+        if back.exists {
+            print("MENU tree \(app.debugDescription)")
+            back.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).press(forDuration: 0.3)
+            try await Task.sleep(for: .seconds(2))
+            try await picture("m2-langt-tryk")
+            print("MENU after a long press: menu \(back.exists) continue \(resume.exists)")
+        }
+        if back.exists {
+            press(app.buttons["Edit details"])
+            try await Task.sleep(for: .seconds(2))
+            try await picture("m3-ret")
+            print("MENU after Edit details: menu \(back.exists)")
+        }
         XCTAssert(resume.waitForNonExistence(timeout: 10), "It rests")
         try await Task.sleep(for: .seconds(1))
         try await picture("40g-lagt-væk")
