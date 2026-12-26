@@ -1562,6 +1562,12 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
             try await Task.sleep(for: .seconds(1))
         }
         press(resume)
+        // A press while the shelf still comes to rest only stops it. It is told, so it can't hide a button that doesn't hear.
+        for _ in 0..<10 where isShown(resume) { try await Task.sleep(for: .milliseconds(500)) }
+        if isShown(resume) {
+            print("Pose: Continue had to be pressed again")
+            press(resume)
+        }
     }
 
     /// A press on the page brings the controls. While a slow simulator still lays out the book, the page doesn't hear it.
