@@ -148,7 +148,8 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         allow.tap()
         try await Task.sleep(for: .seconds(2))
         dismissPasswords()
-        XCTAssertEqual((try JSONSerialization.jsonObject(with: await call("test/subscribed")) as? [String: Any])?["finds"] as? Bool, true, "The server was told")
+        let told = (try JSONSerialization.jsonObject(with: await call("test/subscribed")) as? [String: Any])?["finds"] as? Bool
+        XCTAssertEqual(told, true, "The server was told")
         press(app.buttons["Sort and more"])
         press(app.buttons["Privacy"])
         try await Task.sleep(for: .seconds(2))
