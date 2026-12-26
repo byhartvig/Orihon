@@ -43,7 +43,8 @@ struct SignInView: View {
                 .padding(.leading, space.isSpread ? space.size.width / 2 - space.safe.leading : 0)
             }
             .overlay(alignment: .topLeading) {
-                ribbon(space).position(x: space.size.width * (space.isSpread ? 0.25 : 0.5), y: BookmarkRibbon.size.height / 2)
+                // Above the name, which stands in the middle of what the camera leaves free.
+                ribbon(space).position(x: space.isSpread ? space.size.width * 0.25 : (space.size.width + space.safe.leading - space.safe.trailing) / 2, y: BookmarkRibbon.size.height / 2)
                     .frame(width: space.size.width, height: space.size.height).offset(x: -space.safe.leading, y: -space.safe.top)
             }
             .overlay(alignment: .topLeading) {
