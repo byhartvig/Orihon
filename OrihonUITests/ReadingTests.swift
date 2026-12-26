@@ -152,9 +152,9 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         let allow = app.alerts.buttons["Allow"]
         XCTAssert(allow.waitForExistence(timeout: 30), "It asks before anything is sent to an AI")
         try await picture("41d-må-den-finde")
-        allow.tap()
-        try await Task.sleep(for: .seconds(2))
+        // The phone's own question about the password comes on top of it, in its own time.
         dismissPasswords()
+        press(allow)
         // The page the book was read from is still there when the book has moved into the library.
         try await Task.sleep(for: .seconds(8))
         XCTAssert(app.buttons.matching(NSPredicate(format: "label IN {'Read', 'Start reading', 'Continue'}")).firstMatch.exists, "The page of the book stays")
