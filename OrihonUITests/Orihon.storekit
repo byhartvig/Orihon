@@ -1,0 +1,88 @@
+{
+  "identifier": "0R1H0N01",
+  "nonRenewingSubscriptions": [],
+  "products": [],
+  "settings": {
+    "_locale": "en_US",
+    "_storefront": "USA"
+  },
+  "subscriptionGroups": [
+    {
+      "id": "21000001",
+      "localizations": [],
+      "name": "Library",
+      "subscriptions": [
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "24.99",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "6000003",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Room for 1 TB of books",
+              "displayName": "1 TB",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "dk.byhartvig.orihon.1000",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "1 TB",
+          "subscriptionGroupID": "21000001",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "9.99",
+          "familyShareable": false,
+          "groupNumber": 2,
+          "internalID": "6000002",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Room for 200 GB of books",
+              "displayName": "200 GB",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "dk.byhartvig.orihon.200",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "200 GB",
+          "subscriptionGroupID": "21000001",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "4.99",
+          "familyShareable": false,
+          "groupNumber": 3,
+          "internalID": "6000001",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Room for 50 GB of books",
+              "displayName": "50 GB",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "dk.byhartvig.orihon.50",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "50 GB",
+          "subscriptionGroupID": "21000001",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        }
+      ]
+    }
+  ],
+  "version": {
+    "major": 4,
+    "minor": 0
+  }
+}

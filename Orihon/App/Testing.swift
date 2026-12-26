@@ -59,6 +59,8 @@ enum Testing {
         }
         for inner in layer.sublayers ?? [] { collect(inner, path, &found) }
     }
+    /// The server that is subscribed to.
+    static let service = values["ORIHON_SERVICE"].flatMap { URL(string: $0) }
     /// Shows the widgets instead of the app.
     static let showsWidgets = values["ORIHON_WIDGETS"] != nil
     /// Where the opening stands still, from 0 to 1.
@@ -77,6 +79,7 @@ enum Testing {
     static func translated(_ texts: [String]) async throws -> [String] { [] }
     static func note(_ text: @autoclosure () -> String) {}
     @MainActor static func watchForUnrest() async {}
+    static let service: URL? = nil
     static let showsWidgets = false
     static let opening: Double? = nil
     static let leaf: Double? = nil

@@ -27,9 +27,13 @@ struct BookMenu: View {
             let isFinished = library.place(in: book)?.isFinished == true
             Button(isFinished ? "Mark as unread" : "Mark as finished", systemImage: isFinished ? "book.closed" : "checkmark") { library.setFinished(!isFinished, book) }
             if let folder { Button("Take out of \(folder.name)", systemImage: "folder.badge.minus") { library.take([book.id], outOf: folder) } }
-            Menu("Add to collection", systemImage: "folder.badge.plus") {
-                ForEach(library.folders.filter { !$0.books.contains(book.id) }) { other in Button(other.name) { library.put([book.id], in: other) } }
-                Button("New collection", systemImage: "plus") { ask(BookAsk(book: book, what: .folder)) }
+            if book.isHere {
+                if library.isSignedIn { Button("Put in your library", systemImage: "arrow.up.to.line") { library.putInLibrary([book]) } }
+            } else {
+                Menu("Add to collection", systemImage: "folder.badge.plus") {
+                    ForEach(library.folders.filter { !$0.books.contains(book.id) }) { other in Button(other.name) { library.put([book.id], in: other) } }
+                    Button("New collection", systemImage: "plus") { ask(BookAsk(book: book, what: .folder)) }
+                }
             }
             Button("Edit details", systemImage: "pencil") { ask(BookAsk(book: book, what: .edit)) }
             // Two books at once, such as one and its translation.
@@ -41,7 +45,7 @@ struct BookMenu: View {
         if !book.isPdf, !book.isPaper, !Lent.worthLending(lines).isEmpty { Button("Lend your notes", systemImage: "person.line.dotted.person") { ask(BookAsk(book: book, what: .lend)) } }
         ForEach(library.lent(in: book)) { lent in Button("Give back \(lent.from)’s notes", systemImage: "arrow.uturn.backward") { library.giveBack(lent, in: book) } }
         if let page = book.page.flatMap(URL.init) { Link(destination: page) { Label("Open on the web", systemImage: "safari") } }
-        if library.onPhone.contains(book.id) {
+        if book.isHere {} else if library.onPhone.contains(book.id) {
             Button("Remove from this phone", systemImage: "iphone.slash") { library.removeFile(of: book) }
         } else if book.isReadable {
             Button("Keep on this phone", systemImage: "arrow.down.to.line") { Task { await library.fetch(book) } }
@@ -88,7 +92,7 @@ struct BookAsks: ViewModifier {
                 Button("Delete", role: .destructive) { Task { problem = await library.delete(now.book) } }
                 Button("Cancel", role: .cancel) {}
             } message: { now in
-                let all = String(localized: "It is deleted from the server and every device. This can’t be undone.")
+                let all = now.book.isHere ? String(localized: "It is only on this phone. This can’t be undone.") : String(localized: "It is deleted from the server and every device. This can’t be undone.")
                 Text(verbatim: library.lines(in: now.book).isEmpty && library.closings(in: now.book).isEmpty ? all : "\(all) \(String(localized: "Your notes in it are deleted too."))")
             }
             .alert("The book wasn’t deleted", isPresented: Binding { problem != nil } set: { if !$0 { problem = nil } }) { Button("OK") {} } message: { if let problem { Text(problem) } }

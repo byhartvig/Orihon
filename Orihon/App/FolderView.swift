@@ -71,7 +71,7 @@ struct FolderRow: View {
                     }
                     .buttonStyle(CoverButton())
                     .dropDestination(for: String.self) { ids, _ in
-                        let new = ids.filter { library.book($0)?.isPaper == false }
+                        let new = ids.filter { library.book($0)?.isOnServer == true }
                         if !new.isEmpty { library.put(new, in: folder) }
                         return !new.isEmpty
                     } isTargeted: { isOver in
@@ -145,7 +145,7 @@ struct BookGrid: View {
                 .buttonStyle(CoverButton())
                 .contextMenu { BookMenu(library: library, book: book, folder: folder) { ask = $0 } }
                 // iOS draws what is dragged outside the page, where the library isn't known.
-                .draggable(book.isPaper ? "" : book.id) { Cover(book: book).frame(width: 84).environment(library) }
+                .draggable(book.isOnServer ? book.id : "") { Cover(book: book).frame(width: 84).environment(library) }
                 .scrollTransition { cover, phase in cover.scaleEffect(phase.isIdentity ? 1 : 0.94) }
                 .accessibilityLabel("\(book.title), \(book.author)").accessibilityAddTraits(book.id == shown ? .isSelected : [])
             }
@@ -179,7 +179,7 @@ struct FolderForm: View {
                     TextField("Name", text: $name).font(.book(28, .title)).focused($isNaming).submitLabel(.done)
                     if let problem { Text(problem).font(.app(15, .subheadline)).fontWeight(.medium) }
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 84, maximum: 120), spacing: 16)], spacing: 16) {
-                        ForEach(library.books.filter { !$0.isPaper }) { book in pick(book) }
+                        ForEach(library.books.filter(\.isOnServer)) { book in pick(book) }
                     }
                 }
                 .padding(24)

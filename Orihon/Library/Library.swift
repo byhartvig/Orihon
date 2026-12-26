@@ -2,6 +2,7 @@ import AppIntents
 import CoreSpotlight
 import Foundation
 import Observation
+import PDFKit
 import UIKit
 import WidgetKit
 
@@ -28,6 +29,10 @@ final class Library {
         var lines: [String: [Underline]]?
         /// Books on paper, known only to this phone.
         var paper: [Book]?
+        /// Books whose files are only on this phone.
+        var own: [Book]?
+        /// There is no server. Everything stays on this phone.
+        var isHere: Bool?
         var folders: [Folder]?
         /// Times of reading the server hasn't got yet.
         var sittings: [Sitting]?
@@ -97,6 +102,8 @@ final class Library {
     private nonisolated static let latestFile = folder.appending(path: "places.json")
     private static let booksFolder = folder.appending(path: "Books")
     static let coversFolder = URL.cachesDirectory.appending(path: "Covers")
+    /// The only copies there are, so iOS may not empty it.
+    private static let ownCovers = folder.appending(path: "Covers")
 
     init() {
         if Testing.isFresh {
@@ -104,7 +111,7 @@ final class Library {
             Keychain.clear()
             if let id = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: id) }
         }
-        for folder in [Self.booksFolder, Self.coversFolder] { try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
+        for folder in Self.folders { try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
         OpenCurrentBook.open = { [weak self] in self?.wanted = self?.current?.id }
         // The keychain outlives an app that is deleted. A login without a library is from the last time it was here.
         if !FileManager.default.fileExists(atPath: Self.file.path) { Keychain.clear() }
@@ -113,19 +120,26 @@ final class Library {
         if let data = try? Data(contentsOf: Self.latestFile), let latest = try? JSONDecoder().decode([String: Place].self, from: data) {
             for (id, place) in latest where place.updatedAt > saved.places[id]?.updatedAt ?? 0 {
                 self.saved!.places[id] = place
-                self.saved!.unsent.insert(id)
+                if !Book.isHere(id) { self.saved!.unsent.insert(id) }
             }
         }
-        if let tokens = Keychain.load() { server = Server(address: saved.address, tokens: tokens) } else { needsLogin = true }
+        if isHere {} else if let tokens = Keychain.load() { server = Server(address: saved.address, tokens: tokens) } else { needsLogin = true }
         lookForFiles()
     }
 
-    var isSignedIn: Bool { saved != nil }
-    var address: URL? { saved?.address }
+    /// Whether there is a shelf to show, with a server behind it or not.
+    var isOpen: Bool { saved != nil }
+    /// Everything is only on this phone.
+    var isHere: Bool { saved?.isHere == true }
+    var isSignedIn: Bool { saved != nil && !isHere }
+    var address: URL? { isHere ? nil : saved?.address }
+    /// The library is one that is subscribed to in the app.
+    var isService: Bool { isSignedIn && Service.address != nil && saved?.address == Service.address }
     var username: String { saved?.username ?? "" }
     var books: [Book] {
-        guard let paper = saved?.paper, !paper.isEmpty else { return saved?.books ?? [] }
-        return ((saved?.books ?? []) + paper).sorted { $0.addedAt > $1.addedAt }
+        let ours = (saved?.paper ?? []) + (saved?.own ?? [])
+        guard !ours.isEmpty else { return saved?.books ?? [] }
+        return ((saved?.books ?? []) + ours).sorted { $0.addedAt > $1.addedAt }
     }
     var unsentCount: Int { saved?.unsent.count ?? 0 }
     var hasNotes: Bool { saved.map { $0.bookmarks.values.contains { !$0.isEmpty } || $0.lines?.values.contains { !$0.isEmpty } == true || $0.closings?.values.contains { !$0.isEmpty } == true || $0.paper?.isEmpty == false } ?? false }
@@ -145,13 +159,21 @@ final class Library {
     // MARK: Login
 
     /// Whether going in with this login would take the notes on the phone away.
-    func losesNotes(_ login: Server.SignedIn) -> Bool { hasNotes && isAnother(login) }
+    func losesNotes(_ login: Server.SignedIn) -> Bool { !isHere && (hasNotes || hasOwn) && isAnother(login) }
+    /// Books that are nowhere else.
+    var hasOwn: Bool { saved?.own?.isEmpty == false }
     private func isAnother(_ login: Server.SignedIn) -> Bool { saved.map { $0.address != login.server.address || $0.username != login.username } ?? true }
 
     /// Goes in with a login the server has given.
     func enter(_ login: Server.SignedIn) async {
         // Signing in again to the same library keeps what was read in the meantime.
-        if isAnother(login) {
+        let own = saved?.own ?? []
+        if isHere {
+            // What was read without a library goes with the reader into it.
+            var now = saved!
+            (now.isHere, now.address, now.username, now.keepsReading) = (nil, login.server.address, login.username, nil)
+            saved = now
+        } else if isAnother(login) {
             removeFiles()
             saved = Saved(address: login.server.address, username: login.username)
         }
@@ -160,13 +182,18 @@ final class Library {
         needsLogin = false
         write()
         await refresh()
+        if !own.isEmpty, hasOwn {
+            // The one that came with the app, if nothing was done with it.
+            for book in own where book.id == Self.classic && place(in: book)?.isStarted != true && lines(in: book).isEmpty && bookmarks(in: book).isEmpty { forget(book) }
+            putInLibrary(saved?.own ?? [])
+        }
     }
 
     func signOut() async {
         await send()
         await server?.signOut()
         server = nil
-        saved = nil
+        (saved, plan) = (nil, nil)
         Keychain.clear()
         Pace.forget()
         UserDefaults.standard.removeObject(forKey: "lookUp")
@@ -176,6 +203,159 @@ final class Library {
         removeFiles()
         tellWidgets()
         tellSpotlight()
+    }
+
+    // MARK: Without a server
+
+    /// Where the books are, their covers, and the covers iOS may throw away.
+    private static var folders: [URL] { [booksFolder, coversFolder, ownCovers] }
+    private static func ownCover(of id: Book.ID) -> URL { ownCovers.appending(path: id) }
+    /// The one that comes with the app, so there is something to read at once.
+    private static let classic = "here-alice"
+
+    /// Opens a shelf that is only on this phone.
+    func begin() async {
+        guard saved == nil else { return }
+        saved = Saved(address: URL(filePath: "/"), username: "", isHere: true)
+        needsLogin = false
+        write()
+        guard let file = Bundle.main.url(forResource: "Alice", withExtension: "epub"), let data = try? Data(contentsOf: file) else { return }
+        try? await keepHere(data, named: "Alice.epub", as: Self.classic)
+    }
+
+    private func keepHere(_ data: Data, named name: String, as id: Book.ID = "here-\(UUID().uuidString)") async throws {
+        let format = (name as NSString).pathExtension.lowercased()
+        guard ["epub", "pdf", "mobi", "azw3", "fb2", "cbz"].contains(format) else { throw ServerError.status(415) }
+        guard let (found, pages) = await Self.look(in: data, named: (name as NSString).deletingPathExtension, format) else { throw ServerError.status(422) }
+        guard isHere else { throw ServerError.signedOut }
+        guard saved?.own?.contains(where: { $0.size == data.count && $0.title == found.title }) != true else { throw ServerError.status(409) }
+        let now = Date.now.timeIntervalSince1970 * 1000
+        let book = Book(id: id, title: found.title, author: found.author, publisher: found.publisher, year: found.year, language: found.language, about: found.about, genres: [], format: format,
+                        size: Int64(data.count), addedAt: now, updatedAt: now, hasCover: found.cover != nil, coverAt: now, pages: pages)
+        try await Self.write(data, to: Self.file(of: book))
+        if let cover = found.cover { try await Self.write(cover, to: Self.ownCover(of: id)) }
+        guard isHere else { throw ServerError.signedOut }
+        let all = (saved!.own ?? []) + [book]
+        saved!.own = all
+        onPhone.insert(id)
+        write()
+        tellSpotlight()
+    }
+
+    @concurrent private static func write(_ data: Data, to file: URL) async throws { try data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]) }
+
+    @concurrent private static func look(in data: Data, named name: String, _ format: String) async -> (OwnBook, pages: Int?)? {
+        guard format == "pdf" else { return OwnBook.read(data, named: name, format).map { ($0, nil) } }
+        guard let pdf = PDFDocument(data: data), pdf.pageCount > 0, var book = OwnBook.read(data, named: name, format) else { return nil }
+        // Many a pdf is called after the program that made it. Those have a title that looks like a file.
+        if let title = pdf.documentAttributes?[PDFDocumentAttribute.titleAttribute] as? String, title.count > 2, !title.contains(/\.\w{2,4}$|^Microsoft Word/) { book.title = title }
+        if let author = pdf.documentAttributes?[PDFDocumentAttribute.authorAttribute] as? String, !author.isEmpty { book.author = author }
+        if !pdf.isLocked { book.cover = pdf.page(at: 0)?.thumbnail(of: CGSize(width: 1000, height: 1500), for: .cropBox).jpegData(compressionQuality: 0.85) }
+        return (book, pdf.pageCount)
+    }
+
+    private func changeHere(_ book: Book, to details: BookDetails, cover: Data?) {
+        guard let index = saved?.own?.firstIndex(where: { $0.id == book.id }) else { return }
+        func trimmed(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+        var new = saved!.own![index]
+        (new.title, new.author, new.about) = (trimmed(details.title), trimmed(details.author), trimmed(details.about))
+        let series = trimmed(details.series), number = trimmed(details.number)
+        new.series = series.isEmpty ? nil : number.isEmpty ? series : "\(series) #\(number)"
+        new.updatedAt = Date.now.timeIntervalSince1970 * 1000
+        if let cover, (try? cover.write(to: Self.ownCover(of: book.id), options: .atomic)) != nil { (new.hasCover, new.coverAt) = (true, new.updatedAt) }
+        saved!.own![index] = new
+        write()
+        tellSpotlight()
+    }
+
+    /// Sends books that are only here to the server, one at a time, with all that was written in them. One it won't have stays here.
+    func putInLibrary(_ books: [Book]) {
+        guard isSignedIn, !books.isEmpty else { return }
+        if let adding { self.adding = (adding.done, adding.of + books.count) } else { adding = (0, books.count) }
+        let before = importing
+        importing = Task {
+            await before?.value
+            for book in books {
+                do { try await putInLibrary(book) } catch { notAdded.append((book.title, reason(error))) }
+                if let now = adding { adding = now.done + 1 >= now.of ? nil : (now.done + 1, now.of) }
+            }
+        }
+    }
+
+    private func putInLibrary(_ book: Book) async throws {
+        let server = try signedIn, file = Self.file(of: book)
+        let data = try await Task.detached { try Data(contentsOf: file, options: .mappedIfSafe) }.value
+        let name = book.author.isEmpty ? book.title : "\(book.title) - \(book.author)"
+        // There already is as good as added.
+        do { try await server.add(data, named: "\(name.replacing("/", with: "-")).\(book.format)") } catch ServerError.status(409) {}
+        for _ in 0..<10 {
+            await refresh()
+            let same = saved?.books.filter { $0.size == book.size && $0.format == book.format } ?? []
+            if let new = same.first(where: { $0.title == book.title }) ?? same.first {
+                // While it is read, its place is still written in the old one.
+                while windows.values.contains(book.id) { try await Task.sleep(for: .seconds(2)) }
+                guard self.server === server, saved?.own?.contains(where: { $0.id == book.id }) == true else { return }
+                return move(book, to: new)
+            }
+            try await Task.sleep(for: .seconds(1))
+        }
+        throw URLError(.timedOut)
+    }
+
+    private func move(_ old: Book, to new: Book) {
+        guard var now = saved else { return }
+        if let place = now.places[old.id], place.updatedAt > now.places[new.id]?.updatedAt ?? 0 {
+            now.places[new.id] = place
+            now.unsent.insert(new.id)
+        }
+        now.pages[new.id] = now.pages[new.id] ?? now.pages[old.id]
+        now.bookmarks[new.id] = ((now.bookmarks[new.id] ?? []) + (now.bookmarks[old.id] ?? [])).sorted { $0.fraction < $1.fraction }
+        now.lines = (now.lines ?? [:]).merging([new.id: (now.lines?[old.id] ?? [])]) { ($0 + $1).sorted { $0.fraction < $1.fraction } }
+        now.closings = (now.closings ?? [:]).merging([new.id: (now.closings?[old.id] ?? [])]) { ($0 + $1).sorted { $0.at < $1.at } }
+        now.lent = (now.lent ?? [:]).merging([new.id: (now.lent?[old.id] ?? [])]) { $0 + $1 }
+        now.sittings = now.sittings?.map { sitting in
+            guard sitting.book == old.id else { return sitting }
+            var sitting = sitting
+            sitting.book = new.id
+            return sitting
+        }
+        saved = now
+        if !onPhone.contains(new.id), (try? FileManager.default.moveItem(at: Self.file(of: old), to: Self.file(of: new))) != nil { onPhone.insert(new.id) }
+        forget(old)
+        Task {
+            await send()
+            await sendSittings()
+        }
+    }
+
+    // MARK: The library one subscribes to
+
+    /// What is told of it: how much room there is, and what may be done.
+    private(set) var plan: Plan?
+
+    func lookAtPlan() async {
+        guard isService, let found = try? await signedIn.plan(), found != plan else { return }
+        plan = found
+    }
+
+    /// Whether the server may ask an AI for what a book lacks. True when it was told.
+    func setFinds(_ isOn: Bool) async -> Bool {
+        guard let found = try? await signedIn.setFinds(isOn) else { return false }
+        plan = found
+        return true
+    }
+
+    /// Something was bought, or renewed. The server looks at Apple's own signature.
+    func tellBought(_ transaction: String) async {
+        guard isService, let found = try? await signedIn.bought(transaction) else { return }
+        plan = found
+    }
+
+    /// Deletes the library and everything in it. Answers with what went wrong, if anything did.
+    func deleteAccount(_ password: String) async -> LocalizedStringResource? {
+        do { try await signedIn.leave(password) } catch ServerError.status(400) { return "Wrong password" } catch { return reason(error) }
+        await signOut()
+        return nil
     }
 
     // MARK: Books and places
@@ -200,6 +380,7 @@ final class Library {
                 // Read further on another device since? Then that is where the book is.
                 if let theirs = places[id], theirs.updatedAt > mine.updatedAt { saved!.unsent.remove(id) } else { places[id] = mine }
             }
+            for book in saved!.own ?? [] { places[book.id] = saved!.places[book.id] }
             var isChanged = saved!.places != places
             if isChanged { saved!.places = places }
             await send()
@@ -231,7 +412,7 @@ final class Library {
         // It may have been deleted while it was open.
         guard self.book(book.id) != nil, var now = saved else { return }
         now.places[book.id] = place
-        now.unsent.insert(book.id)
+        if !book.isHere { now.unsent.insert(book.id) }
         // In one go: everything on the screen that shows a book looks again each time.
         saved = now
         latest[book.id] = place
@@ -274,7 +455,8 @@ final class Library {
     /// Asked also when there is nothing to send: that is how the app learns whether the server keeps them.
     private func sendSittings() async {
         guard let server, saved != nil else { return }
-        let sent = Array((saved?.sittings ?? []).prefix(500))
+        // The server doesn't know the books that are only here.
+        let sent = Array((saved?.sittings ?? []).filter { !Book.isHere($0.book) }.prefix(500))
         do {
             try await server.keep(sent)
             let left = (saved?.sittings ?? []).filter { !sent.contains($0) }
@@ -565,6 +747,7 @@ final class Library {
 
     /// Puts a book on the server, and on the shelf.
     func add(_ file: Data, named name: String) async throws {
+        if isHere { return try await keepHere(file, named: name) }
         guard let server else { throw ServerError.signedOut }
         try await server.add(file, named: name)
         await refresh()
@@ -589,7 +772,7 @@ final class Library {
                         let data = try Data(contentsOf: file, options: .mappedIfSafe)
                         return (data, isText ? Clipping.read(String(decoding: data, as: UTF8.self)) : [], areNotes ? Lent.read(data) : nil)
                     }.value
-                    if let lent { borrow(lent) } else if areNotes { throw ServerError.status(422) } else if clippings.isEmpty { try await signedIn.add(data, named: file.lastPathComponent) } else { keep(clippings) }
+                    if let lent { borrow(lent) } else if areNotes { throw ServerError.status(422) } else if clippings.isEmpty { if isHere { try await keepHere(data, named: file.lastPathComponent) } else { try await signedIn.add(data, named: file.lastPathComponent) } } else { keep(clippings) }
                     // Another app's copy, made for us.
                     if file.path.contains("/Inbox/") { try? FileManager.default.removeItem(at: file) }
                 } catch {
@@ -618,7 +801,8 @@ final class Library {
         } else {
             asked = nil
         }
-        guard saved != nil, !SavedPage.waiting().isEmpty else { return }
+        // They wait until there is a library, which is what makes books of them.
+        guard isSignedIn, !SavedPage.waiting().isEmpty else { return }
         let before = importing
         importing = Task {
             await before?.value
@@ -689,6 +873,10 @@ final class Library {
 
     /// Answers with what went wrong, if anything did.
     func change(_ book: Book, to details: BookDetails, cover: Data?) async -> LocalizedStringResource? {
+        if book.isHere {
+            changeHere(book, to: details, cover: cover)
+            return nil
+        }
         do {
             let server = try signedIn, old = BookDetails(book)
             if details != old { try await server.change(book.id, to: details, from: old) }
@@ -703,21 +891,28 @@ final class Library {
     /// From the server, and with it from every device.
     func delete(_ book: Book) async -> LocalizedStringResource? {
         do {
-            try await signedIn.delete(book.id)
-            removeFile(of: book)
-            saved?.books.removeAll { $0.id == book.id }
-            saved?.lines?[book.id] = nil
-            saved?.closings?[book.id] = nil
-            saved?.lent?[book.id] = nil
-            saved?.bookmarks[book.id] = nil
-            saved?.places[book.id] = nil
-            saved?.unsent.remove(book.id)
-            write()
+            if !book.isHere { try await signedIn.delete(book.id) }
+            forget(book)
             await refresh()
             return nil
         } catch {
             return reason(error)
         }
+    }
+
+    /// The book and everything about it, on this phone.
+    private func forget(_ book: Book) {
+        removeFile(of: book)
+        saved?.books.removeAll { $0.id == book.id }
+        saved?.own?.removeAll { $0.id == book.id }
+        try? FileManager.default.removeItem(at: Self.ownCover(of: book.id))
+        saved?.lines?[book.id] = nil
+        saved?.closings?[book.id] = nil
+        saved?.lent?[book.id] = nil
+        saved?.bookmarks[book.id] = nil
+        saved?.places[book.id] = nil
+        saved?.unsent.remove(book.id)
+        write()
     }
 
     /// Where words are in the text of the books. Nothing without the server.
@@ -731,7 +926,7 @@ final class Library {
 
     /// Tells the server what is written in a book it can't open itself, once, so words can be found in it from the shelf.
     func tellText(of book: Book, _ texts: () async -> [BookText]?) async {
-        guard ["pdf", "mobi", "azw3", "fb2"].contains(book.format) else { return }
+        guard !book.isHere, ["pdf", "mobi", "azw3", "fb2"].contains(book.format) else { return }
         // The page is set first.
         try? await Task.sleep(for: .seconds(4))
         guard !Task.isCancelled, let server = try? signedIn, (try? await server.lacksText(of: book.id)) == true, let parts = await texts(), !Task.isCancelled else { return }
@@ -801,8 +996,10 @@ final class Library {
         case ServerError.status(415): return "This kind of file can’t be added"
         case ServerError.status(422): return "The file can’t be read"
         case ServerError.status(507): return "There isn’t room for it on your server"
+        case let error as CocoaError where error.code == .fileWriteOutOfSpace: return "There isn’t room for it on this phone"
         case ServerError.status(429): return "That was a lot this month. There is more next month"
         case ServerError.signedOut:
+            if isHere { return "It takes a library" }
             needsLogin = true
             return "Sign in again"
         case let error as URLError where error.code != .timedOut: return "You have to be online for this"
@@ -979,7 +1176,7 @@ final class Library {
     /// One after the other, as for a journey.
     func fetch(all books: [Book]) {
         let server = server
-        Task { for book in books where book.isReadable && !book.isPaper && self.server === server { await fetch(book) } }
+        Task { for book in books where book.isReadable && book.isOnServer && self.server === server { await fetch(book) } }
     }
 
     /// Near the end of a book the next in its series comes to the phone, so it is there also without a network. A large one waits for the reader.
@@ -989,12 +1186,15 @@ final class Library {
         Task { await fetch(next, isAsked: false) }
     }
 
+    /// Only the copy: a book that is nowhere else is deleted by `forget`.
     func removeFile(of book: Book) {
         try? FileManager.default.removeItem(at: Self.file(of: book))
         onPhone.remove(book.id)
     }
 
-    func cover(of book: Book, small: Bool) async -> Data? { try? await server?.cover(of: book.id, small: small) }
+    func cover(of book: Book, small: Bool) async -> Data? {
+        book.isHere ? try? Data(contentsOf: Self.ownCover(of: book.id)) : try? await server?.cover(of: book.id, small: small)
+    }
 
     private func lookForFiles() {
         let files = (try? FileManager.default.contentsOfDirectory(at: Self.booksFolder, includingPropertiesForKeys: nil)) ?? []
@@ -1002,7 +1202,7 @@ final class Library {
     }
 
     private func removeFiles() {
-        for folder in [Self.booksFolder, Self.coversFolder] {
+        for folder in Self.folders {
             try? FileManager.default.removeItem(at: folder)
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         }

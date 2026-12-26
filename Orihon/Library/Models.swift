@@ -33,6 +33,10 @@ nonisolated struct Book: Codable, Identifiable, Hashable, Sendable {
     var isReadable: Bool { ["epub", "mobi", "azw3", "fb2", "cbz", "pdf"].contains(format) }
     /// A book on paper. It is only known here, by the words underlined in it.
     var isPaper: Bool { format == "paper" }
+    /// Its file is only on this phone.
+    var isHere: Bool { Self.isHere(id) }
+    static func isHere(_ id: ID) -> Bool { id.hasPrefix("here-") }
+    var isOnServer: Bool { !isPaper && !isHere }
 
     /// The server separates them by commas.
     var authors: [String] { author.components(separatedBy: ", ").filter { !$0.isEmpty } }

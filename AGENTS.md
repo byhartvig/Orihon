@@ -74,3 +74,6 @@
 - Bogreol tells how many pages a book has before it is opened (`Book.pages`). What the reader itself has counted (`setPages`) goes before it.
 - The shelf gets covers of 480 pixels (`small=1`), the page of a book the whole one. `coverAt` is when the cover was changed.
 - What is said beside something is set with `Aside`.
+- Without a server (`isHere` in `Library`) everything is on the phone: the books in `Saved.own`, with ids that begin with `here-`, their files beside the fetched ones, and their covers in `Orihon/Covers`. `OwnBook` reads title and cover out of the file, which a server otherwise does. The server must never be told of such an id. When one signs in they are sent to the library one at a time, and `move` puts notes, place and sittings over on the book it became.
+- `Orihon/Subscribe` sells the library with StoreKit's own page. `Service.address` is put in when the app is built (`ORIHON_SERVICE`) and must never be in the code. Bogreol is shown Apple's signed transaction and makes the library; the app never decides by itself what is paid for. The plans' names end with their gigabytes, as on the server.
+- Nothing goes to DeepSeek before the reader has said yes: `lookUp` for passages, and `MayFind` for covers and genres.

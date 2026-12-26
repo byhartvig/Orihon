@@ -1,7 +1,8 @@
 # Orihon
 
-An e-book reader for iPhone, made for iPhone Duo. It reads the books on your own [Audiobookshelf](https://www.audiobookshelf.org)-compatible server and keeps your place there.
+An e-book reader for iPhone, made for iPhone Duo. It opens the books on your phone, and those on your own [Audiobookshelf](https://www.audiobookshelf.org)-compatible server, where it keeps your place.
 
+- Begin without a login: a classic is there to read, and your own files can be added. Sign in later, and the books and notes go along.
 - Opened, the phone shows two pages. Half folded, the text keeps clear of the fold.
 - Two books beside each other on the open phone, such as one and its translation.
 - Themes, papers, typefaces, size, line spacing, margins, and pages or scrolling.
@@ -56,8 +57,12 @@ xcodebuild build-for-testing -project Orihon.xcodeproj -scheme Orihon -destinati
 tests/run.sh "iPhone Duo" 27.3
 ```
 
+## A library to subscribe to
+
+A build can have a Bogreol to subscribe to, bought with Apple's own page in the app. Its address isn't here, but given when the app is built: `ORIHON_SERVICE=https://…`. Without it nothing is sold.
+
 ## Made with
 
 - [foliate-js](https://github.com/johnfactotum/foliate-js) lays out the books (MIT), with [zip.js](https://github.com/gildas-lormeau/zip.js) (BSD 3-Clause).
 - Literata, Schibsted Grotesk and Atkinson Hyperlegible (SIL Open Font License).
-- Covers in the tests are from [Standard Ebooks](https://standardebooks.org) (CC0).
+- *Alice’s Adventures in Wonderland*, which comes with the app, is in the public domain. Its cover and those in the tests are from [Standard Ebooks](https://standardebooks.org) (CC0).

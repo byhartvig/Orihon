@@ -1,3 +1,4 @@
+import StoreKitTest
 import XCTest
 
 /// Goes through the app against `tests/server.py`, on whichever simulator it is started on. On an iPhone Duo it is folded along the way.
@@ -37,6 +38,123 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         try await signIn()
         try await scanBook()
         signOut()
+        _ = try await call("test/forget")
+    }
+
+    /// A book is read without a library, and goes with the reader into one.
+    @MainActor func testWithoutLibrary() async throws {
+        try await launchFresh()
+        XCTAssert(app.buttons["Start reading"].waitForExistence(timeout: 30))
+        try await Task.sleep(for: .seconds(3))
+        press(app.buttons["Start reading"])
+        let alice = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Alice'")).firstMatch
+        XCTAssert(alice.waitForExistence(timeout: 20), "There is a book to read at once")
+        try await Task.sleep(for: .seconds(2))
+        try await picture("40-uden-login")
+        try await pressBook(alice)
+        try await Task.sleep(for: .seconds(2))
+        try await picture("40a-bogen")
+        press(app.buttons.matching(NSPredicate(format: "label IN {'Read', 'Start reading'}")).firstMatch)
+        XCTAssert(app.webViews.firstMatch.waitForExistence(timeout: 60), "It opens")
+        _ = app.activityIndicators.firstMatch.waitForNonExistence(timeout: 60)
+        try await Task.sleep(for: .seconds(3))
+        for _ in 0..<3 {
+            tap(0.92)
+            try await Task.sleep(for: .seconds(2))
+        }
+        try await picture("40b-læst")
+        try await controls("Close the book")
+        press(app.buttons["Close the book"])
+        try await Task.sleep(for: .seconds(2))
+        app.terminate()
+        app.launch()
+        let resume = app.buttons["Continue"].firstMatch
+        XCTAssert(resume.waitForExistence(timeout: 30), "The place is still there")
+        try await Task.sleep(for: .seconds(2))
+        try await picture("40c-igen")
+        press(app.buttons["Sort and more"])
+        try await Task.sleep(for: .seconds(1))
+        try await picture("40d-menu")
+        XCTAssertFalse(app.buttons["Get a library"].exists, "Nothing is sold where there is nothing to buy")
+        press(app.buttons["Sign in"])
+        XCTAssert(app.textFields["Server address"].waitForExistence(timeout: 10))
+        try await fillIn()
+        // The place in the book is sent when the book has come to the server.
+        var moved = false
+        for _ in 0..<20 where !moved {
+            moved = (try JSONSerialization.jsonObject(with: await call("test/progress")) as? [String: Any])?["scanned"] != nil
+            if !moved { try await Task.sleep(for: .seconds(2)) }
+        }
+        XCTAssert(moved, "The book and the place in it are in the library")
+        try await Task.sleep(for: .seconds(2))
+        try await picture("40e-i-biblioteket")
+        signOut()
+        _ = try await call("test/forget")
+    }
+
+    /// A library is bought in the app, opened, and deleted again.
+    @MainActor func testSubscribing() async throws {
+        let store = try SKTestSession(configurationFileNamed: "Orihon")
+        store.resetToDefaultState()
+        store.clearTransactions()
+        store.disableDialogs = true
+        app.launchEnvironment["ORIHON_SERVICE"] = "http://localhost:8377"
+        defer { app.launchEnvironment["ORIHON_SERVICE"] = nil }
+        try await launchFresh()
+        XCTAssert(app.buttons["Start reading"].waitForExistence(timeout: 30))
+        try await Task.sleep(for: .seconds(3))
+        press(app.buttons["Sign in"])
+        XCTAssert(app.textFields["Email"].waitForExistence(timeout: 10), "The library of the app needs no address")
+        try await picture("41-log-ind-med-mail")
+        press(app.buttons["Back"])
+        press(app.buttons["Start reading"])
+        XCTAssert(app.buttons["Sort and more"].waitForExistence(timeout: 20))
+        try await Task.sleep(for: .seconds(2))
+        press(app.buttons["Sort and more"])
+        press(app.buttons["Get a library"])
+        // The button is Apple's, in the language of the phone.
+        let subscribe = app.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] 'Subscribe' OR label BEGINSWITH[c] 'Abonn'")).firstMatch
+        XCTAssert(subscribe.waitForExistence(timeout: 30), "There is something to buy")
+        try await Task.sleep(for: .seconds(2))
+        try await picture("41a-abonnementer")
+        if canFold {
+            try await pose(.open)
+            try await picture("41b-abonnementer-åben")
+            try await pose(.closed)
+        }
+        press(subscribe)
+        let email = app.textFields["Email"]
+        XCTAssert(email.waitForExistence(timeout: 30), "What was bought is known")
+        try await Task.sleep(for: .seconds(1))
+        try await picture("41c-købt")
+        type("anna@example.com", in: email)
+        type("correct horse", in: app.secureTextFields["New password"])
+        press(app.buttons["Open the library"])
+        let allow = app.alerts.buttons["Allow"]
+        XCTAssert(allow.waitForExistence(timeout: 30), "It asks before anything is sent to an AI")
+        try await picture("41d-må-den-finde")
+        allow.tap()
+        try await Task.sleep(for: .seconds(2))
+        dismissPasswords()
+        XCTAssertEqual((try JSONSerialization.jsonObject(with: await call("test/subscribed")) as? [String: Any])?["finds"] as? Bool, true, "The server was told")
+        press(app.buttons["Sort and more"])
+        press(app.buttons["Privacy"])
+        try await Task.sleep(for: .seconds(2))
+        try await picture("41e-privatliv")
+        press(app.buttons["Done"])
+        press(app.buttons["Sort and more"])
+        press(app.buttons["Account"])
+        XCTAssert(app.buttons["Delete account"].waitForExistence(timeout: 10))
+        try await Task.sleep(for: .seconds(1))
+        try await picture("41f-konto")
+        press(app.buttons["Delete account"])
+        let password = app.alerts.secureTextFields.firstMatch
+        XCTAssert(password.waitForExistence(timeout: 5))
+        try await picture("41g-slet-konto")
+        type("correct horse", in: password)
+        press(app.alerts.buttons["Delete"])
+        XCTAssert(app.buttons["Start reading"].waitForExistence(timeout: 20), "The account is gone")
+        store.clearTransactions()
         _ = try await call("test/forget")
     }
 
@@ -715,10 +833,14 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
 
         // Signing in: first with the code a Bogreol shows on the web, then by hand with a wrong password first.
         let address = app.textFields["Server address"]
-        XCTAssert(address.waitForExistence(timeout: 20))
+        XCTAssert(app.buttons["Start reading"].waitForExistence(timeout: 20))
         try await Task.sleep(for: .seconds(3))
+        try await picture("01-velkommen")
+        openForm()
+        try await Task.sleep(for: .seconds(1))
         try await picture("01-log-ind")
         try await scan()
+        openForm()
         type("http://localhost:8377", in: address)
         type("reader", in: app.textFields["Username"])
         type("wrong", in: app.secureTextFields["Password"])
@@ -1108,8 +1230,19 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
     }
 
     @MainActor private func signIn() async throws {
-        XCTAssert(app.textFields["Server address"].waitForExistence(timeout: 30))
+        XCTAssert(app.buttons["Start reading"].waitForExistence(timeout: 30))
         try await Task.sleep(for: .seconds(3))
+        openForm()
+        try await fillIn()
+    }
+
+    /// From what one is met by to what there is to fill in.
+    @MainActor private func openForm() {
+        press(app.buttons["Sign in"])
+        XCTAssert(app.textFields["Server address"].waitForExistence(timeout: 10))
+    }
+
+    @MainActor private func fillIn() async throws {
         type("http://localhost:8377", in: app.textFields["Server address"])
         type("reader", in: app.textFields["Username"])
         type("correct horse", in: app.secureTextFields["Password"])
@@ -1123,7 +1256,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         press(app.buttons["Sort and more"])
         press(app.buttons["Sign out"])
         press(app.alerts.buttons["Sign out"])
-        XCTAssert(app.textFields["Server address"].waitForExistence(timeout: 10))
+        XCTAssert(app.buttons["Start reading"].waitForExistence(timeout: 10))
     }
 
     /// A book on paper is held under the camera and its pages turned. Two of them are turned too soon, and shown afterwards.

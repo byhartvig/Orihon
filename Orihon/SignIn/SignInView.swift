@@ -19,6 +19,13 @@ struct SignInView: View {
     @State private var from = UnitPoint.center
     /// Set when the login has run out and only the password is needed.
     var again = false
+    /// Goes straight to what there is to fill in.
+    var asks = false
+    /// The reader has chosen to sign in, and not just to begin.
+    @State private var isAsked = false
+    /// To a server of one's own, when the app also has one to subscribe to.
+    @State private var usesOwn = Service.address == nil
+    private var showsForm: Bool { isAsked || asks || again }
     /// To another library, when there are notes on the phone.
     @State private var other: Server.SignedIn?
     var done: () -> Void = {}
@@ -28,16 +35,25 @@ struct SignInView: View {
             let space = Space(proxy)
             ZStack(alignment: .topLeading) {
                 Color.blank.ignoresSafeArea()
-                if space.isSpread {
-                    // An open book: the ribbon on the left page, and what there is to fill in on the right.
-                    form(space).padding(.leading, space.size.width / 2 - space.safe.leading)
-                } else {
-                    form(space)
+                Group {
+                    if showsForm { form(space) } else { welcome(space) }
                 }
+                .transition(.blurReplace)
+                // An open book: the ribbon on the left page, and what there is to fill in on the right.
+                .padding(.leading, space.isSpread ? space.size.width / 2 - space.safe.leading : 0)
             }
             .overlay(alignment: .topLeading) {
                 ribbon(space).position(x: space.size.width * (space.isSpread ? 0.25 : 0.5), y: BookmarkRibbon.size.height / 2)
                     .frame(width: space.size.width, height: space.size.height).offset(x: -space.safe.leading, y: -space.safe.top)
+            }
+            .overlay(alignment: .topLeading) {
+                if isAsked, !asks {
+                    RoundButton("Back", "chevron.left") {
+                        focus = nil
+                        withAnimation(.smooth) { (isAsked, problem) = (false, nil) }
+                    }
+                    .padding(.leading, 16).padding(.top, 8).transition(.opacity)
+                }
             }
             .overlay(alignment: .topLeading) {
                 // The iris is laid around what is in here, so this is what must be moved.
@@ -87,6 +103,20 @@ struct SignInView: View {
             .accessibilityHidden(true)
     }
 
+    /// The first there is to see: a book to read at once, or the library one has.
+    private func welcome(_ space: Space) -> some View {
+        VStack(spacing: 12) {
+            Spacer()
+            Text("Orihon").font(.book(44, .largeTitle)).accessibilityAddTraits(.isHeader)
+            Text("A quiet place to read").foregroundStyle(Color.quiet)
+            Spacer()
+            Button { Task { await library.begin() } } label: { Text("Start reading").frame(maxWidth: .infinity) }.buttonStyle(StrongButton())
+            Button { withAnimation(.smooth) { isAsked = true } } label: { Text("Sign in").font(.app(16)).fontWeight(.medium).frame(maxWidth: .infinity) }
+                .buttonStyle(.glass).buttonBorderShape(.capsule).controlSize(.large)
+        }
+        .padding(.horizontal, 24).padding(.bottom, 24).frame(maxWidth: 440).frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
     private func form(_ space: Space) -> some View {
         Form {
             Section {
@@ -95,9 +125,8 @@ struct SignInView: View {
                     LabeledContent("Server address", value: library.address?.host() ?? address)
                     LabeledContent("Username", value: username)
                 } else {
-                    field("Server address", text: $address, .address)
-                        .textContentType(.URL).keyboardType(.URL)
-                    field("Username", text: $username, .username)
+                    if usesOwn { field("Server address", text: $address, .address).textContentType(.URL).keyboardType(.URL) }
+                    field(usesOwn ? "Username" : "Email", text: $username, .username)
                         .textContentType(.username)
                 }
                 SecureField("Password", text: $password)
@@ -105,7 +134,9 @@ struct SignInView: View {
             } footer: {
                 Group {
                     if let problem { Text(problem).font(.app(15, .subheadline)).fontWeight(.medium).foregroundStyle(Color.ink).transition(.blurReplace) } else if !again {
-                        Text("Orihon reads the books on your own Bogreol or Audiobookshelf.").modifier(Aside())
+                        if usesOwn { Text("Orihon reads the books on your own Bogreol or Audiobookshelf.").modifier(Aside()) } else {
+                            Button("Use your own server") { withAnimation(.smooth) { usesOwn = true } }.font(.app(15, .subheadline)).fontWeight(.medium).foregroundStyle(Color.ink).frame(minHeight: 44)
+                        }
                     }
                 }
                 .padding(.top, 4)
@@ -121,7 +152,7 @@ struct SignInView: View {
                         .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(StrongButton())
-                    .disabled(isWorking || address.isEmpty || username.isEmpty || password.isEmpty)
+                    .disabled(isWorking || usesOwn && !again && address.isEmpty || username.isEmpty || password.isEmpty)
                     Button { scan(space) } label: { Label("Scan code", systemImage: "qrcode.viewfinder").font(.app(16)).fontWeight(.medium).frame(maxWidth: .infinity) }
                         .buttonStyle(.glass).buttonBorderShape(.capsule).controlSize(.large)
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { button = $0 }
@@ -152,7 +183,7 @@ struct SignInView: View {
 
     private func signIn() {
         guard !isWorking, !password.isEmpty else { return }
-        guard let url = Server.address(from: address) else {
+        guard let url = again ? library.address : usesOwn ? Server.address(from: address) : Service.address else {
             problem = "That isn’t a web address"
             return
         }
@@ -193,7 +224,7 @@ struct OtherLibrary: ViewModifier {
                 }
             }
             Button("Cancel", role: .cancel) { Task { await login.server.signOut() } }
-        } message: { _ in Text("Your notes are only on this phone and are deleted.") }
+        } message: { _ in Text(library.hasOwn ? "Your notes and some of your books are only on this phone and are deleted." : "Your notes are only on this phone and are deleted.") }
     }
 }
 

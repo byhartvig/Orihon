@@ -10,6 +10,7 @@ struct OrihonApp: App {
         // Shared beside the app, or by somebody who was here before the page was. Otherwise it is found when the app is opened.
         Self.listen()
         Task { await Testing.watchForUnrest() }
+        if Service.address != nil { Task { await Service.listen(for: .shared) } }
     }
 
     private nonisolated static func listen() {
@@ -38,9 +39,18 @@ struct OrihonApp: App {
         }
     }
 
+    /// A book opened here from another app, before there is a shelf for it.
+    private func begin(with file: URL) {
+        guard file.isFileURL else { return }
+        Task {
+            await library.begin()
+            library.add([file])
+        }
+    }
+
     private func window(_ first: Book.ID?) -> some View {
         Group {
-            if Testing.showsWidgets { WidgetSamples() } else if library.isSignedIn { HomeView(first: first) } else { SignInView() }
+            if Testing.showsWidgets { WidgetSamples() } else if library.isOpen { HomeView(first: first) } else { SignInView().onOpenURL(perform: begin) }
         }
         .font(.app(16))
         .modifier(Opening())

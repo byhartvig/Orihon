@@ -1,0 +1,87 @@
+import StoreKit
+import SwiftUI
+
+/// The library one subscribes to: how full it is, and the ways to change or leave it.
+struct AccountView: View {
+    @Environment(Library.self) private var library
+    @Environment(\.dismiss) private var dismiss
+    @State private var isManaging = false
+    @State private var isLeaving = false
+    @State private var isWorking = false
+    @State private var password = ""
+    @State private var problem: LocalizedStringResource?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    LabeledContent("Email", value: library.username)
+                    if let plan = library.plan {
+                        LabeledContent("Used", value: plan.room.map { $0 > 0 ? String(localized: "\(size(plan.used)) of \(size($0))") : size(plan.used) } ?? size(plan.used))
+                    }
+                    if library.plan?.seller == "apple" { Button("Change or cancel") { isManaging = true } }
+                } footer: {
+                    if library.plan?.room == 0 { Text("Your subscription has ended. You can still read your books, but not add any.").modifier(Aside()) }
+                }
+                // The owner of a server hasn't bought it, and deletes it where it is.
+                if library.plan?.seller != nil {
+                    Section { Button("Delete account", role: .destructive) { isLeaving = true }.disabled(isWorking) }
+                }
+            }
+            .onPaper(.surface)
+            .navigationTitle("Account").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { if isWorking { ProgressView() } else { Button("Done", systemImage: "checkmark") { dismiss() } } } }
+        }
+        .presentationDetents([.medium, .large])
+        .task { await library.lookAtPlan() }
+        .manageSubscriptionsSheet(isPresented: $isManaging)
+        .onChange(of: isManaging) {
+            guard !isManaging else { return }
+            Task { if let bought = await Service.bought() { await library.tellBought(bought) } }
+        }
+        .alert("Delete your account?", isPresented: $isLeaving) {
+            SecureField("Password", text: $password)
+            Button("Delete", role: .destructive, action: leave)
+            Button("Cancel", role: .cancel) { password = "" }
+        } message: {
+            Text(library.plan?.seller == "apple" ? "Your books, your notes and everything else in your library are deleted. This can’t be undone. Your subscription is with Apple and goes on until you cancel it." : "Your books, your notes and everything else in your library are deleted. This can’t be undone.")
+        }
+        .alert("Your account wasn’t deleted", isPresented: Binding { problem != nil } set: { if !$0 { problem = nil } }) { Button("OK") {} } message: { if let problem { Text(problem) } }
+    }
+
+    private func size(_ bytes: Int64) -> String { bytes.formatted(.byteCount(style: .file).locale(.app)) }
+
+    private func leave() {
+        let word = password
+        (password, isWorking) = ("", true)
+        Task {
+            problem = await library.deleteAccount(word)
+            isWorking = false
+        }
+    }
+}
+
+/// Asks once, before the server sends anything about the books to an AI.
+struct MayFind: ViewModifier {
+    @Environment(Library.self) private var library
+    @State private var isAsking = false
+
+    func body(content: Content) -> some View {
+        content
+            .task(id: library.isService) {
+                await library.lookAtPlan()
+                guard library.plan?.asksToFind == true else { return }
+                // Not on top of what is being put away.
+                try? await Task.sleep(for: .seconds(1))
+                if !Task.isCancelled { isAsking = true }
+            }
+            .alert("Find missing covers and genres?", isPresented: $isAsking) {
+                Button("Allow") { Task { _ = await library.setFinds(true) } }
+                Button("Don’t allow", role: .cancel) { Task { _ = await library.setFinds(false) } }
+            } message: { Text(FindPrivacy.text) }
+    }
+}
+
+enum FindPrivacy {
+    static let text: LocalizedStringResource = "The title and author of books that lack them are sent to DeepSeek, an AI company in China."
+}

@@ -16,6 +16,8 @@ struct ShelfView: View {
     @AppStorage("shown") private var which = Shown.all
     @State private var sorted = Sorted()
     @State private var isSigningIn = false
+    @State private var isSubscribing = false
+    @State private var showsAccount = false
     @State private var isLeaving = false
     @State private var showsPrivacy = false
     @State private var isScanning = false
@@ -61,9 +63,9 @@ struct ShelfView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu("Add to the shelf", systemImage: "plus") {
                     Button("Choose files", systemImage: "folder") { isChoosingFiles = true }
-                    Button("Save a web page", systemImage: "link") { isSaving = true }
+                    if library.isSignedIn { Button("Save a web page", systemImage: "link") { isSaving = true } }
                     Button("Scan a book", systemImage: "text.viewfinder") { isScanning = true }
-                    Section { Button("New collection", systemImage: "folder.badge.plus") { isMakingFolder = true } }
+                    if library.isSignedIn { Section { Button("New collection", systemImage: "folder.badge.plus") { isMakingFolder = true } } }
                 }
             }
             ToolbarItem(placement: .topBarTrailing) { menu }
@@ -93,13 +95,16 @@ struct ShelfView: View {
         .alert("The collection wasn’t changed", isPresented: Binding { library.folderProblem != nil } set: { if !$0 { library.folderProblem = nil } }) {
             Button("OK") {}
         } message: { if let problem = library.folderProblem { Text(problem) } }
-        .sheet(isPresented: $isSigningIn) { SignInView(again: true) { isSigningIn = false } }
+        .sheet(isPresented: $isSigningIn) { SignInView(again: library.isSignedIn, asks: true) { isSigningIn = false } }
+        .sheet(isPresented: $isSubscribing) { SubscribeView() }
+        .sheet(isPresented: $showsAccount) { AccountView() }
         .alert("Sign out?", isPresented: $isLeaving) {
             Button("Sign out", role: .destructive) { Task { await library.signOut() } }
             Button("Cancel", role: .cancel) {}
         } message: {
             let books = library.unsentCount > 0 ? String(localized: "Books are removed from this phone. Some places in them haven’t reached the server yet and may be lost.") : String(localized: "Books are removed from this phone. They stay on the server.")
-            Text(verbatim: library.hasNotes ? "\(books) \(String(localized: "Your notes are only on this phone and are deleted."))" : books)
+            let own = library.hasOwn ? String(localized: "Books that are only on this phone are deleted.") : nil, notes = library.hasNotes ? String(localized: "Your notes are only on this phone and are deleted.") : nil
+            Text(verbatim: [books, own, notes].compactMap(\.self).joined(separator: " "))
         }
     }
 
@@ -133,6 +138,13 @@ struct ShelfView: View {
                     .frame(maxWidth: .infinity).padding(.vertical, 48)
                 }
                 BookGrid(books: books, shown: shown, covers: covers) { open($0) }
+                if library.isHere, Service.address != nil {
+                    VStack(spacing: 4) {
+                        Text("Only on this phone").modifier(Aside())
+                        Button("Get a library") { isSubscribing = true }.fontWeight(.medium).frame(minHeight: 44)
+                    }
+                    .frame(maxWidth: .infinity).padding(.top, 44)
+                }
             }
             .padding(.horizontal, 24).padding(.top, title == nil ? 20 : 0).padding(.bottom, 24)
             .background(alignment: .top) {
@@ -153,10 +165,15 @@ struct ShelfView: View {
         Menu("Sort and more", systemImage: "ellipsis") {
             Picker("Sort by", selection: $order.animation(.smooth)) { ForEach(Order.allCases, id: \.self) { Text($0.name) } }
             Picker("Show", systemImage: "books.vertical", selection: $which.animation(.smooth)) { ForEach(Shown.allCases, id: \.self) { Text($0.name) } }.pickerStyle(.menu)
-            Section(library.address?.host() ?? "") {
+            Section(library.isHere ? String(localized: "Only on this phone") : library.isService ? library.username : library.address?.host() ?? "") {
+                if library.isHere {
+                    if Service.address != nil { Button("Get a library", systemImage: "books.vertical") { isSubscribing = true } }
+                    Button("Sign in", systemImage: "person.crop.circle") { isSigningIn = true }
+                }
+                if library.isService { Button("Account", systemImage: "person.crop.circle") { showsAccount = true } }
                 if library.needsLogin { Button("Sign in again", systemImage: "person.crop.circle.badge.exclamationmark") { isSigningIn = true } }
                 Button("Privacy", systemImage: "hand.raised") { showsPrivacy = true }
-                Button("Sign out", systemImage: "rectangle.portrait.and.arrow.right") { isLeaving = true }
+                if library.isSignedIn { Button("Sign out", systemImage: "rectangle.portrait.and.arrow.right") { isLeaving = true } }
             }
         }
     }

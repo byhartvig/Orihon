@@ -37,6 +37,8 @@ START = copy.deepcopy((progress, BOOKS, collections))
 CODE = "only-for-the-test-000001"
 sittings = {}
 uploads = {}
+# Who has bought a library in the app.
+subscribed = {}
 
 
 def year(wanted):
@@ -91,7 +93,7 @@ def item(i, book):
     # The one without a cover shows how the app sets a title by itself.
     cover = None if book["id"] in ("time", "island", "told") else "/cover.jpg"
     added = NOW - i * DAY if book["id"] in FACTS else NOW + DAY
-    return {"id": book["id"], "addedAt": added, "updatedAt": added, "mediaType": "book", "media": {"metadata": metadata, "coverPath": cover, "coverAt": added, "pages": PAGES.get(book["id"]), "ebookFormat": {"walden": "pdf", "rabbit": "cbz"}.get(book["id"], "epub"), "size": file.stat().st_size if file.exists() else 412_000}}
+    return {"id": book["id"], "addedAt": added, "updatedAt": added, "mediaType": "book", "media": {"metadata": metadata, "coverPath": cover, "coverAt": added, "pages": PAGES.get(book["id"]), "ebookFormat": {"walden": "pdf", "rabbit": "cbz"}.get(book["id"], "epub"), "size": len(uploads[file.name]) if file.name in uploads else file.stat().st_size if file.exists() else 412_000}}
 
 
 def words(epub):
@@ -136,8 +138,8 @@ class Handler(BaseHTTPRequestHandler):
     def body(self):
         return json.loads(self.rfile.read(int(self.headers.get("content-length") or 0)) or b"{}")
 
-    def user(self, n):
-        return {"user": {"username": "reader", "accessToken": f"access-{n}", "refreshToken": f"refresh-{n}"}}
+    def user(self, n, name="reader"):
+        return {"user": {"username": name, "accessToken": f"access-{n}", "refreshToken": f"refresh-{n}"}}
 
     def handle_call(self):
         path = urlsplit(self.path).path
@@ -173,7 +175,9 @@ class Handler(BaseHTTPRequestHandler):
             pictures = pathlib.Path(os.environ.get("PICTURES", "pictures"))
             pictures.mkdir(parents=True, exist_ok=True)
             (pictures / "scanned.epub").write_bytes(data)
-            uploads["right"] = rightness(data)
+            # One sent from the phone, and not scanned, is the whole of Alice.
+            if "scanned.jpg" in uploads:
+                uploads["right"] = rightness(data)
             return self.answer({})
         body = self.body()
         parts = path.strip("/").split("/")
@@ -183,10 +187,13 @@ class Handler(BaseHTTPRequestHandler):
         # How much of the scanned pages was read as it is printed.
         if path == "/test/scanned":
             return self.answer({"right": uploads.get("right", 0)})
+        if path == "/test/subscribed":
+            return self.answer(subscribed)
         if path == "/test/reading":
             return self.answer(list(sittings.values()))
         if path == "/test/forget":
             uploads.clear()
+            subscribed.clear()
             told.clear()
             sittings.clear()
             progress.clear()
@@ -221,9 +228,14 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer({})
         if self.down:
             return self.answer(b"Service Unavailable", 503, "text/plain")
+        # Buying: Apple's own signature is only looked at by Bogreol.
+        if path == "/bogreol/apple":
+            if "password" in body:
+                subscribed.update(email=body.get("email", subscribed.get("email")), password=body["password"], finds=None)
+            return self.answer({"email": subscribed.get("email")})
         if path == "/login":
-            right = body.get("username") == "reader" and body.get("password") == "correct horse"
-            return self.answer(self.user(1), 200) if right else self.answer(b"Unauthorized", 401, "text/plain")
+            right = (body.get("username"), body.get("password")) in (("reader", "correct horse"), (subscribed.get("email"), subscribed.get("password")))
+            return self.answer(self.user(1, body["username"]), 200) if right else self.answer(b"Unauthorized", 401, "text/plain")
         if path == "/auth/link":
             # Slow enough for a picture of it.
             time.sleep(3)
@@ -239,6 +251,16 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer(b"Unauthorized", 401, "text/plain")
         if path == "/api/me":
             return self.answer({"mediaProgress": list(progress.values())})
+        if path in ("/api/bogreol/plan", "/api/bogreol/apple", "/api/bogreol/finds"):
+            if path.endswith("finds"):
+                subscribed["finds"] = body["isOn"]
+            finds = subscribed.get("finds")
+            return self.answer({"used": 1_240_000_000, "room": 50_000_000_000, "seller": "apple", "canFind": True, "finds": bool(finds), "asksToFind": finds is None, "plans": []})
+        if path == "/api/bogreol/leave":
+            if body.get("password") != subscribed.get("password"):
+                return self.answer(b"The password is wrong", 400, "text/plain")
+            subscribed.clear()
+            return self.answer(b"OK", kind="text/plain")
         if path == "/api/libraries":
             return self.answer({"libraries": [{"id": "lib", "mediaType": "book"}, {"id": "pods", "mediaType": "podcast"}]})
         if path == "/api/libraries/lib/items":

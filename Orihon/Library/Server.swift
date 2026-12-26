@@ -130,8 +130,8 @@ actor Server {
 
     /// What can be found out about a passage. Only Bogreol can do this; another server answers 404.
     func lookUp(_ line: (text: String, before: String, after: String), in book: Book, language: String) async throws -> Answer {
-        // The server doesn't know the books on paper.
-        let which = book.isPaper ? ["title": book.title, "author": book.author] : ["id": book.id]
+        // The server doesn't know the books on paper, or those only on this phone.
+        let which = !book.isOnServer ? ["title": book.title, "author": book.author] : ["id": book.id]
         let question = ["passage": line.text, "before": line.before, "after": line.after, "language": language]
         return try JSONDecoder().decode(Answer.self, from: await ask("look-up", question.merging(which) { $1 }))
     }
@@ -152,6 +152,36 @@ actor Server {
     func reading(in year: Int?) async throws -> ReadingYear {
         let query = [URLQueryItem(name: "zone", value: TimeZone.current.identifier)] + (year.map { [URLQueryItem(name: "year", value: "\($0)")] } ?? [])
         return try await decode(ReadingYear.self, from: request("api/bogreol/reading", query: query))
+    }
+
+    // MARK: The subscription
+
+    func plan() async throws -> Plan { try await decode(Plan.self, from: request("api/bogreol/plan")) }
+    func bought(_ transaction: String) async throws -> Plan { try await put(["transaction": transaction], "apple") }
+    func setFinds(_ isOn: Bool) async throws -> Plan { try await put(["isOn": isOn], "finds") }
+    func leave(_ password: String) async throws { _ = try await ask("leave", ["password": password]) }
+
+    private func put(_ body: some Encodable, _ path: String) async throws -> Plan {
+        var request = request("api/bogreol/\(path)")
+        request.httpMethod = "PUT"
+        request.setValue("application/json", forHTTPHeaderField: "content-type")
+        request.httpBody = try JSONEncoder().encode(body)
+        return try await decode(Plan.self, from: request)
+    }
+
+    /// Shows what was bought to the server. With an email and a password it makes the library; with only a password it sets a new one.
+    /// Answers with the email of the library that is there.
+    static func subscribe(at address: URL, _ transaction: String, email: String? = nil, password: String? = nil) async throws -> String? {
+        struct Answer: Decodable { var email: String? }
+        var request = URLRequest(url: address.appending(path: "bogreol/apple"))
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "content-type")
+        var body = ["transaction": transaction]
+        (body["email"], body["password"]) = (email, password)
+        request.httpBody = try JSONEncoder().encode(body)
+        let (data, response) = try await session.data(for: request), status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard status == 200 else { throw ServerError.status(status) }
+        return try JSONDecoder().decode(Answer.self, from: data).email
     }
 
     // MARK: Collections
