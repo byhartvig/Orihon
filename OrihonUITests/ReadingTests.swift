@@ -94,6 +94,10 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
 
     /// A library is bought in the app, opened, and deleted again.
     @MainActor func testSubscribing() async throws {
+        // The shop is empty for an app that isn't on the phone yet, as when this test runs alone.
+        try await launchFresh()
+        try await Task.sleep(for: .seconds(3))
+        app.terminate()
         let store = try SKTestSession(configurationFileNamed: "Orihon")
         store.resetToDefaultState()
         store.clearTransactions()
