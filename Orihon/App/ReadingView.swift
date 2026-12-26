@@ -1,7 +1,7 @@
 import Charts
 import SwiftUI
 
-/// What was read in a year: the time, a dot for each day, and the books.
+/// The books that have been read, folded as an orihon, and what was read in a year: the time, a dot for each day, and the books.
 struct ReadingView: View {
     @Environment(Library.self) private var library
     @State private var year: ReadingYear?
@@ -12,36 +12,22 @@ struct ReadingView: View {
     @State private var path: [Step] = []
     @Namespace private var covers
     @State private var roll = Roll()
+    @State private var showsDays = false
     let read: (Book) -> Void
 
     var body: some View {
+        // There are days only where the time is counted, and before the first book is finished there is nothing else.
+        let finished = library.finished, isDays = library.countsReading && (showsDays || finished.isEmpty)
         NavigationStack(path: $path) {
-            List {
-                if let year {
-                    Group {
-                        if year.books.isEmpty { Text("Nothing read yet").foregroundStyle(Color.quiet) } else {
-                            summary(year).padding(.bottom, 8)
-                            YearChart(year: year, day: $day).padding(.bottom, 24)
-                            ForEach(year.books) { read in row(read) }
-                        }
-                    }
-                    .listRowSeparator(.hidden).listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 6, leading: 24, bottom: 6, trailing: 24))
-                }
-            }
-            .listStyle(.plain).scrollContentBackground(.hidden).frame(maxWidth: 720).frame(maxWidth: .infinity)
-            .onScrollGeometryChange(for: CGFloat.self) { max(0, $0.contentOffset.y + $0.contentInsets.top).rounded() } action: { roll.way = min(420, $1) }
-            .background(alignment: .top) {
-                // In the colours of the book that was read the most, and rolled away with the page.
-                if let most { RollingGlow(book: most, roll: roll) }
-            }
-            .background(Color.page)
-            .overlay { if year == nil { if let problem { Text(problem).foregroundStyle(Color.quiet) } else { ProgressView() } } }
+            Group { if isDays { days } else { Strip(books: finished) { path.append(.book($0, from: nil)) } } }
             .toolbar {
-                if let year, year.years.count > 1 {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Menu(String(year.year)) {
-                            Picker("Year", selection: Binding { year.year } set: { chosen = $0 }) { ForEach(year.years, id: \.self) { Text(String($0)) } }
+                if library.countsReading, !finished.isEmpty {
+                    ToolbarItem(placement: .principal) {
+                        Picker("Show", selection: $showsDays.animation(.smooth)) {
+                            Text("Books").tag(false)
+                            Text("Days").tag(true)
                         }
+                        .pickerStyle(.segmented).frame(width: 180)
                     }
                 }
             }
@@ -54,7 +40,40 @@ struct ReadingView: View {
                 }
             }
         }
-        .task(id: chosen) { await fetch() }
+        .task(id: chosen) { if library.countsReading { await fetch() } }
+        .onChange(of: library.countsReading) { if library.countsReading { Task { await fetch() } } }
+    }
+
+    private var days: some View {
+        List {
+            if let year {
+                Group {
+                    if year.books.isEmpty { Text("Nothing read yet").foregroundStyle(Color.quiet) } else {
+                        summary(year).padding(.bottom, 8)
+                        YearChart(year: year, day: $day).padding(.bottom, 24)
+                        ForEach(year.books) { read in row(read) }
+                    }
+                }
+                .listRowSeparator(.hidden).listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 6, leading: 24, bottom: 6, trailing: 24))
+            }
+        }
+        .listStyle(.plain).scrollContentBackground(.hidden).frame(maxWidth: 720).frame(maxWidth: .infinity)
+        .onScrollGeometryChange(for: CGFloat.self) { max(0, $0.contentOffset.y + $0.contentInsets.top).rounded() } action: { roll.way = min(420, $1) }
+        .background(alignment: .top) {
+            // In the colours of the book that was read the most, and rolled away with the page.
+            if let most { RollingGlow(book: most, roll: roll) }
+        }
+        .background(Color.page)
+        .overlay { if year == nil { if let problem { Text(problem).foregroundStyle(Color.quiet) } else { ProgressView() } } }
+        .toolbar {
+            if let year, year.years.count > 1 {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu(String(year.year)) {
+                        Picker("Year", selection: Binding { year.year } set: { chosen = $0 }) { ForEach(year.years, id: \.self) { Text(String($0)) } }
+                    }
+                }
+            }
+        }
     }
 
     private var most: Book? { year?.books.max { $0.seconds < $1.seconds }.flatMap { library.book($0.id) }.flatMap { $0.hasCover ? $0 : nil } }
@@ -112,10 +131,11 @@ struct ReadingView: View {
     }
 
     private static func words(_ year: ReadingYear) -> String {
-        var words: [String] = []
-        if year.year == year.years.first, year.streak.now > 1 { words.append(String(localized: "\(year.streak.now) days in a row")) }
-        if year.finished > 0 { words.append(year.finished == 1 ? String(localized: "1 book finished") : String(localized: "\(year.finished) books finished")) }
-        return words.isEmpty ? String(localized: "\(year.days.count) days") : words.joined(separator: " · ")
+        switch year.finished {
+        case 0: year.days.count == 1 ? String(localized: "1 day") : String(localized: "\(year.days.count) days")
+        case 1: String(localized: "1 book finished")
+        default: String(localized: "\(year.finished) books finished")
+        }
     }
 }
 
@@ -178,7 +198,7 @@ private struct YearChart: View {
         Chart(dots) { dot in
             PointMark(x: .value("Day", dot.day), y: .value("Month", dot.month))
                 .symbolSize(size(dot, in: cell))
-                .foregroundStyle(dot.isToday ? Color.ribbon : dot.seconds > 0 ? Color.ink : Color.quiet.opacity(0.35))
+                .foregroundStyle(dot.isToday && dot.seconds > 0 ? Color.ribbon : dot.seconds > 0 ? Color.ink : Color.quiet.opacity(0.35))
                 .accessibilityLabel(Text(verbatim: "\(dot.month) \(dot.day)")).accessibilityValue(ReadingView.time(dot.seconds)).accessibilityHidden(dot.seconds == 0)
         }
         .chartXScale(domain: 0.5...31.5)
@@ -195,7 +215,7 @@ private struct YearChart: View {
 
     /// Charts measures its symbols by area.
     private func size(_ dot: Dot, in cell: CGFloat) -> CGFloat {
-        let full = dot.seconds > 0 ? 0.3 + 0.6 * min(1, Double(dot.seconds) / 3600).squareRoot() : dot.isToday ? 0.4 : 0.18
+        let full = dot.seconds > 0 ? 0.3 + 0.6 * min(1, Double(dot.seconds) / 3600).squareRoot() : 0.18
         let across = cell * full * (dot.id == day ? 1.4 : 1)
         return across * across * .pi / 4
     }

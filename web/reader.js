@@ -10,6 +10,7 @@ import { Guide, noteBehind, pictureAt, sentencesOf } from "./along.js";
 import { findInBook, metBefore, placeOf, placesOf, sceneStart, showFound, storyEnd, storyLeft, textsOf } from "./find.js";
 import { isHere, letterAt, redraw, stroke, takeSelection, wordsOf } from "./marks.js";
 import { fitWidth, scalable, styles } from "./styles.js";
+import { wayBack } from "./wayback.js";
 
 const mount = document.getElementById("book");
 const post = (type, body = {}) => window.webkit.messageHandlers.reader.postMessage({ type, ...body });
@@ -221,6 +222,7 @@ function moved({ detail: { reason } }) {
     minutesInChapter: time?.section ?? 0,
     minutesInBook: ending ? storyLeft(time?.total ?? 0, view.lastLocation, ending) : (time?.total ?? 0),
     atEnd: view.isFixedLayout ? atLast() : !!renderer.atEnd,
+    isPastStory: !!ending && ending.fraction < 1 && (section?.current ?? 0) >= ending.section,
     // True when only the layout changed, as when the phone is folded: the reader is still at the same place. A chapter just
     // turned to is still finding its layout, and only the last place it tells of is the right one.
     byLayout: reason === "anchor" && performance.now() - arrived > 1500,
@@ -366,7 +368,7 @@ window.reader = {
       // The app keeps the place that was just told of, until the reader is back there.
       const scene = isLongAgo && place && !view.isFixedLayout ? await sceneStart(view, place).catch(() => null) : null;
       if (scene && !isHere(view, scene)) {
-        post("resumes");
+        post("resumes", await wayBack(view, scene, place).catch((e) => (console.warn("No way back", e), {})));
         await this.resume(scene, fraction);
       }
       post("opened", { contents: contents(book.toc), fixed: view.isFixedLayout, language: languageOfBook(book) });

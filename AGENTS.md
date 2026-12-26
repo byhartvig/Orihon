@@ -21,6 +21,13 @@
 - `HomeView` is Apple's `TabView`: Books, Reading, Notes and Search. Books and Search are both `Shelves`, a shelf or what was found, with the book beside it on an open iPhone Duo. Reading isn't there on a server that doesn't count the time.
 - `PeekView` shows something in a book on its page: words from the search, all the places they are, a line from the notes, or a page on paper. Nothing is saved there, neither place nor time, until "Read from here" is pressed (`Library.goOn`).
 - A book that has lain for two weeks opens where the last scene before the place begins (`sceneStart` in `web/find.js`). `ReaderPage.resumes` is the place one had come to: until one is back there, nothing is saved. No AI.
+- Before that scene `WayBack` shows the last words before the place, who was there (`web/wayback.js`: names read out of the scene, with the first and the latest meeting) and the nearest own lines. It tells no dates and no days away, and every way out of it leads into the book.
+- When the story ends (`isPastStory`), the book is finished and `EndView` is shown, with "Read on" to the notes after it. Not after a jump, and not while it is read aloud.
+- `Strip` is the finished books folded as an orihon, in the tab Reading. No numbers, no goals. `Saved.finished` remembers when, for a place only tells when the book was last opened. "Put back on the shelf" (`resting`) is kept on the phone; reading in the book takes it up again.
+- No streaks, badges, reminders or yearly goals, and an empty day is never red. Nothing is sold when a book is put away (`Invitation`).
+- In a note the reader's own words come first, and nothing is looked up before "Look up" is pressed.
+- Without a server `Library.yearHere` adds up the reading from the sittings on the phone, in the same shape as Bogreol's.
+- "Start reading" opens Alice at once. The book that was open when iOS closed the app is opened again within a day (`kept` in `HomeView`); widgets, Siri and links win.
 - `FindPageView` finds a page on paper in the books on the shelf. `PageFinder` picks a few words here and there on the page, and two that the server finds at the same place settle it. It only needs Foundation.
 - Nothing that is underlined is looked up before the reader has said yes (`lookUp` in `NoteView`, and in `PrivacyView`). What `PrivacyView` says must stay true: change it when something new is sent or kept.
 - `Lent` is somebody else's notes, sent as a file from person to person and never through the server. Such a file may come from anyone, so it has limits and is only shown as text. Its lines are grey; the red is for the reader's own.

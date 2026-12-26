@@ -1,10 +1,13 @@
 import SwiftUI
 
-/// Turned past the last page: the book is finished, and the next in its series lies ready.
+/// Turned past the last page of the story: the book is finished, and the next in its series lies ready. Without one, there may be others by the
+/// same author, or in the same collection, that haven't been read.
 struct EndView: View {
     @Environment(Library.self) private var library
     let book: Book
     let next: Book?
+    /// To the notes after the story, if there are any.
+    var goOn: (() -> Void)?
     let read: (Book) -> Void
     let close: () -> Void
     @State private var height: CGFloat = 320
@@ -32,8 +35,18 @@ struct EndView: View {
                     ReadButton(book: next) { read(next) }.padding(.top, 26)
                     Button("Close the book", action: close).buttonStyle(.plain).font(.app(16)).foregroundStyle(Color.quiet).frame(minHeight: 44).padding(.top, 4)
                 } else {
+                    let near = library.near(book)
+                    if !near.isEmpty {
+                        HStack(alignment: .bottom, spacing: 18) {
+                            ForEach(near) { other in
+                                Button { read(other) } label: { Cover(book: other).frame(width: 64) }.buttonStyle(CoverButton()).accessibilityLabel(other.title).accessibilityHint("Opens the book")
+                            }
+                        }
+                        .padding(.top, 26)
+                    }
                     Button("Close the book", action: close).buttonStyle(StrongButton()).padding(.top, 26)
                 }
+                if let goOn { Button("Read on", action: goOn).buttonStyle(.plain).font(.app(16)).foregroundStyle(Color.quiet).frame(minHeight: 44).padding(.top, 4).accessibilityHint("To the notes after the story") }
                 // Articles are many, and most are read only once.
                 if book.page != nil, library.lines(in: book).isEmpty {
                     Button("Delete the article", action: delete).buttonStyle(.plain).font(.app(16)).foregroundStyle(Color.quiet).frame(minHeight: 44).disabled(isDeleting).padding(.top, 4)

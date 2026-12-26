@@ -12,6 +12,9 @@ An e-book reader for iPhone, made for iPhone Duo. It opens the books on your pho
 - Pull the ribbon all the way down to read for ten minutes. It has risen again when they are over.
 - Comics (cbz), with manga read from the right, and pages that are brought closer with two fingers.
 - “Your notes” gathers what you have underlined in all your books, with single words as a list of their own.
+- Put a book down for a month and pick it up as if it were yesterday: it opens with the last you read, who was there and what you underlined, and offers you the last scene again.
+- The books you have finished become one long strip of folded paper, an orihon, with your own closing line on each.
+- A book you don't feel like now can be put back on the shelf. It keeps its place, and nobody reminds you of it.
 - One of your own lines greets you on the shelf, another each day.
 - A red ring shows how far you are. Turn it to go somewhere else in the book. Closed, an iPhone Duo keeps it at its side, in line with the buttons.
 - Focus, on iPhone Duo: the book takes the side with the buttons too, and nothing else is left on the screen.
@@ -30,13 +33,13 @@ An e-book reader for iPhone, made for iPhone Duo. It opens the books on your pho
 - Add books from Files or another app, and change their covers and details.
 - Two fingers moved up or down the page make the screen lighter or darker.
 - What is left of the chapter or the book is told in your own pace.
-- Turned past the last page, the next in the series lies ready, also without a network. A whole collection can be kept on the phone.
+- Turned past the last page, the next in the series lies ready, or others by the same author, also without a network. A whole collection can be kept on the phone.
 - Pages can turn like paper: the leaf follows your finger, and on an open iPhone Duo it goes over the fold.
 - Pages turn with a keyboard or a small remote too, and with VoiceOver.
 - Your own typeface, from a file.
 - A pdf gets the ribbon, underlining with notes, the papers and two pages side by side as well, and its empty margins can be trimmed.
 - Siri, Shortcuts and Spotlight know your books, and Control Centre has a button for the one you are reading.
-- "Your reading": a dot for each day of the year, larger the longer you read, and the books. This, the code and looking things up need Bogreol as the server.
+- "Your reading": a dot for each day of the year, larger the longer you read, and the books. The code and looking things up need Bogreol as the server.
 - Collections are folders of glass with the books sticking out of them. Hold a cover to put it in one, or drag it there.
 - The book from the icon opens when the app does, with a faint rustle that obeys silent mode.
 - Books on the phone can be read without a network. The page you reached is sent when there is one again.

@@ -49,6 +49,13 @@ struct ReaderView: View {
     private struct Borrowed: Identifiable { let id: String; let notes: [(from: String, line: Lent.Line)] }
     @State private var borrowed: Borrowed?
     @State private var isAtEnd = false
+    /// The story is over, but not the book.
+    @State private var hasMore = false
+    /// Where the page before was, and whether it was part of the story.
+    @State private var before: (fraction: Double, isPastStory: Bool)?
+    /// It has been away for long, and lies closed with what helps to remember it.
+    private struct Return { let place: ReaderPage.Position; let recall: ReaderPage.Recall }
+    @State private var returning: Return?
     @State private var aloud = ReadAloud()
     /// The sentence that is read aloud, and when the place was last saved while the phone was locked.
     @State private var spoken: (spot: ReadAloud.Spot, sentence: ReadAloud.Sentence)?
@@ -109,6 +116,19 @@ struct ReaderView: View {
         // The keyboard is for the note. The page behind it stays as it is.
         .ignoresSafeArea(.keyboard)
         .overlay { if let opened, isOpenBook { otherPage(opened).transition(.opacity) } }
+        .overlay {
+            if let returning {
+                WayBack(book: book, page: page, place: returning.place, recall: returning.recall, print: print, isOpenBook: isOpenBook) { isPlace in
+                    if isPlace {
+                        page.isBack()
+                        hasJumped = true
+                        page.go(to: returning.place.location)
+                    }
+                    withAnimation(.easeOut(duration: 0.35)) { self.returning = nil }
+                }
+                .transition(.opacity)
+            }
+        }
         .foregroundStyle(ink)
         .tint(ink)
         .environment(\.colorScheme, print.isDark ? .dark : .light)
@@ -199,7 +219,7 @@ struct ReaderView: View {
             .modifier(LikePhone(system: system))
         }
         .sheet(isPresented: $isAtEnd) {
-            EndView(book: book, next: library.next(after: book)) { next in
+            EndView(book: book, next: library.next(after: book), goOn: hasMore ? { isAtEnd = false } : nil) { next in
                 Task {
                     guard await library.fetch(next) else { return }
                     isAtEnd = false
@@ -267,7 +287,7 @@ struct ReaderView: View {
     private var placed: [String] { library.lines(in: book).filter(\.isPlaced).map(\.id) }
 
     /// Nothing lies over the page.
-    private var isAlone: Bool { page.isOpen && mode != .look && !showsContents && footnote == nil && borrowed == nil && opened == nil && picture == nil && !isAtEnd }
+    private var isAlone: Bool { page.isOpen && mode != .look && !showsContents && footnote == nil && borrowed == nil && opened == nil && picture == nil && !isAtEnd && returning == nil }
 
     private var print: Paper.Print { look.paper.print(system) }
     private var ink: Color { Color(hex: print.text) }
@@ -537,6 +557,7 @@ struct ReaderView: View {
         Button("Skip to page \(page.resumes?.page ?? 1)") {
             guard let last = page.resumes else { return }
             page.isBack()
+            hasJumped = true
             page.go(to: last.location)
         }
         .font(.app(14, .subheadline)).fontWeight(.medium).monospacedDigit().lineLimit(1).buttonStyle(.glass)
@@ -595,9 +616,14 @@ struct ReaderView: View {
 
     /// The book is open.
     private func arrive() {
+        before = page.position.map { ($0.fraction, $0.isPastStory == true) }
         if !hasRead {
             hasRead = true
             show(.controls)
+        }
+        if let place = page.resumes, let recall = page.recall, recall.names?.isEmpty == false || !WayBack.lines(library.lines(in: book), before: place).isEmpty {
+            returning = Return(place: place, recall: recall)
+            page.isTold()
         }
         // It was opened somewhere else than it was left, and there is a way back.
         guard let old = library.left.removeValue(forKey: book.id), let place = old.place, let now = page.position else { return }
@@ -615,12 +641,7 @@ struct ReaderView: View {
             if turnsLeft < 0 { origin = nil }
             if mode == .controls { show(.reading) }
         }
-        page.onEnd = {
-            save()
-            if library.place(in: book)?.isFinished != true { library.setFinished(true, book) }
-            aloud.stop()
-            isAtEnd = true
-        }
+        page.onEnd = { finish(hasMore: false) }
         page.onStep = { if mode == .controls { show(.reading) } }
         page.onNote = { footnote = $0 }
         page.onScript = { aloud.add($0, of: $1, from: $2) }
@@ -651,6 +672,13 @@ struct ReaderView: View {
             // Folding the phone moves the text around, but the reader is still at the same place.
             guard !position.byLayout else { return }
             clock.turned(to: position, byHand: !isHandsFree && !aloud.isPlaying)
+            let last = before, isPast = position.isPastStory == true
+            before = (position.fraction, isPast)
+            // Turned from the last page of the story to the notes after it. A voice goes on, and a jump isn't the end.
+            if isPast, let last, !last.isPastStory, !hasJumped, origin == nil, !aloud.isOn, page.resumes == nil, position.fraction > last.fraction, (position.fraction - last.fraction) * Double(position.pages) < 4, library.place(in: book)?.isFinished != true {
+                unsaved = position
+                return finish(hasMore: true)
+            }
             // Until one is back where one was, that is still the place in the book.
             if let last = page.resumes {
                 guard position.fraction + 0.5 / Double(position.pages) >= last.fraction else { return }
@@ -664,6 +692,13 @@ struct ReaderView: View {
                 if !Task.isCancelled { save() }
             }
         }
+    }
+
+    private func finish(hasMore: Bool) {
+        save()
+        if library.place(in: book)?.isFinished != true { library.setFinished(true, book) }
+        aloud.stop()
+        (self.hasMore, isAtEnd) = (hasMore, true)
     }
 
     private func readAloud() {

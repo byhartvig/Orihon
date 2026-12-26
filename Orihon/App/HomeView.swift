@@ -23,8 +23,12 @@ struct HomeView: View {
     var first: Book.ID?
     @State private var part = Part.books
     @State private var hasBegun = false
+    /// A widget, Siri or another app has said what to open.
+    @State private var isAsked = false
     @State private var window = UUID()
     @State private var reading: Book?
+    /// The same, kept by iOS, which may close the app while it is away.
+    @SceneStorage("reading") private var kept: Book.ID?
     /// It couldn't be fetched, and there is no button to say so at.
     @State private var isAbsent = false
     /// The line pressed in a widget.
@@ -35,13 +39,12 @@ struct HomeView: View {
     var body: some View {
         TabView(selection: $part) {
             Tab("Books", systemImage: "books.vertical", value: Part.books) { Shelves(isSearching: false) { read($0) } }
-            // Not every server keeps the time that was read.
-            if library.keepsReading { Tab("Reading", systemImage: "calendar", value: Part.reading) { ReadingView { read($0, tells: true) } } }
+            if hasReading { Tab("Reading", systemImage: "calendar", value: Part.reading) { ReadingView { read($0, tells: true) } } }
             Tab("Notes", systemImage: "text.quote", value: Part.notes) { NotesView { read($0, tells: true) } }
             Tab(value: Part.search, role: .search) { Shelves(isSearching: true) { read($0) } }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
-        .onChange(of: library.keepsReading) { if !library.keepsReading, part == .reading { part = .books } }
+        .onChange(of: hasReading) { if !hasReading, part == .reading { part = .books } }
         .fullScreenCover(item: $reading) { book in if book.isPdf { PdfReaderView(book: book) { show(nil, of: $0) } } else { ReaderView(book: book) { show(nil, of: $0) } } }
         .sheet(item: $noted) { noted in
             NoteSheet(book: noted.book, line: noted.line, read: { read($0, tells: true) }) {
@@ -53,13 +56,17 @@ struct HomeView: View {
         .modifier(MayFind())
         .modifier(Invitation(isReading: reading != nil))
         .alert("The book couldn’t be fetched", isPresented: $isAbsent) { Button("OK") {} } message: { if library.isOffline { Text("The server can’t be reached") } }
-        .onChange(of: reading?.id) { library.windows[window] = reading?.id }
+        .onChange(of: reading?.id) { (library.windows[window], kept) = (reading?.id, reading?.id) }
         .onDisappear { library.windows[window] = nil }
         .onOpenURL(perform: open)
         .task {
-            guard !hasBegun, let book = library.book(first) else { return }
+            guard !hasBegun else { return }
             hasBegun = true
-            read(book)
+            if let book = library.book(first) { return read(book) }
+            // As it was left, unless it is long ago, it is open beside, or something else was asked for.
+            guard Testing.reopens, let book = library.book(kept), let place = library.place(in: book), place.updatedAt > (Date.now.timeIntervalSince1970 - 86400) * 1000,
+                  library.wanted == nil, !library.windows.values.contains(book.id), book.isHere || library.onPhone.contains(book.id), await library.fetch(book) else { return }
+            if reading == nil, noted == nil, !isAsked { reading = book }
         }
         .task(id: library.books.isEmpty) { if let text = Testing.clippings, !library.books.isEmpty { library.keep(Clipping.read(text)) } }
         .task(id: library.books.isEmpty) { if let lent = Testing.lent, !library.books.isEmpty { library.borrow(lent) } }
@@ -71,14 +78,18 @@ struct HomeView: View {
         }
     }
 
+    /// Not every server keeps the time that was read, but what has been finished is known here.
+    private var hasReading: Bool { library.countsReading || !library.finished.isEmpty }
+
     /// From a widget. The book that is open is put away first, unless it is the one.
     private func open(_ url: URL) {
+        isAsked = true
         // A book sent here from another app.
         if url.isFileURL {
             part = .books
             return library.add([url])
         }
-        if url == Glance.days, library.keepsReading {
+        if url == Glance.days, hasReading {
             (reading, noted, part) = (nil, nil, .reading)
             return
         }
@@ -89,6 +100,7 @@ struct HomeView: View {
     }
 
     private func show(_ line: Underline?, of book: Book) {
+        isAsked = true
         Task {
             if reading != nil || noted != nil {
                 (reading, noted) = (nil, nil)
@@ -99,7 +111,12 @@ struct HomeView: View {
     }
 
     private func read(_ book: Book, tells: Bool = false) {
-        Task { if await library.fetch(book) { reading = book } else if tells { isAbsent = true } }
+        Task {
+            if await library.fetch(book) {
+                library.takeUp(book)
+                reading = book
+            } else if tells { isAbsent = true }
+        }
     }
 }
 

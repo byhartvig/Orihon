@@ -26,6 +26,8 @@ struct BookMenu: View {
         } else {
             let isFinished = library.place(in: book)?.isFinished == true
             Button(isFinished ? "Mark as unread" : "Mark as finished", systemImage: isFinished ? "book.closed" : "checkmark") { library.setFinished(!isFinished, book) }
+            // It keeps its place, and is taken up again by reading in it.
+            if library.place(in: book)?.isStarted == true, !library.rests(book) { Button("Put back on the shelf", systemImage: "books.vertical") { withAnimation(.smooth) { library.putBack(book) } } }
             if let folder { Button("Take out of \(folder.name)", systemImage: "folder.badge.minus") { library.take([book.id], outOf: folder) } }
             if book.isHere {
                 if library.isSignedIn { Button("Put in your library", systemImage: "arrow.up.to.line") { library.putInLibrary([book]) } }

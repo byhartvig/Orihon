@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Shows what a library is, to someone who has begun to read without one. Only at a good moment: when a book has just been put away, or
-/// more of one's own have come on the shelf. Never the first time the app is opened, a week apart at least, and three times in all.
+/// Shows what a library is, to someone who has begun to read without one. Only when more of one's own books have come on the shelf, and
+/// never when a book is put away: what one has just read should be left alone. A week apart at least, and three times in all.
 struct Invitation: ViewModifier {
     @Environment(Library.self) private var library
     let isReading: Bool
@@ -11,7 +11,6 @@ struct Invitation: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onChange(of: isReading) { if !isReading { invite() } }
             .onChange(of: library.adding == nil) { if library.adding == nil { invite() } }
             .sheet(isPresented: $isShown) { SubscribeView() }
     }
@@ -19,7 +18,6 @@ struct Invitation: ViewModifier {
     private func invite() {
         guard isTime else { return }
         Task {
-            // The book is put away first.
             try? await Task.sleep(for: .seconds(0.9))
             guard isTime, !isReading else { return }
             (last, count, isShown) = (Date.now.timeIntervalSince1970, count + 1, true)
@@ -29,7 +27,7 @@ struct Invitation: ViewModifier {
     private var isTime: Bool {
         guard Service.address != nil, library.isHere, !isShown, count < 3, Date.now.timeIntervalSince1970 - last > 7 * 86400 else { return false }
         // There is something to lose: ten minutes of reading, or books of one's own.
-        return Testing.invites || library.secondsHere >= 600 || library.ownCount >= 3
+        return library.secondsHere >= 600 || library.ownCount >= 3
     }
 }
 

@@ -37,7 +37,7 @@ struct Moments: TimelineProvider {
         var moment = Self.now()
         if context.isPreview {
             if moment.glance.reading == nil { (moment.glance.reading, moment.cover) = (Self.example.glance.reading, nil) }
-            if moment.glance.days == nil { (moment.glance.days, moment.glance.streak) = (Self.example.glance.days, Self.example.glance.streak) }
+            if moment.glance.days == nil { moment.glance.days = Self.example.glance.days }
             if moment.line == nil { moment.glance.lines = Self.example.glance.lines }
         }
         completion(moment)
@@ -55,7 +55,7 @@ struct Moments: TimelineProvider {
     private static let example = Moment(date: .now, glance: Glance(
         reading: .init(id: "", title: "Alice’s Adventures in Wonderland", author: "Lewis Carroll", fraction: 0.38, pages: 116, updatedAt: 0),
         lines: [.init(id: "", text: "It’s no use going back to yesterday, because I was a different person then.", book: "", title: "Alice’s Adventures in Wonderland", madeAt: 0)],
-        days: Dictionary(uniqueKeysWithValues: (0..<70).map { (Glance.day(.now - Double($0) * 86400), [1500, 2700, 900, 0, 3600, 1800, 2100, 0, 1200, 3000, 600][$0 % 11]) }), streak: 3
+        days: Dictionary(uniqueKeysWithValues: (0..<70).map { (Glance.day(.now - Double($0) * 86400), [1500, 2700, 900, 0, 3600, 1800, 2100, 0, 1200, 3000, 600][$0 % 11]) })
     ))
 }
 

@@ -39,7 +39,12 @@ final class ReaderPage: NSObject {
         var minutesInBook: Double
         var atEnd: Bool
         var byLayout: Bool
+        /// Only notes, thanks and the like are left.
+        var isPastStory: Bool? = nil
     }
+
+    /// The last words before the place, and who was there.
+    struct Recall: Decodable, Equatable { var last: String?; var names: [String]? }
 
     /// Where the words searched for are. It fills up while the search goes through the book.
     struct Found: Equatable {
@@ -83,6 +88,9 @@ final class ReaderPage: NSObject {
     private(set) var resumes: Position?
     /// The last scene is behind, or passed over.
     func isBack() { resumes = nil }
+    /// It is only told once.
+    func isTold() { recall = nil }
+    private(set) var recall: Recall?
 
     @ObservationIgnored var onMove: (Position) -> Void = { _ in }
     @ObservationIgnored var onMiddle: () -> Void = {}
@@ -288,9 +296,14 @@ final class ReaderPage: NSObject {
 
     /// Where a name was met before the line it is underlined in: the first time and the last. Nothing for a passage or an ordinary word.
     func met(before line: Underline) async -> [Met] {
-        guard canBeSearched, line.isWord, line.isPlaced else { return [] }
+        guard line.isWord, line.isPlaced else { return [] }
+        return await met(line.text, before: line.place)
+    }
+
+    func met(_ name: String, before place: String) async -> [Met] {
+        guard canBeSearched else { return [] }
         let places: [[String: String]] = await withCheckedContinuation { answer in
-            webView.callAsyncJavaScript("return await reader.metBefore(value)", arguments: ["value": ["name": line.text, "place": line.place]], in: nil, in: .page) { result in
+            webView.callAsyncJavaScript("return await reader.metBefore(value)", arguments: ["value": ["name": name, "place": place]], in: nil, in: .page) { result in
                 answer.resume(returning: (try? result.get()) as? [[String: String]] ?? [])
             }
         }
@@ -415,7 +428,7 @@ final class ReaderPage: NSObject {
             run("reader.open(value)", ["format": book.pathExtension, "frame": Self.values(of: frame), "look": look, "location": start.place ?? "", "fraction": start.fraction, "bookmarks": bookmarks, "lines": lines, "isLongAgo": isLongAgo, "voiceOver": UIAccessibility.isVoiceOverRunning])
             isLongAgo = false
         // Told while the book is still hidden, at the place it was left at.
-        case "resumes": resumes = position
+        case "resumes": (recall, resumes) = (value(Recall.self), position)
         case "opened":
             struct Opened: Decodable { var contents: [Chapter]; var fixed: Bool; var language: String }
             guard let opened = value(Opened.self) else { return }

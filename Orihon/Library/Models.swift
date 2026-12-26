@@ -153,7 +153,6 @@ nonisolated struct ReadTime: Codable, Equatable, Sendable {
 
 /// What was read in a year, as Bogreol adds it up.
 nonisolated struct ReadingYear: Codable, Equatable, Sendable {
-    struct Streak: Codable, Equatable, Sendable { var now: Int; var longest: Int }
     struct Read: Codable, Equatable, Identifiable, Sendable {
         var id: String
         var title: String
@@ -170,7 +169,6 @@ nonisolated struct ReadingYear: Codable, Equatable, Sendable {
     var pages: Int
     var finished: Int
     var days: [String: Int]
-    var streak: Streak
     var books: [Read]
 }
 
@@ -298,7 +296,10 @@ nonisolated struct MediaProgress: Decodable, Sendable {
     var ebookProgress: Double?
     var isFinished: Bool?
     var lastUpdate: Double?
+    var again: Bool?
 
+    /// It was a mistake that it was finished, and not that it is read once more.
+    var isUnread: Bool { isFinished != true && ebookLocation == nil && again != true }
     var place: Place { Place(place: ebookLocation, fraction: ebookProgress ?? 0, isFinished: isFinished ?? false, updatedAt: lastUpdate ?? 0) }
 }
 

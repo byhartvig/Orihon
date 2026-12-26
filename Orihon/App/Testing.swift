@@ -61,8 +61,8 @@ enum Testing {
     }
     /// The server that is subscribed to.
     static let service = values["ORIHON_SERVICE"].flatMap { URL(string: $0) }
-    /// Shows the library one can subscribe to as soon as a book has been put away.
-    static let invites = values["ORIHON_INVITES"] != nil
+    /// Whether the book that was open when iOS closed the app is opened again. Most tests begin at the shelf.
+    static let reopens = values["ORIHON_NOTES"] == nil || values["ORIHON_REOPENS"] != nil
     /// What has just been copied when a key is asked for.
     static let copied = values["ORIHON_COPIED"]
     /// Shows the widgets instead of the app.
@@ -84,7 +84,7 @@ enum Testing {
     static func note(_ text: @autoclosure () -> String) {}
     @MainActor static func watchForUnrest() async {}
     static let service: URL? = nil
-    static let invites = false
+    static let reopens = true
     static let copied: String? = nil
     static let showsWidgets = false
     static let opening: Double? = nil

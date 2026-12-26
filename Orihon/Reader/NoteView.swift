@@ -1,7 +1,7 @@
 import SwiftUI
 import Translation
 
-/// An underlined passage: what could be found out about it, and the reader's own words. It is looked up the first time it is opened.
+/// An underlined passage: the reader's own words, and what could be found out about it when that is asked for.
 struct NoteView: View {
     @Environment(Library.self) private var library
     let book: Book
@@ -38,7 +38,6 @@ struct NoteView: View {
                 Text(line.text).font(.book(21, .title3)).lineSpacing(4).lineLimit(8).frame(maxWidth: .infinity, alignment: .leading)
                 menu
             }
-            found
             // Who was it now? Only what has been read already is told.
             ForEach(met) { place in
                 Button { go(place.target) } label: {
@@ -51,7 +50,14 @@ struct NoteView: View {
                 .buttonStyle(.plain)
             }
             TextField("Write a note", text: $note, axis: .vertical).font(.app(17)).lineLimit(1...8).padding(.top, 4)
-            if let peek { Button("Show in the book", action: peek).font(.app(15, .subheadline)).foregroundStyle(Color.quiet).buttonStyle(.plain).frame(minHeight: 44).padding(.vertical, -8) }
+            found
+            if canAsk || peek != nil {
+                HStack(spacing: 24) {
+                    if canAsk { Button("Look up", action: lookUp) }
+                    if let peek { Button("Show in the book", action: peek) }
+                }
+                .font(.app(15, .subheadline)).foregroundStyle(Color.quiet).buttonStyle(.plain).frame(minHeight: 44).padding(.vertical, -8)
+            }
         }
         .animation(.easeOut(duration: 0.25), value: now.answer)
         .animation(.easeOut(duration: 0.25), value: library.lookUp(of: line, in: book))
@@ -63,7 +69,6 @@ struct NoteView: View {
             Button("Remove", role: .destructive, action: remove)
             Button("Cancel", role: .cancel) {}
         }
-        .onAppear { if now.answer == nil, mayLookUp == true, library.canLookUp { library.lookUp(line, in: book) } }
         .animation(.easeOut(duration: 0.25), value: mayLookUp).animation(.easeOut(duration: 0.25), value: asks)
         .onChange(of: note) { library.setNote(note.trimmingCharacters(in: .whitespacesAndNewlines), for: line, in: book) }
     }
@@ -75,7 +80,7 @@ struct NoteView: View {
         case .failed(let reason):
             Text(reason).font(.app(16)).foregroundStyle(Color.quiet).transition(.blurReplace)
         case nil:
-            if library.lacksKey, now.answer == nil, mayLookUp == nil { offer.transition(.blurReplace) } else if library.canLookUp, asks || now.answer == nil && mayLookUp == nil { question.transition(.blurReplace) } else if let answer = now.answer {
+            if library.canLookUp, asks { question.transition(.blurReplace) } else if let answer = now.answer {
                 if answer.sentences.isEmpty {
                     Text("Nothing was found").font(.app(16)).foregroundStyle(Color.quiet).transition(.blurReplace)
                 } else {
@@ -85,18 +90,10 @@ struct NoteView: View {
         }
     }
 
-    /// The server has nobody to ask, until the reader adds a key. Said once; after that it is in the menu.
-    private var offer: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Look up what you underline?").font(.app(17)).fontWeight(.semibold)
-            Text("It takes a key to an AI you choose.").font(.app(16)).foregroundStyle(Color.quiet)
-            HStack(spacing: 10) {
-                Button("Choose an AI") { choosesAI = true }
-                Button("Not now") { mayLookUp = false }
-            }
-            .buttonStyle(.glass).controlSize(.large).font(.app(16)).fontWeight(.medium)
-        }
-    }
+    /// Nothing has been found out about it yet, and there is somebody to ask, or could be with a key.
+    private var canAsk: Bool { now.answer == nil && !asks && (library.lacksKey || library.canLookUp && library.lookUp(of: line, in: book) != .asking) }
+
+    private func lookUp() { if library.lacksKey { choosesAI = true } else if mayLookUp == true { library.lookUp(line, in: book) } else { asks = true } }
 
     /// Asked once, before anything is sent.
     private var question: some View {
@@ -142,8 +139,7 @@ struct NoteView: View {
             Button("Translate", systemImage: "translate") { isTranslating = true }
             // A dictionary knows words, not sentences.
             if word.split(separator: " ").count < 4 { Button("Dictionary", systemImage: "character.book.closed") { isInDictionary = true } }
-            if library.canLookUp, library.lookUp(of: line, in: book) != .asking { Button(now.answer == nil ? "Look up" : "Look up again", systemImage: now.answer == nil ? "magnifyingglass" : "arrow.clockwise") { if mayLookUp == true { library.lookUp(line, in: book) } else { asks = true } } }
-            if library.lacksKey { Button("Look up", systemImage: "magnifyingglass") { choosesAI = true } }
+            if now.answer != nil, library.canLookUp, library.lookUp(of: line, in: book) != .asking { Button("Look up again", systemImage: "arrow.clockwise", action: lookUp) }
             Button("Remove the line", systemImage: "trash", role: .destructive) { if now.note.isEmpty { remove() } else { isRemoving = true } }
         } label: {
             Image(systemName: "ellipsis").font(.system(size: 16, weight: .medium)).foregroundStyle(Color.quiet).frame(width: 44, height: 44).contentShape(.rect)

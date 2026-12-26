@@ -111,7 +111,13 @@ struct SignInView: View {
             Text("Orihon").font(.book(44, .largeTitle)).accessibilityAddTraits(.isHeader)
             Text("A quiet place to read").foregroundStyle(Color.quiet)
             Spacer()
-            Button { Task { await library.begin() } } label: { Text("Start reading").frame(maxWidth: .infinity) }.buttonStyle(StrongButton())
+            Button {
+                Task {
+                    await library.begin()
+                    // The book opens at once: there is only one to choose.
+                    library.wanted = Library.classic
+                }
+            } label: { Text("Start reading").frame(maxWidth: .infinity) }.buttonStyle(StrongButton())
             Button { withAnimation(.smooth) { isAsked = true } } label: { Text("Sign in").font(.app(16)).fontWeight(.medium).frame(maxWidth: .infinity) }
                 .buttonStyle(.glass).buttonBorderShape(.capsule).controlSize(.large)
         }

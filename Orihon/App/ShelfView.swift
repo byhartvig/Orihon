@@ -124,7 +124,7 @@ struct ShelfView: View {
                 let line = library.lineOfTheDay
                 if title == nil, let line { remembered(line.book, line.line).padding(.bottom, 40) }
                 if let current = library.current {
-                    if let title { CurrentFront(book: current, title: title, open: { open(current.id) }, read: { read(current) }).padding(.bottom, 44) } else {
+                    if let title { CurrentFront(book: current, title: title, open: { open(current.id) }, read: { read(current) }, ask: { ask = $0 }).padding(.bottom, 44) } else {
                         CurrentBook(book: current, covers: covers, open: { open(current.id) }, read: { read(current) }, ask: { ask = $0 }).padding(.bottom, 60)
                     }
                 }
@@ -292,6 +292,7 @@ private struct CurrentFront: View {
     let title: CGFloat
     let open: () -> Void
     let read: () -> Void
+    let ask: (BookAsk) -> Void
 
     var body: some View {
         VStack(spacing: 0) {
@@ -302,7 +303,7 @@ private struct CurrentFront: View {
                 }
                 .padding(.top, title).frame(maxWidth: .infinity).contentShape(.rect)
             }
-            .buttonStyle(.plain).accessibilityLabel(book.title)
+            .buttonStyle(.plain).accessibilityLabel(book.title).contextMenu { BookMenu(library: library, book: book, ask: ask) }
             ReadButton(book: book, read: read).padding(.top, 22)
             if let state = library.state(of: book) { Text(state).font(.app(15, .subheadline)).foregroundStyle(Color.ink.opacity(0.75)).monospacedDigit().padding(.top, 12) }
         }

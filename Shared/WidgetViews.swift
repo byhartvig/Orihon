@@ -129,11 +129,7 @@ struct DaysGlance: View {
                     }
                 default:
                     HStack(spacing: 20) {
-                        VStack(alignment: .leading, spacing: 0) {
-                            time(week)
-                            Spacer(minLength: 6)
-                            if let streak, streak > 1 { Text("\(streak) days in a row").font(.app(13)).foregroundStyle(Color.quiet).lineLimit(1).minimumScaleFactor(0.8) }
-                        }
+                        time(week).frame(maxHeight: .infinity, alignment: .top)
                         Spacer(minLength: 0)
                         HStack(spacing: 0) {
                             ForEach(Array(Glance.weeks(10, until: date).enumerated()), id: \.offset) { _, days in
@@ -150,12 +146,6 @@ struct DaysGlance: View {
         }
     }
 
-    /// It is over when a whole day has gone by.
-    private var streak: Int? {
-        let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: date) ?? date
-        return glance.seconds(on: date) > 0 || glance.seconds(on: yesterday) > 0 ? glance.streak : nil
-    }
-
     private func time(_ seconds: Int) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(Glance.time(seconds)).font(.book(27)).lineLimit(1).minimumScaleFactor(0.6)
@@ -165,8 +155,9 @@ struct DaysGlance: View {
 
     @ViewBuilder private func dot(_ day: Date?, _ cell: CGFloat) -> some View {
         let seconds = day.map { glance.seconds(on: $0) } ?? 0, isToday = day.map { Calendar.current.isDate($0, inSameDayAs: date) } ?? false
-        let full = seconds > 0 ? 0.3 + 0.6 * min(1, Double(seconds) / 3600).squareRoot() : isToday ? 0.4 : 0.18
-        Circle().fill(isToday ? AnyShapeStyle(Color.ribbon) : seconds > 0 ? AnyShapeStyle(.primary) : AnyShapeStyle(.primary.opacity(0.25)))
+        let full = seconds > 0 ? 0.3 + 0.6 * min(1, Double(seconds) / 3600).squareRoot() : 0.18
+        // Red once something is read. An empty day is only a day.
+        Circle().fill(isToday && seconds > 0 ? AnyShapeStyle(Color.ribbon) : seconds > 0 ? AnyShapeStyle(.primary) : AnyShapeStyle(.primary.opacity(0.25)))
             .frame(width: cell * full, height: cell * full).widgetAccentable(isToday).opacity(day == nil ? 0 : 1)
             .frame(width: cell, height: cell)
     }

@@ -25,7 +25,6 @@ nonisolated struct Glance: Codable, Equatable, Sendable {
     var lines: [Line] = []
     /// How many seconds were read on each of the last days, which are written as 2027-01-31. Nil when nobody counts them.
     var days: [String: Int]?
-    var streak: Int?
 
     // MARK: The days
 

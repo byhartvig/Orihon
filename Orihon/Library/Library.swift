@@ -44,6 +44,10 @@ final class Library {
         var closings: [String: [Closing]]?
         /// Notes others have lent the reader, by book.
         var lent: [String: [Lent]]?
+        /// When the books that were put back on the shelf unfinished were put there.
+        var resting: [String: Double]?
+        /// When a book was finished. A place only tells when the book was last opened.
+        var finished: [String: Double]?
     }
 
     /// How it goes with something the server was asked to find out. Without an entry it wasn't asked, or has answered.
@@ -156,10 +160,44 @@ final class Library {
     func bookmarks(in book: Book) -> [Bookmark] { saved?.bookmarks[book.id] ?? [] }
     func lines(in book: Book) -> [Underline] { saved?.lines?[book.id] ?? [] }
 
-    /// The book read last, if it isn't finished.
+    /// The book read last, if it isn't finished or put back on the shelf.
     var current: Book? {
-        let started = books.compactMap { book in place(in: book).flatMap { $0.isStarted ? (book, $0.updatedAt) : nil } }
+        let started = books.compactMap { book in place(in: book).flatMap { $0.isStarted && !rests(book) ? (book, $0.updatedAt) : nil } }
         return started.max { $0.1 < $1.1 }?.0
+    }
+
+    // MARK: Put back on the shelf
+
+    /// It keeps its place and its notes, and isn't shown as the book being read. Read again anywhere, it is.
+    func rests(_ book: Book) -> Bool {
+        guard let since = saved?.resting?[book.id], let place = place(in: book) else { return false }
+        // The server may write its own time when it gets the place, a moment later.
+        return place.updatedAt < since + 60_000
+    }
+
+    func putBack(_ book: Book) {
+        guard saved != nil else { return }
+        let all = (saved!.resting ?? [:]).merging([book.id: Date.now.timeIntervalSince1970 * 1000]) { $1 }
+        saved!.resting = all
+        write()
+        tellWidgets()
+    }
+
+    func takeUp(_ book: Book) {
+        guard saved?.resting?[book.id] != nil else { return }
+        saved?.resting?[book.id] = nil
+        write()
+    }
+
+    // MARK: Finished
+
+    /// The books that have been read to the end, the first of them first. Articles are too many to be remembered so.
+    var finished: [(book: Book, at: Double)] {
+        let told = Dictionary((saved?.year?.books ?? []).compactMap { read in read.finishedAt.map { (read.id, $0) } }) { $1 }
+        return books.compactMap { book in
+            guard book.page == nil, !book.isPaper, let place = place(in: book), place.isFinished || saved?.finished?[book.id] != nil else { return nil }
+            return (book, saved?.finished?[book.id] ?? told[book.id] ?? place.updatedAt)
+        }.sorted { $0.at < $1.at }
     }
 
     // MARK: Login
@@ -220,7 +258,7 @@ final class Library {
     private static var folders: [URL] { [booksFolder, coversFolder, ownCovers] }
     private static func ownCover(of id: Book.ID) -> URL { ownCovers.appending(path: id) }
     /// The one that comes with the app, so there is something to read at once.
-    private static let classic = "here-alice"
+    static let classic = "here-alice"
 
     /// Opens a shelf that is only on this phone.
     func begin() async {
@@ -322,6 +360,8 @@ final class Library {
         now.lines = (now.lines ?? [:]).merging([new.id: (now.lines?[old.id] ?? [])]) { ($0 + $1).sorted { $0.fraction < $1.fraction } }
         now.closings = (now.closings ?? [:]).merging([new.id: (now.closings?[old.id] ?? [])]) { ($0 + $1).sorted { $0.at < $1.at } }
         now.lent = (now.lent ?? [:]).merging([new.id: (now.lent?[old.id] ?? [])]) { $0 + $1 }
+        if let since = now.resting?[old.id] { now.resting?[new.id] = since }
+        if let at = now.finished?[old.id] { now.finished?[new.id] = at }
         now.sittings = now.sittings?.map { sitting in
             guard sitting.book == old.id else { return sitting }
             var sitting = sitting
@@ -413,6 +453,12 @@ final class Library {
             for book in saved!.own ?? [] { places[book.id] = saved!.places[book.id] }
             var isChanged = saved!.places != places
             if isChanged { saved!.places = places }
+            for one in progress where one.isUnread && !saved!.unsent.contains(one.libraryItemId) {
+                if let at = saved!.finished?[one.libraryItemId], at < one.lastUpdate ?? 0 {
+                    saved!.finished?[one.libraryItemId] = nil
+                    isChanged = true
+                }
+            }
             await send()
             await sendSittings()
             // Not every server lets everyone see the collections.
@@ -441,7 +487,17 @@ final class Library {
     func save(_ place: Place, in book: Book) {
         // It may have been deleted while it was open.
         guard self.book(book.id) != nil, var now = saved else { return }
+        let old = now.places[book.id]
         now.places[book.id] = place
+        now.resting?[book.id] = nil
+        if place.isFinished {
+            var all = now.finished ?? [:]
+            if old?.isFinished != true { all[book.id] = place.updatedAt } else if all[book.id] == nil { all[book.id] = old?.updatedAt }
+            now.finished = all
+        } else if place.place == nil, place.again != true {
+            // It was a mistake that it was finished.
+            now.finished?[book.id] = nil
+        }
         if !book.isHere { now.unsent.insert(book.id) }
         // In one go: everything on the screen that shows a book looks again each time.
         saved = now
@@ -468,6 +524,8 @@ final class Library {
     // MARK: What has been read
 
     var keepsReading: Bool { saved?.keepsReading == true }
+    /// Whether the time that is read can be told of, by the server or by this phone when there is none.
+    var countsReading: Bool { keepsReading || isHere }
     var lastYear: ReadingYear? { saved?.year }
 
     /// Kept here until the server has it. The same sitting may come again, longer.
@@ -501,7 +559,25 @@ final class Library {
         write()
     }
 
+    /// A year as the server would tell of it, added up here when there is no server.
+    private func yearHere(_ wanted: Int?) -> ReadingYear {
+        let all = (saved?.sittings ?? []).map { (day: Glance.day(Date(timeIntervalSince1970: $0.startedAt / 1000)), sitting: $0) }
+        let today = Glance.day(.now), now = Int(today.prefix(4)) ?? 0, year = wanted ?? now
+        func isIn(_ day: String) -> Bool { day.hasPrefix("\(year)-") }
+        let mine = all.filter { isIn($0.day) }
+        let ends = Dictionary(finished.filter { isIn(Glance.day(Date(timeIntervalSince1970: $0.at / 1000))) }.map { ($0.book.id, $0.at) }) { $1 }
+        var seconds = ends.mapValues { _ in 0 }
+        for (_, sitting) in mine { seconds[sitting.book, default: 0] += sitting.seconds }
+        let read = seconds.compactMap { id, seconds in book(id).map { ReadingYear.Read(id: id, title: $0.title, author: $0.author, seconds: seconds, finishedAt: ends[id]) } }
+        return ReadingYear(
+            year: year, years: Set(all.compactMap { Int($0.day.prefix(4)) } + [now]).sorted(by: >), today: today,
+            seconds: mine.reduce(0) { $0 + $1.sitting.seconds }, pages: mine.reduce(0) { $0 + $1.sitting.pages }, finished: ends.count,
+            days: Dictionary(mine.map { ($0.day, $0.sitting.seconds) }, uniquingKeysWith: +), books: read.sorted { ($0.seconds, $1.title) > ($1.seconds, $0.title) }
+        )
+    }
+
     func reading(in year: Int?) async throws -> ReadingYear {
+        if isHere { return yearHere(year) }
         await sendSittings()
         let found = try await signedIn.reading(in: year)
         if found.year == found.years.first, found != saved?.year {
@@ -513,6 +589,11 @@ final class Library {
 
     /// The last time the book was read, or the one that goes on. Nil when the server doesn't know.
     func lastTime(with book: Book) async -> ReadTime? {
+        if isHere {
+            let mine = (saved?.sittings ?? []).filter { $0.book == book.id }
+            guard !mine.isEmpty else { return nil }
+            return ReadTime(beganAt: mine.map(\.startedAt).min(), finishedAt: saved?.finished?[book.id], days: Set(mine.map { Glance.day(Date(timeIntervalSince1970: $0.startedAt / 1000)) }).count, seconds: mine.reduce(0) { $0 + $1.seconds })
+        }
         guard keepsReading else { return nil }
         await sendSittings()
         // That it is finished may only just have been said.
@@ -941,6 +1022,8 @@ final class Library {
         saved?.lent?[book.id] = nil
         saved?.bookmarks[book.id] = nil
         saved?.places[book.id] = nil
+        saved?.resting?[book.id] = nil
+        saved?.finished?[book.id] = nil
         saved?.unsent.remove(book.id)
         write()
     }
@@ -980,6 +1063,14 @@ final class Library {
         if book.page != nil { return books.filter { $0.page != nil && $0.id != book.id && place(in: $0)?.isFinished != true }.max { $0.addedAt < $1.addedAt } }
         guard let number = book.inSeries?.number, !number.isEmpty else { return nil }
         return series(of: book).first { ($0.inSeries?.number ?? "").localizedStandardCompare(number) == .orderedDescending && place(in: $0)?.isFinished != true && $0.isReadable }
+    }
+
+    /// Up to three on the shelf that haven't been begun and have something to do with this one: by the same author, or in a collection with it.
+    func near(_ book: Book) -> [Book] {
+        guard book.page == nil else { return [] }
+        let beside = Set(folders.filter { $0.books.contains(book.id) }.flatMap(\.books)), near = others(by: book)
+        let all = near + books.filter { beside.contains($0.id) && $0.id != book.id && !near.contains($0) }
+        return Array(all.filter { $0.isReadable && $0.page == nil && place(in: $0)?.isStarted != true && place(in: $0)?.isFinished != true }.prefix(3))
     }
 
     func removePaperBook(_ book: Book) {
@@ -1123,10 +1214,9 @@ final class Library {
         let reading = book.map { Glance.Reading(id: $0.id, title: $0.title, author: $0.author, fraction: place(in: $0)?.fraction ?? 0, pages: pages(in: $0), updatedAt: $0.updatedAt) }
         let lines = allLines.map { Glance.Line(id: $0.line.id, text: String($0.line.text.prefix(400)), book: $0.book.id, title: $0.book.title, madeAt: $0.line.madeAt ?? 0) }
         var glance = Glance(reading: reading, lines: lines)
-        if keepsReading, let year = lastYear {
-            let unsent = Dictionary((saved?.sittings ?? []).map { (Glance.day(Date(timeIntervalSince1970: $0.startedAt / 1000)), $0.seconds) }, uniquingKeysWith: +)
+        if let year = isHere ? yearHere(nil) : keepsReading ? lastYear : nil {
+            let unsent = isHere ? [:] : Dictionary((saved?.sittings ?? []).map { (Glance.day(Date(timeIntervalSince1970: $0.startedAt / 1000)), $0.seconds) }, uniquingKeysWith: +)
             glance.keep(year.days.merging(unsent, uniquingKeysWith: +), after: told ?? Glance.read())
-            glance.streak = year.streak.now
         }
         guard glance != told else { return }
         var cover: Data?
