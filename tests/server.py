@@ -18,6 +18,8 @@ BOOKS = json.loads((HERE / "books.json").read_text())
 progress = {
     "alice": {"libraryItemId": "alice", "ebookLocation": None, "ebookProgress": 0.37, "isFinished": False, "lastUpdate": NOW - DAY},
     "hunger": {"libraryItemId": "hunger", "ebookLocation": None, "ebookProgress": 1, "isFinished": True, "lastUpdate": NOW - 9 * DAY},
+    "dalloway": {"libraryItemId": "dalloway", "ebookLocation": None, "ebookProgress": 1, "isFinished": True, "lastUpdate": NOW - 47 * DAY},
+    "time": {"libraryItemId": "time", "ebookLocation": None, "ebookProgress": 1, "isFinished": True, "lastUpdate": NOW - 102 * DAY},
 }
 ANSWER = {
     "sentences": [{"text": "The Pigeon takes Alice’s long neck for a snake, because she has just eaten from the mushroom.", "sources": [0]}, {"text": "Carroll drew her this way himself in the first handwritten book.", "sources": [1, 0]}],
