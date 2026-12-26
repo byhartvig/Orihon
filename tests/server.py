@@ -168,15 +168,17 @@ class Handler(BaseHTTPRequestHandler):
             title, _, author = name.partition(" - ")
             with zipfile.ZipFile(io.BytesIO(data)) as book:
                 assert book.testzip() is None and book.namelist()[0] == "mimetype"
-                if "cover.jpg" in book.namelist():
-                    uploads["scanned.jpg"] = book.read("cover.jpg")
+                scanned = "cover.jpg" in book.namelist()
+                cover = next((n for n in book.namelist() if n.endswith("cover.jpg")), None)
+                if cover:
+                    uploads["scanned.jpg"] = book.read(cover)
             uploads["scanned.epub"] = data
             BOOKS.append({**BOOKS[0], "id": "scanned", "title": title, "author": author})
             pictures = pathlib.Path(os.environ.get("PICTURES", "pictures"))
             pictures.mkdir(parents=True, exist_ok=True)
             (pictures / "scanned.epub").write_bytes(data)
             # One sent from the phone, and not scanned, is the whole of Alice.
-            if "scanned.jpg" in uploads:
+            if scanned:
                 uploads["right"] = rightness(data)
             return self.answer({})
         body = self.body()
@@ -267,6 +269,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer({"used": 1_240_000_000, "room": 50_000_000_000, "seller": "apple", "canFind": True, "finds": bool(finds), "asksToFind": finds is None, "ai": subscribed.get("ai", {"provider": "deepseek", "name": "DeepSeek", "isOwn": False, "ending": None, "problem": None, "takesKey": True}), "plans": []})
         if path == "/api/bogreol/leave":
             if body.get("password") != subscribed.get("password"):
+                # Made up for the test, so they can be told.
+                print("   leave:", repr(body.get("password")), "isn't", repr(subscribed.get("password")), file=sys.stderr, flush=True)
                 return self.answer(b"The password is wrong", 400, "text/plain")
             subscribed.clear()
             return self.answer(b"OK", kind="text/plain")

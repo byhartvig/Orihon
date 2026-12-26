@@ -61,6 +61,12 @@ final class Covers {
         coming = [:]
     }
 
+    /// The cover of a book that was only here, for the same book in the library.
+    func keep(_ data: Data?, for book: Book) {
+        guard let data, book.hasCover else { return }
+        for name in [Self.name(book), "small-\(Self.name(book))"] { try? data.write(to: Library.coversFolder.appending(path: name), options: .atomic) }
+    }
+
     /// The one in memory, so a cover that was just seen is there at once.
     func known(_ book: Book, _ size: Size = .shelf) -> UIImage? { memory.object(forKey: "\(Self.name(book)) \(size)" as NSString) }
 

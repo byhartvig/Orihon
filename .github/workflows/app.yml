@@ -4,7 +4,10 @@ on:
     branches: [main, "claude/**"]
     # What only sends the app doesn't change it.
     paths-ignore: ["**.md", ".github/workflows/**", "tests/testflight.sh", "tests/apple.py"]
+  # Started by hand it can run one test, such as testSubscribing, on both phones.
   workflow_dispatch:
+    inputs:
+      test: {description: One test, default: "", type: string}
 permissions:
   contents: read
 concurrency:
@@ -18,7 +21,7 @@ jobs:
       fail-fast: false
       matrix:
         phone: [iPhone Duo, iPhone 17]
-        part: [reading, more]
+        part: ${{ inputs.test && fromJSON('["more"]') || fromJSON('["reading", "more"]') }}
         include:
           - {phone: iPhone Duo, ios: "27.3"}
           - {phone: iPhone 17, ios: "27.2"}
@@ -36,7 +39,9 @@ jobs:
       # With its own limit, because GitHub keeps no log or pictures when the whole job runs out of time.
       - name: Test
         timeout-minutes: 68
-        run: tests/run.sh "${{ matrix.phone }}" ${{ matrix.ios }} ${{ matrix.part }}
+        run: tests/run.sh "${{ matrix.phone }}" ${{ matrix.ios }} "$PART"
+        env:
+          PART: ${{ inputs.test || matrix.part }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         timeout-minutes: 3
@@ -46,7 +51,7 @@ jobs:
           if-no-files-found: ignore
       # The app people get leaves out what is only for the test, and is built in another way.
       - name: Build for the App Store
-        if: always() && matrix.phone == 'iPhone 17' && matrix.part == 'more'
+        if: always() && !inputs.test && matrix.phone == 'iPhone 17' && matrix.part == 'more'
         timeout-minutes: 12
         run: |
           set -o pipefail

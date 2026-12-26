@@ -202,6 +202,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         XCTAssert(password.waitForExistence(timeout: 5))
         try await picture("41g-slet-konto")
         type("correct horse", in: password)
+        try await picture("41n-skrevet")
         press(app.alerts.buttons["Delete"])
         XCTAssert(app.buttons["Start reading"].waitForExistence(timeout: 20), "The account is gone")
         store.clearTransactions()

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Runs the test on a simulator, after xcodebuild build-for-testing into build/. Pictures end up in pictures/<device>.
 #   tests/run.sh "iPhone Duo" 27.3
-# Only the long test of reading a book, or only all the others, with "reading" or "more" after that.
+# Only the long test of reading a book, or only all the others, with "reading" or "more" after that. Or one test, by its name.
 set -o pipefail
 cd "$(dirname "$0")/.."
 # A Mac has no timeout command, and a simulator can hang.
@@ -36,6 +36,7 @@ READING=OrihonUITests/ReadingTests/testReading
 case "$3" in
   reading) only="-only-testing:$READING" ;;
   more) only="-skip-testing:$READING" ;;
+  test*) only="-only-testing:OrihonUITests/ReadingTests/$3" ;;
 esac
 step "Testing"
 # Now and then a simulator never tells that an animation is over, and then each press takes a minute.

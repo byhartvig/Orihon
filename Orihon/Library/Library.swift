@@ -331,6 +331,8 @@ final class Library {
         saved = now
         moved[old.id] = new.id
         if !onPhone.contains(new.id), (try? FileManager.default.moveItem(at: Self.file(of: old), to: Self.file(of: new))) != nil { onPhone.insert(new.id) }
+        // The library makes its own, but it takes a moment, and the cover shouldn't go away meanwhile.
+        Covers.shared.keep(try? Data(contentsOf: Self.ownCover(of: old.id)), for: new)
         forget(old)
         Task {
             await send()

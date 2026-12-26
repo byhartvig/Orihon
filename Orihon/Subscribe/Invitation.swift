@@ -54,12 +54,12 @@ struct LibraryPitch: View {
             Text(verbatim: now).font(.app(16)).foregroundStyle(Color.quiet).multilineTextAlignment(.center).padding(.top, 10)
             VStack(alignment: .leading, spacing: 16) {
                 gain("Safe if you lose your phone", "iphone.slash")
-                gain("Go on at the same page on the web", "book.pages")
-                gain("Find any sentence in all your books", "text.magnifyingglass")
-                gain("Still yours to read if you stop", "books.vertical")
+                gain("Same page on the web", "book.pages")
+                gain("Search inside every book", "text.magnifyingglass")
+                gain("Still yours if you stop", "books.vertical")
             }
             .padding(.top, isLow ? 20 : 28)
-            Button("Restore purchases", action: restore).font(.app(15)).foregroundStyle(Color.quiet).frame(minHeight: 44).padding(.top, 12)
+            Button("Restore purchases", action: restore).buttonStyle(.plain).font(.app(15)).foregroundStyle(Color.quiet).frame(minHeight: 44).padding(.top, 12)
         }
         .padding(.horizontal, 28).padding(.top, isLow ? 4 : 20).padding(.bottom, 20).frame(maxWidth: .infinity)
         .task {
@@ -70,7 +70,7 @@ struct LibraryPitch: View {
     }
 
     private func gain(_ text: LocalizedStringKey, _ symbol: String) -> some View {
-        Label { Text(text).font(.app(16)).fontWeight(.medium) } icon: { Image(systemName: symbol).font(.system(size: 17, weight: .medium)).frame(width: 28) }
+        Label { Text(text).font(.app(16)).fontWeight(.medium).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: symbol).font(.system(size: 17, weight: .medium)).frame(width: 28) }
     }
 
     /// Only what is true of this reader.
