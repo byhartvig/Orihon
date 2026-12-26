@@ -14,6 +14,9 @@ openssl pkey -in "$work/key.p8" -noout 2>/dev/null || { echo "::error::APP_STORE
 clean() { printf '%s' "$1" | tr -d '[:space:]'; }
 APP_STORE_KEY_ID=$(clean "$APP_STORE_KEY_ID") APP_STORE_ISSUER_ID=$(clean "$APP_STORE_ISSUER_ID" | tr A-F a-f) APPLE_TEAM_ID=$(clean "$APPLE_TEAM_ID")
 export APP_STORE_KEY_ID APP_STORE_ISSUER_ID
+# The Bogreol one can subscribe to in the app. Without it nothing is sold.
+ORIHON_SERVICE=$(clean "${ORIHON_SERVICE:-}")
+[ -n "$ORIHON_SERVICE" ] || echo "Without a library to subscribe to: ORIHON_SERVICE isn't set"
 team=$(python3 tests/apple.py "$work/key.p8")
 echo "::add-mask::$team"
 [ "$team" = "$APPLE_TEAM_ID" ] || echo "::warning::APPLE_TEAM_ID isn't the team the key belongs to. The key's own team is used"
@@ -21,7 +24,7 @@ APPLE_TEAM_ID=$team
 
 # The tests only build with DEBUG. What is in Testing.swift must be in both its halves, or this is where it stops.
 # Apple signs it when it is sent. Signed here, every new Mac would ask Apple for another certificate, and there is a limit to those.
-xcodebuild archive -project Orihon.xcodeproj -scheme Orihon -destination "generic/platform=iOS" -archivePath "$work/Orihon.xcarchive" -derivedDataPath "$work/build" CODE_SIGNING_ALLOWED=NO DEVELOPMENT_TEAM="$APPLE_TEAM_ID" 2>&1 | show
+xcodebuild archive -project Orihon.xcodeproj -scheme Orihon -destination "generic/platform=iOS" -archivePath "$work/Orihon.xcarchive" -derivedDataPath "$work/build" CODE_SIGNING_ALLOWED=NO DEVELOPMENT_TEAM="$APPLE_TEAM_ID" ORIHON_SERVICE="${ORIHON_SERVICE:-}" 2>&1 | show
 app="$work/Orihon.xcarchive/Products/Applications/Orihon.app"
 [ -d "$app" ]
 # What each part may do is read from its signature, so they get one of their own first. The innermost comes first.
