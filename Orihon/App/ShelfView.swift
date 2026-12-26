@@ -303,7 +303,9 @@ private struct CurrentFront: View {
                 }
                 .padding(.top, title).frame(maxWidth: .infinity).contentShape(.rect)
             }
-            .buttonStyle(.plain).accessibilityLabel(book.title).contextMenu { BookMenu(library: library, book: book, ask: ask) }
+            .buttonStyle(.plain).accessibilityLabel(book.title)
+            // Only the cover is lifted. The whole top is so high that the menu lies on it on a closed iPhone Duo, and then a tap in the menu is lost.
+            .contextMenu { BookMenu(library: library, book: book, ask: ask) } preview: { Cover(book: book).frame(width: 150).environment(library) }
             ReadButton(book: book, read: read).padding(.top, 22)
             if let state = library.state(of: book) { Text(state).font(.app(15, .subheadline)).foregroundStyle(Color.ink.opacity(0.75)).monospacedDigit().padding(.top, 12) }
         }
