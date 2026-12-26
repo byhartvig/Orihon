@@ -107,7 +107,8 @@ private struct LibraryForm: View {
                     TextField("Email", text: $written).textContentType(.username).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.next)
                 }
                 SecureField(email != nil && !isForgotten ? "Password" : "New password", text: $password)
-                    .textContentType(email != nil && !isForgotten ? .password : .newPassword).submitLabel(.go).onSubmit(go)
+                    // Not `.newPassword`: the phone's own suggestion took the letters away again while they were written, all but the last.
+                    .textContentType(.password).submitLabel(.go).onSubmit(go)
             } header: {
                 Text(email == nil ? "Your library is ready" : "Welcome back").font(.book(28, .title)).foregroundStyle(Color.ink).textCase(nil).padding(.bottom, 12)
             } footer: {

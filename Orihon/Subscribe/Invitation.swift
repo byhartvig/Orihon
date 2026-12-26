@@ -44,23 +44,32 @@ struct LibraryPitch: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if let book {
-                Cover(book: book).frame(width: isLow ? 84 : 132)
-                    .background(alignment: .bottomTrailing) { Ribbon(height: isLow ? 50 : 74).padding(.trailing, isLow ? 9 : 14).offset(y: isHanging ? isLow ? 30 : 46 : -20) }
-                    .shadow(color: .black.opacity(0.16), radius: 22, y: 12)
-                    .padding(.bottom, isLow ? 40 : 62)
-            } else { Ribbon(height: 84).padding(.bottom, 22) }
-            Text("Take your books with you").font(.book(isLow ? 25 : 31, .title)).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
-            Text(verbatim: now).font(.app(16)).foregroundStyle(Color.quiet).multilineTextAlignment(.center).padding(.top, 10)
-            VStack(alignment: .leading, spacing: 16) {
+            // Beside each other where there isn't height enough for one above the other.
+            let isBeside = isLow && book != nil, top = isBeside ? AnyLayout(HStackLayout(spacing: 24)) : AnyLayout(VStackLayout(spacing: 0))
+            top {
+                if let book {
+                    Cover(book: book).frame(width: isLow ? 84 : 132)
+                        .background(alignment: .bottomTrailing) { Ribbon(height: isLow ? 50 : 74).padding(.trailing, isLow ? 9 : 14).offset(y: isHanging ? isLow ? 30 : 46 : -20) }
+                        .shadow(color: .black.opacity(0.16), radius: 22, y: 12)
+                        .padding(.bottom, isLow ? 30 : 62)
+                } else { Ribbon(height: 84).padding(.bottom, 22) }
+                VStack(alignment: isBeside ? .leading : .center, spacing: 10) {
+                    Text("Take your books with you").font(.book(isLow ? 25 : 31, .title)).accessibilityAddTraits(.isHeader)
+                    Text(verbatim: now).font(.app(16)).foregroundStyle(Color.quiet)
+                }
+                .multilineTextAlignment(isBeside ? .leading : .center)
+            }
+            VStack(alignment: .leading, spacing: isLow ? 12 : 16) {
                 gain("Safe if you lose your phone", "iphone.slash")
                 gain("Same page on the web", "book.pages")
                 gain("Search inside every book", "text.magnifyingglass")
                 gain("Still yours if you stop", "books.vertical")
             }
-            .padding(.top, isLow ? 20 : 28)
+            .padding(.top, isLow ? 8 : 28)
             Button("Restore purchases", action: restore).buttonStyle(.plain).font(.app(15)).foregroundStyle(Color.quiet).frame(minHeight: 44).padding(.top, 12)
         }
+        // Apple's page gives it less height than it needs when it is low, and lets it be rolled. Without this the cover gives way.
+        .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, 28).padding(.top, isLow ? 4 : 20).padding(.bottom, 20).frame(maxWidth: .infinity)
         .task {
             guard !reduceMotion else { return isHanging = true }

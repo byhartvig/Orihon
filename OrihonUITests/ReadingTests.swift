@@ -146,6 +146,8 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         try await picture("41c-købt")
         type("anna@example.com", in: email)
         type("correct horse", in: app.secureTextFields["New password"])
+        XCTAssertEqual((app.secureTextFields.firstMatch.value as? String)?.count, 13, "All of the password is in the field")
+        try await picture("41o-udfyldt")
         press(app.buttons["Open the library"])
         let allow = app.alerts.buttons["Allow"]
         XCTAssert(allow.waitForExistence(timeout: 30), "It asks before anything is sent to an AI")
