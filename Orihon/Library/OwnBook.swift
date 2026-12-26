@@ -23,10 +23,10 @@ nonisolated struct OwnBook: Sendable {
         if parts.count > 1 { book.author = parts[1].trimmingCharacters(in: .whitespaces) }
         switch format {
         case "epub":
-            guard let zip = Zip(file) else { return nil }
+            guard let zip = Unzip(file) else { return nil }
             return zip.epub(book)
         case "cbz":
-            guard let zip = Zip(file) else { return nil }
+            guard let zip = Unzip(file) else { return nil }
             let first = zip.names.filter { ["jpg", "jpeg", "png", "webp"].contains(($0 as NSString).pathExtension.lowercased()) && !$0.hasPrefix("__MACOSX") }.min { $0.localizedStandardCompare($1) == .orderedAscending }
             guard let first else { return nil }
             book.cover = zip.read(first)
@@ -37,7 +37,7 @@ nonisolated struct OwnBook: Sendable {
 }
 
 /// Reads files out of a zip. Only what books use: stored as they are, or deflated.
-nonisolated struct Zip {
+nonisolated struct Unzip {
     private struct Entry { var method: Int, packed: Int, size: Int, at: Int }
     private let data: Data
     private var entries: [String: Entry] = [:]
