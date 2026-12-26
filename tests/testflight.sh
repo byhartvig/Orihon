@@ -16,7 +16,11 @@ APP_STORE_KEY_ID=$(clean "$APP_STORE_KEY_ID") APP_STORE_ISSUER_ID=$(clean "$APP_
 export APP_STORE_KEY_ID APP_STORE_ISSUER_ID
 # The Bogreol one can subscribe to in the app. Without it nothing is sold.
 ORIHON_SERVICE=$(clean "${ORIHON_SERVICE:-}")
-[ -n "$ORIHON_SERVICE" ] || echo "Without a library to subscribe to: ORIHON_SERVICE isn't set"
+case "$ORIHON_SERVICE" in
+  "") echo "Without a library to subscribe to: ORIHON_SERVICE isn't set" ;;
+  https://?*) ;;
+  *) echo "::error::ORIHON_SERVICE must be a whole address that begins with https://"; exit 1 ;;
+esac
 team=$(python3 tests/apple.py "$work/key.p8")
 echo "::add-mask::$team"
 [ "$team" = "$APPLE_TEAM_ID" ] || echo "::warning::APPLE_TEAM_ID isn't the team the key belongs to. The key's own team is used"
@@ -27,6 +31,7 @@ APPLE_TEAM_ID=$team
 xcodebuild archive -project Orihon.xcodeproj -scheme Orihon -destination "generic/platform=iOS" -archivePath "$work/Orihon.xcarchive" -derivedDataPath "$work/build" CODE_SIGNING_ALLOWED=NO DEVELOPMENT_TEAM="$APPLE_TEAM_ID" ORIHON_SERVICE="${ORIHON_SERVICE:-}" 2>&1 | show
 app="$work/Orihon.xcarchive/Products/Applications/Orihon.app"
 [ -d "$app" ]
+[ "$(/usr/libexec/PlistBuddy -c "Print :OrihonService" "$app/Info.plist")" = "$ORIHON_SERVICE" ] || { echo "::error::The app wasn't given the address of the library"; exit 1; }
 # What each part may do is read from its signature, so they get one of their own first. The innermost comes first.
 for part in "$app"/PlugIns/*.appex "$app"; do codesign --force --sign - --entitlements AppGroup.entitlements "$part"; done
 
