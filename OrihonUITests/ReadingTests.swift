@@ -148,6 +148,12 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         allow.tap()
         try await Task.sleep(for: .seconds(2))
         dismissPasswords()
+        // The page the book was read from is still there when the book has moved into the library.
+        try await Task.sleep(for: .seconds(8))
+        XCTAssert(app.buttons.matching(NSPredicate(format: "label IN {'Read', 'Start reading', 'Continue'}")).firstMatch.exists, "The page of the book stays")
+        try await picture("41h-bogen-flyttet")
+        goBack()
+        try await Task.sleep(for: .seconds(1))
         let told = (try JSONSerialization.jsonObject(with: await call("test/subscribed")) as? [String: Any])?["finds"] as? Bool
         XCTAssertEqual(told, true, "The server was told")
         press(app.buttons["Sort and more"])

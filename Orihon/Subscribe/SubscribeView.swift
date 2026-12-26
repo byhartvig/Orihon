@@ -10,6 +10,7 @@ struct SubscribeView: View {
     @State private var bought: Bought?
     @State private var isLooking = true
     @State private var isUnreachable = false
+    @State private var hasNothing = false
 
     var body: some View {
         NavigationStack {
@@ -37,20 +38,25 @@ struct SubscribeView: View {
     private var book: Book? { library.current ?? library.books.first(where: \.hasCover) }
 
     private var shop: some View {
-        SubscriptionStoreView(productIDs: Service.plans) {
-            LibraryPitch(book: book).containerBackground(for: .subscriptionStoreHeader) {
-                ZStack(alignment: .top) {
-                    Color.page
-                    if let book { CoverGlow(book: book, height: 520) }
+        // An iPhone Duo is low, closed and open. The prices are always in sight at the bottom, so what is above them has to give way.
+        GeometryReader { proxy in
+            SubscriptionStoreView(productIDs: Service.plans) {
+                LibraryPitch(book: book, isLow: proxy.size.height < 720) { Task { await restore() } }.containerBackground(for: .subscriptionStoreHeader) {
+                    ZStack(alignment: .top) {
+                        Color.page
+                        if let book { CoverGlow(book: book, height: 520) }
+                    }
                 }
             }
         }
         .tint(.ink)
-        .subscriptionStoreControlStyle(.prominentPicker)
+        .subscriptionStoreControlStyle(.compactPicker, placement: .bottomBar)
         .subscriptionStorePolicyDestination(url: Service.terms, for: .termsOfService)
         .subscriptionStorePolicyDestination(url: Service.privacy ?? Service.terms, for: .privacyPolicy)
-        .storeButton(.visible, for: .restorePurchases, .policies)
-        .storeButton(.hidden, for: .cancellation)
+        .storeButton(.visible, for: .policies)
+        // As large as the button that buys, if Apple draws it. It is a line below what a library gives instead.
+        .storeButton(.hidden, for: .cancellation, .restorePurchases)
+        .alert("No subscription was found", isPresented: $hasNothing) { Button("OK") {} }
         .onInAppPurchaseCompletion { _, result in
             // Finished when the library is there, or the next time the app is opened. Until then nothing is lost.
             if case .success(.success(let transaction)) = result { await show(transaction.jwsRepresentation) }
@@ -61,6 +67,13 @@ struct SubscribeView: View {
         guard bought == nil else { return }
         if let signed = await Service.bought() { await show(signed) }
         isLooking = false
+    }
+
+    private func restore() async {
+        // Stopped by the reader: then there is nothing to tell.
+        guard (try? await AppStore.sync()) != nil else { return }
+        await look()
+        hasNothing = bought == nil && !isUnreachable
     }
 
     private func show(_ signed: String) async {

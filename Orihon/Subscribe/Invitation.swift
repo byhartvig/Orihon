@@ -38,17 +38,19 @@ struct LibraryPitch: View {
     @Environment(Library.self) private var library
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let book: Book?
+    let isLow: Bool
+    let restore: () -> Void
     @State private var isHanging = false
 
     var body: some View {
         VStack(spacing: 0) {
             if let book {
-                Cover(book: book).frame(width: 132)
-                    .background(alignment: .bottomTrailing) { Ribbon(height: 74).padding(.trailing, 14).offset(y: isHanging ? 46 : -20) }
+                Cover(book: book).frame(width: isLow ? 84 : 132)
+                    .background(alignment: .bottomTrailing) { Ribbon(height: isLow ? 50 : 74).padding(.trailing, isLow ? 9 : 14).offset(y: isHanging ? isLow ? 30 : 46 : -20) }
                     .shadow(color: .black.opacity(0.16), radius: 22, y: 12)
-                    .padding(.bottom, 62)
+                    .padding(.bottom, isLow ? 40 : 62)
             } else { Ribbon(height: 84).padding(.bottom, 22) }
-            Text("Take your books with you").font(.book(31, .title)).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
+            Text("Take your books with you").font(.book(isLow ? 25 : 31, .title)).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
             Text(verbatim: now).font(.app(16)).foregroundStyle(Color.quiet).multilineTextAlignment(.center).padding(.top, 10)
             VStack(alignment: .leading, spacing: 16) {
                 gain("Safe if you lose your phone", "iphone.slash")
@@ -56,9 +58,10 @@ struct LibraryPitch: View {
                 gain("Find any sentence in all your books", "text.magnifyingglass")
                 gain("Still yours to read if you stop", "books.vertical")
             }
-            .padding(.top, 28)
+            .padding(.top, isLow ? 20 : 28)
+            Button("Restore purchases", action: restore).font(.app(15)).foregroundStyle(Color.quiet).frame(minHeight: 44).padding(.top, 12)
         }
-        .padding(.horizontal, 28).padding(.top, 20).padding(.bottom, 20).frame(maxWidth: .infinity)
+        .padding(.horizontal, 28).padding(.top, isLow ? 4 : 20).padding(.bottom, 20).frame(maxWidth: .infinity)
         .task {
             guard !reduceMotion else { return isHanging = true }
             try? await Task.sleep(for: .milliseconds(450))

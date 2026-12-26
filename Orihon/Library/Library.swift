@@ -144,7 +144,13 @@ final class Library {
     var unsentCount: Int { saved?.unsent.count ?? 0 }
     var hasNotes: Bool { saved.map { $0.bookmarks.values.contains { !$0.isEmpty } || $0.lines?.values.contains { !$0.isEmpty } == true || $0.closings?.values.contains { !$0.isEmpty } == true || $0.paper?.isEmpty == false } ?? false }
 
-    func book(_ id: String?) -> Book? { books.first { $0.id == id } }
+    func book(_ id: String?) -> Book? {
+        guard let id else { return nil }
+        let books = books
+        return books.first { $0.id == id } ?? moved[id].flatMap { new in books.first { $0.id == new } }
+    }
+    /// What the books of this phone are called now that they are in the library, so the page of one that is open stays.
+    private var moved: [Book.ID: Book.ID] = [:]
     func place(in book: Book) -> Place? { saved?.places[book.id] }
     func pages(in book: Book) -> Int? { saved?.pages[book.id] ?? book.pages }
     func bookmarks(in book: Book) -> [Bookmark] { saved?.bookmarks[book.id] ?? [] }
@@ -196,7 +202,7 @@ final class Library {
         await send()
         await server?.signOut()
         server = nil
-        (saved, plan) = (nil, nil)
+        (saved, plan, moved) = (nil, nil, [:])
         Keychain.clear()
         Pace.forget()
         UserDefaults.standard.removeObject(forKey: "lookUp")
@@ -323,6 +329,7 @@ final class Library {
             return sitting
         }
         saved = now
+        moved[old.id] = new.id
         if !onPhone.contains(new.id), (try? FileManager.default.moveItem(at: Self.file(of: old), to: Self.file(of: new))) != nil { onPhone.insert(new.id) }
         forget(old)
         Task {

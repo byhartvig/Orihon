@@ -208,6 +208,6 @@ struct BookPage: View {
     let explore: (Topic) -> Void
 
     var body: some View {
-        if let book = library.book(id) { BookView(book: book, open: open, read: read, explore: explore) }
+        if let book = library.book(id) { BookView(book: book, open: open, read: read, explore: explore).id(book.id) }
     }
 }
