@@ -14,7 +14,7 @@ openssl pkey -in "$work/key.p8" -noout 2>/dev/null || { echo "::error::APP_STORE
 clean() { printf '%s' "$1" | tr -d '[:space:]'; }
 APP_STORE_KEY_ID=$(clean "$APP_STORE_KEY_ID") APP_STORE_ISSUER_ID=$(clean "$APP_STORE_ISSUER_ID" | tr A-F a-f) APPLE_TEAM_ID=$(clean "$APPLE_TEAM_ID")
 export APP_STORE_KEY_ID APP_STORE_ISSUER_ID
-# The Bogreol one can subscribe to in the app. Without it nothing is sold.
+# The Bogreol one can subscribe to in the app, by the year or the month. Without it nothing is sold.
 ORIHON_SERVICE=$(clean "${ORIHON_SERVICE:-}")
 case "$ORIHON_SERVICE" in
   "") echo "Without a library to subscribe to: ORIHON_SERVICE isn't set" ;;

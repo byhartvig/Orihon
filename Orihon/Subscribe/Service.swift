@@ -9,7 +9,11 @@ enum Service {
     /// Apple's own, which apply to every app that hasn't any of its own.
     static let terms = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
     /// How many gigabytes there are in each is the last part of its name.
-    static let plans = ["dk.byhartvig.orihon.50", "dk.byhartvig.orihon.200", "dk.byhartvig.orihon.1000"]
+    static let plans = offered + [larger]
+    /// The same library by the year and by the month. Apple's page has chosen the first when it opens.
+    static let offered = ["dk.byhartvig.orihon.year.50", "dk.byhartvig.orihon.50"]
+    /// Only shown to someone whose library is nearly full.
+    static let larger = "dk.byhartvig.orihon.200"
 
     /// What is subscribed to now, signed by Apple.
     static func bought() async -> String? {
@@ -46,6 +50,9 @@ nonisolated struct Plan: Decodable, Equatable, Sendable {
     var asksToFind: Bool?
     /// Nil on a Bogreol from before one could use a key of one's own.
     var ai: AI?
+
+    /// Bought in the app, nearly full, and there is a larger one.
+    var needsMore: Bool { seller == "apple" && room.map { $0 > 0 && $0 < 200_000_000_000 && used > $0 / 10 * 8 } == true }
 
     struct AI: Decodable, Equatable, Sendable {
         /// Who is asked now, if anybody. One this version doesn't know is told by its name.

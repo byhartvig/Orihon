@@ -40,7 +40,7 @@ struct SubscribeView: View {
     private var shop: some View {
         // An iPhone Duo is low, closed and open. The prices are always in sight at the bottom, so what is above them has to give way.
         GeometryReader { proxy in
-            SubscriptionStoreView(productIDs: Service.plans) {
+            SubscriptionStoreView(productIDs: Service.offered) {
                 LibraryPitch(book: book, isLow: proxy.size.height < 720) { Task { await restore() } }.containerBackground(for: .subscriptionStoreHeader) {
                     ZStack(alignment: .top) {
                         Color.page

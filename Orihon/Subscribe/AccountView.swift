@@ -6,6 +6,7 @@ struct AccountView: View {
     @Environment(Library.self) private var library
     @Environment(\.dismiss) private var dismiss
     @State private var isManaging = false
+    @State private var isGrowing = false
     @State private var isLeaving = false
     @State private var isWorking = false
     @State private var password = ""
@@ -19,6 +20,7 @@ struct AccountView: View {
                     if let plan = library.plan {
                         LabeledContent("Used", value: plan.room.map { $0 > 0 ? String(localized: "\(size(plan.used)) of \(size($0))") : size(plan.used) } ?? size(plan.used))
                     }
+                    if library.plan?.needsMore == true { Button("Get more room") { isGrowing = true } }
                     if library.plan?.seller == "apple" { Button("Change or cancel") { isManaging = true } }
                 } footer: {
                     if library.plan?.room == 0 { Text("Your subscription has ended. You can still read your books, but not add any.").modifier(Aside()) }
@@ -34,6 +36,19 @@ struct AccountView: View {
         }
         .presentationDetents([.medium, .large])
         .task { await library.lookAtPlan() }
+        .sheet(isPresented: $isGrowing) {
+            SubscriptionStoreView(productIDs: [Service.larger])
+                .tint(.ink)
+                .subscriptionStorePolicyDestination(url: Service.terms, for: .termsOfService)
+                .subscriptionStorePolicyDestination(url: Service.privacy ?? Service.terms, for: .privacyPolicy)
+                .storeButton(.visible, for: .policies)
+                .onInAppPurchaseCompletion { _, result in
+                    guard case .success(.success(let found)) = result, case .verified(let transaction) = found else { return }
+                    await library.tellBought(found.jwsRepresentation)
+                    await transaction.finish()
+                    isGrowing = false
+                }
+        }
         .manageSubscriptionsSheet(isPresented: $isManaging)
         .onChange(of: isManaging) {
             guard !isManaging else { return }
