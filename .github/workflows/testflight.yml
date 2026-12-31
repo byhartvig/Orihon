@@ -3,6 +3,8 @@ name: TestFlight
 # use it when only the tests have changed since the app was tested, or when its owner asks for it without waiting.
 on:
   workflow_call:
+  # The button in IT Factory. It doesn't wait for the tests either.
+  workflow_dispatch:
   push:
     branches: [claude/relaxed-volta-t4k39r]
     paths: [.github/workflows/testflight.yml, tests/testflight.sh, tests/apple.py]
