@@ -16,7 +16,7 @@ nonisolated struct Tokens: Codable, Sendable {
 actor Server {
     let address: URL
     private var tokens: Tokens
-    private var refreshing: Task<Tokens, Error>?
+    private var refreshing: Task<Void, Error>?
     /// The last answers that have a name, so the server needn't send the same once more. Only Bogreol names them.
     private var known: [String: (tag: String, value: any Sendable)] = [:]
 
@@ -438,14 +438,13 @@ actor Server {
     /// Several calls may fail at once; only the first one renews, and the others wait for it.
     private func renew(_ used: String) async throws {
         guard tokens.access == used else { return }
-        if let refreshing {
-            _ = try await refreshing.value
-            return
-        }
+        if let refreshing { return try await refreshing.value }
         var request = request("auth/refresh")
         request.httpMethod = "POST"
         request.setValue(tokens.refresh, forHTTPHeaderField: "x-refresh-token")
+        // The task keeps the new login itself. Whoever waits for it may go on before the one who began it.
         let task = Task { [request] in
+            defer { refreshing = nil }
             let (data, response) = try await Self.session.data(for: request)
             switch (response as? HTTPURLResponse)?.statusCode ?? 0 {
             case 200: break
@@ -453,11 +452,10 @@ actor Server {
             case let status: throw ServerError.status(status)
             }
             let user = try JSONDecoder().decode(Login.self, from: data).user
-            return Tokens(access: user.accessToken, refresh: user.refreshToken)
+            tokens = Tokens(access: user.accessToken, refresh: user.refreshToken)
+            Keychain.save(tokens)
         }
         refreshing = task
-        defer { refreshing = nil }
-        tokens = try await task.value
-        Keychain.save(tokens)
+        try await task.value
     }
 }

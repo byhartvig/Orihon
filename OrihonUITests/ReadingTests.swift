@@ -632,7 +632,8 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         press(shows)
         let read = app.buttons["Read from here"].firstMatch
         XCTAssert(read.waitForExistence(timeout: 60), "The page of the note is shown")
-        for _ in 0..<60 where !read.isHittable || !read.isEnabled { try await Task.sleep(for: .seconds(1)) }
+        // Asked whether it can be pressed while the page still comes up, XCTest may halt the whole test. It is enabled once the page is there.
+        for _ in 0..<60 where !read.isEnabled || !read.isHittable { try await Task.sleep(for: .seconds(1)) }
         try await picture("33a-notens-side")
         XCTAssertFalse(app.alerts.firstMatch.exists, "The passage is found by its words")
         closePeek()
@@ -703,7 +704,7 @@ nonisolated final class ReadingTests: XCTestCase, @unchecked Sendable {
         XCTAssert(app.descendants(matching: .any).matching(NSPredicate(format: "label IN {'Hold the phone over a page', 'Looking in your books'}")).firstMatch.waitForExistence(timeout: 20))
         try await picture("35-peg-på-siden")
         XCTAssert(read.waitForExistence(timeout: 90), "The page is found on the shelf")
-        for _ in 0..<60 where !read.isHittable || !read.isEnabled { try await Task.sleep(for: .seconds(1)) }
+        for _ in 0..<60 where !read.isEnabled || !read.isHittable { try await Task.sleep(for: .seconds(1)) }
         try await picture("35a-side-fundet")
         if canFold {
             try await pose(.open)
